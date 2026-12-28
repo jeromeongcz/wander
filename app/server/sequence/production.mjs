@@ -3,7 +3,8 @@ import {designTargets} from '../creative/stick-design.mjs';
 import {builtInSound} from '../audio/built-in-sounds.mjs';
 import {dayTimes,floors} from '../../shared/stick/kinds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
-import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
+import {approvedViews,unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
+import {followView} from '../../shared/stick/views.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
@@ -309,6 +310,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   // A shot staged by hand stays so until the plan itself changes that shot.
   function stagedByHand(id,draft){
+    const staged=handStages(id,draft),designs=staged?.stickDesigns;
+    if(!staged?.scenes||!designs?.models?.some(m=>m.views?.length))return staged;
+    return {...staged,scenes:staged.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>shot.stage?{...shot,stage:followView(shot.stage,approvedViews(designs,shot.stage.place))}:shot)}}:scene)};
+  }
+  function handStages(id,draft){
     const edits=new Map(all('SELECT shot_id,base,stage FROM sequence_stick_stages WHERE project_id=?',id).map(r=>[r.shot_id,r]));
     if(!edits.size||!draft?.scenes)return draft;
     return {...draft,scenes:draft.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>{

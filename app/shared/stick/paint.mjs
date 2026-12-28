@@ -107,6 +107,8 @@ function one(ctx,n,rich){
   const box=boxOf(n.points);ctx.fillStyle=shaded(ctx,n.color,box);ctx.fill();
   if(wooden(n.color)&&Math.min(box[2]-box[0],box[3]-box[1])>.16&&box[2]-box[0]<14){ctx.clip();grain(ctx,n.color,box);}
 }
+/** Only the drawings of one part of somebody, such as the arms, in the groups they are in. */
+export const partOf=(nodes,part)=>nodes.flatMap(node=>{if(node.kind==='group'){const children=partOf(node.children,part);return children.length?[{...node,children}]:[];}return (node.part??'body')===part?[node]:[];});
 /** Everything with its place and depth worked out, nearest last. Shapes at the same depth keep the order they were made in. */
 export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f){
   for(const n of nodes){

@@ -32,11 +32,13 @@ export function finishPerson(ctx,{finish,m},rows,paint,cast=false,seen){
   // A little is painted outside the picture too, or the shade would treat its edge as the edge of the person.
   const room=.35*u,left=Math.floor(Math.max(-room,Math.min(...xs))),top=Math.floor(Math.max(-room,Math.min(...ys))),even=v=>Math.ceil(v/64)*64,right=Math.min(ctx.canvas.width+room,Math.max(...xs))-left,low=Math.min(ctx.canvas.height+room,Math.max(...ys))-top,w=even(right),h=even(low);
   if(right<2||low<2)return;
+  // Fingers painted again over what they hold belong to a person who has an outline and a shadow already.
+  const again=rows.every(r=>r.n.part==='grip');
   // Everything soft is worked out small.
   const k=Math.min(1,48/u),sw=Math.max(2,Math.ceil(w*k)),sh=Math.max(2,Math.ceil(h*k)),v=u*k,body=sheet(0,w,h);
   const part=(to,list)=>{to.save();to.setTransform(base.a,base.b,base.c,base.d,base.e-left,base.f-top);paint(to,list);to.restore();};
   // The head and the arms are in front of the body: each lays a soft shade on what is behind it.
-  const groups=[];for(const r of rows){const front=r.n.head?'head':r.n.part==='arms'?'arms':'body';if(groups.at(-1)?.front!==front)groups.push({front,rows:[]});groups.at(-1).rows.push(r);}
+  const groups=[];for(const r of rows){const front=r.n.head?'head':r.n.part==='arms'?'arms':r.n.part==='grip'?'grip':'body';if(groups.at(-1)?.front!==front)groups.push({front,rows:[]});groups.at(-1).rows.push(r);}
   for(const {front,rows:list} of groups){
     if(front==='body'){part(body,list);continue;}
     const own=sheet(1,w,h);part(own,list);
@@ -53,11 +55,12 @@ export function finishPerson(ctx,{finish,m},rows,paint,cast=false,seen){
   turnedAway(-.13,-.08,'#8a76b0','multiply',.6);turnedAway(.12,.11,WARM,'soft-light',.6);
   body.globalAlpha=1;body.globalCompositeOperation='destination-in';body.drawImage(whole.canvas,0,0);
   ctx.save();ctx.setTransform(1,0,0,1,0,0);
-  if(cast&&finish.stands){
+  if(cast&&finish.stands&&!again){
     // The shadow falls away from the light along the floor, softly.
     const foot=T.transformPoint(new DOMPoint(...finish.floor)),dark=soften(3,shapeOf(2,whole.canvas,sw,sh,'#1c1030'),sw,sh,.05*v),lean=.62,flat=.1,up=foot.y-top;
     ctx.save();ctx.globalAlpha=.32;ctx.transform(1,0,-lean,flat,foot.x+lean*up,foot.y-flat*up);ctx.drawImage(dark,left-foot.x,0,w,h);ctx.restore();
   }
+  if(again){ctx.drawImage(body.canvas,left,top);ctx.restore();return;}
   // A firm outline around the whole person, and the amber light that shines past it.
   const line=seen?sheet(5,w,h):ctx,[lx,ly]=seen?[0,0]:[left,top];
   const edge=shapeOf(2,whole.canvas,w,h,AMBER);line.drawImage(edge,lx-.032*u,ly-.016*u);line.drawImage(edge,lx-.02*u,ly-.02*u);

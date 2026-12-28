@@ -43,19 +43,17 @@ export function propCopies(prop, n, t, duration, poses = []) {
     const { right, left, head, scale, bodyS } = rigPose(held), lift = liftOf(held), r = held.headSize ?? 1;
     // A name tag is worn on the chest, whoever is said to hold it.
     if (prop.worn) return [{ x: held.x + ((left.shoulder[0] + right.shoulder[0]) / 2 + 0.24) * scale, y: ((left.shoulder[1] + right.shoulder[1]) / 2 - 0.4) * scale + lift - (prop.sink ?? 0), z: 1.19, rotation: bodyS, glow: 1 }];
-    // What is handed over goes from one reaching hand to the other, and only then to where it is carried.
+    // The hand leads: whatever is held is where the hand that has it puts it (grips.mjs).
     const grip = (pose) => {
-      const rig = rigPose(pose), near = pose.reach?.passes && (pose.reach.x < 0 ? rig.left : rig.right).hand;
-      const carry = prop.two ? rig.right.hand.map((v, i) => (v + rig.left.hand[i]) / 2) : (prop.other ? rig.left : rig.right).hand;
-      const [x, y] = worldPoint(pose, near ? carry.map((v, i) => mix(v, near[i], pose.reach.weight)) : carry), top = prop.box?.[3];
-      // Something large is held lower, so it never hides the face of whoever holds it.
-      return [x, top === undefined ? y : y - (1 - (pose.reach?.head?.k ?? 0)) * Math.max(0, Math.min((top - prop.box[1]) * 0.45, y - (prop.sink ?? 0) + top - worldPoint(pose, [0, rig.head[1] - (pose.headSize ?? 1)])[1]))];
+      const own = pose.grasp?.[prop.hold], placed = own ?? rigPose(pose).placed?.[prop.hold];
+      if (!placed) return [...worldPoint(pose, rigPose(pose).right.hand), 0];
+      return [...(own ? [pose.x + own.at[0], liftOf(pose) + own.at[1]] : worldPoint(pose, placed.at)), placed.rotation];
     };
     const giver = prop.passing && poses.find((p) => p.actor.id === prop.passing.with), there = giver && grip(giver);
-    const [x, y] = grip(held).map((v, i) => there ? mix(v, there[i], prop.passing.k) : v), box = prop.box;
+    const [x, y, rotation] = grip(held).map((v, i) => there ? mix(v, there[i], prop.passing.k) : v), box = prop.box;
     // On its way between the hand and the place where it lies.
     const { rest } = prop, settled = (a) => rest?.k ? { ...a, x: mix(a.x, rest.x, rest.k), y: mix(a.y, rest.y, rest.k), rotation: a.rotation * (1 - rest.k), flat: mix(1, rest.flat ?? 1, rest.k) } : a;
-    const at = { x, y: y - (prop.sink ?? 0), z: held.counter ? 1.8 : 1.2, rotation: held.tilt ?? 0, glow: 1 };
+    const at = { x, y, z: held.counter ? 1.8 : 1.2, rotation, glow: 1 };
     if (!box) return [settled(at)];
     const k = prop.wearing?.k ?? 0;
     if (!k) return [settled(at)];

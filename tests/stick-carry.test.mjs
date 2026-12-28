@@ -5,7 +5,7 @@ import {buildStage,styles,storytime,cinematic} from '../app/shared/stick/build.m
 import {cutoutsFor} from '../app/shared/stick3d/world.mjs';
 import {naturalMoves} from '../app/shared/stick/natural.mjs';
 import {framing} from '../app/shared/stick/camera.mjs';
-import {twoHanded} from '../app/shared/stick/placement.mjs';
+import {gripOf} from '../app/shared/stick/grips.mjs';
 
 const thing=(id,name,w,h,size)=>({id,name,category:'object',size,shapes:[{type:'rect',points:[-w/2,0,w/2,h],color:'#d9534f'}]});
 const bowl=thing('bowl','Mangkok ng kanin',1,.6),bench=thing('bench','Lumang mesa',3,1,'big'),note=thing('note','Sulat',.5,.7),bag=thing('bag','Handbag',1,1);
@@ -33,8 +33,8 @@ test('what is held over a table is seen above its edge, also in the 3D world',()
   const cut=cutoutsFor(s,SECONDS,.2,360).cutouts,z=id=>cut.find(c=>c.id===id).position[2];assert.ok(z('prop0')>z('table0'),'and it lies on the table, not behind it');
 });
 test('wide things are carried in both hands, those with a handle in one',()=>{
-  assert.ok(twoHanded(bowl,1)&&twoHanded(bench,3)&&!twoHanded(note,.5)&&!twoHanded(bag,1));
-  const carry=model=>JSON.parse(at(stick([],[{model,holder:'a'}]),1).figures[0].key)[0].carry;assert.ok(carry('bowl').half>.3);assert.equal(carry('bag'),undefined);
+  const both=(m,k=1)=>gripOf(m,k).both;assert.ok(both(bowl)&&both(bench)&&!both(note)&&!both(bag));assert.deepEqual([bowl,bench,note,bag].map(m=>gripOf(m).kind),['under','sides','pinch','handle']);
+  const hold=model=>JSON.parse(at(stick([],[{model,holder:'a'}]),1).figures[0].key)[0].holds[0];assert.ok(hold('bowl').both);assert.ok(!hold('bag').both);
 });
 test('somebody who already has what they are to pick up takes it from where it lies',()=>{
   const s=stick([{subject:'a',kind:'pickup',object:'bowl',start:2,duration:1.4}],[{model:'bowl',holder:'a'}]);

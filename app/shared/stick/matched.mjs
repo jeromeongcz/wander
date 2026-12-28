@@ -10,6 +10,7 @@ import {CinemaAir,outsideOnly,softened} from './art/cinematic-places.mjs';
 import {PALM,armsOn,embraces,gripOf,handsAt,ofPlace,poseOf,sitOf,touches,unsupported} from './seating.mjs';
 import {frontOf,shapesOf,useOf} from './furnish.mjs';
 import {arrange} from './compose.mjs';
+import {partOf} from './paint.mjs';
 import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf} from './views.mjs';
 
 const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by))).toString(16).padStart(2,'0')).join('');
@@ -79,7 +80,6 @@ const stillOf=(view,look,key,make)=>{
   return known.get(key);
 };
 /** The parts of a person that are at one depth when they sit at a table: `legs`, `arms`, or everything else. */
-const only=(nodes,part)=>nodes.flatMap(node=>{if(node.kind==='group'){const children=only(node.children,part);return children.length?[{...node,children}]:[];}return (node.part??'body')===part?[node]:[];});
 /** `buildStage` is handed in, because it is what calls this. `look` is how the style treats its places; `lamps` says that they burn all night. */
 const plans=new WeakMap();
 /** How the people of a shot are arranged, worked out once for the shot and the same in every frame of it. */
@@ -87,6 +87,17 @@ function planOf(stage,designs,style,seconds,cues,view,build){
   const of=plans.get(stage)??plans.set(stage,new WeakMap()).get(stage),known=of.get(designs)??of.set(designs,new Map()).get(designs),key=[style,seconds,JSON.stringify((cues??[]).map(c=>[c.speakerId,c.start,c.duration]))].join();
   if(!known.has(key))known.set(key,arrange({stage,view,cues,seconds,build}));
   return known.get(key);
+}
+const NEAR={medium:7,shoulder:6,tight:5,close:3.6};
+/** As high as a picture 1.8 wide asks for, with some wall around it. */
+const h0=frame=>1.25*frame.h/frame.w*(1.8/2.7);
+/** A closer moment of a shot that follows its view: nearer to the same room, on whoever it is about. It stays still until the next cut. */
+function nearer(frame,view,cut,headsAt){
+  const times=[.1,.5,.9].map(p=>cut.from+cut.span*p),all=times.flatMap(headsAt),near=[cut.focus,...cut.actions.filter(a=>['hug','holdhands','give','push'].includes(a.kind)&&a.with&&[a.subject,a.with].includes(cut.focus)).flatMap(a=>[a.subject,a.with])],own=all.filter(f=>near.includes(f.id)),seen=cut.shot==='medium'||cut.shot==='shoulder'||!own.length?all:own;
+  if(!NEAR[cut.shot]||!seen.length)return frame;
+  const size=Math.max(...seen.map(f=>f.size)),lo=Math.min(...seen.map(f=>f.x-1.1*f.size)),hi=Math.max(...seen.map(f=>f.x+1.1*f.size)),top=Math.max(...seen.map(f=>f.y+1.3*f.size)),low=Math.min(...seen.map(f=>f.y-1.3*f.size)),shape=frame.w/frame.h;
+  const h=Math.min(frame.h,Math.max(NEAR[cut.shot]*size,(hi-lo)/shape,(top-low)/.6)),w=h*shape,half=5*view.aspect,within=(v,a,b)=>a>b?(a+b)/2:Math.min(b,Math.max(a,v));
+  return {x:within((lo+hi)/2,-half+w/2,half-w/2),y:within(top+.1*h-h/2,h/2,10-h/2),w,h};
 }
 export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false,arranged){
   const plan=arranged??planOf(given,designs,style,seconds,cues,viewOf(given,designs),(moves,sit,at)=>buildMatched(given,designs,style,at,seconds,cues,w,h,'parts',buildStage,look,lamps,{moves,sit}));
@@ -102,9 +113,18 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     const xs=[...stands].map(([,s])=>[s.x-.42*sizeAt(view,s.y),s.x+.42*sizeAt(view,s.y)]),lo=Math.min(...xs.map(v=>v[0])),hi=Math.max(...xs.map(v=>v[1])),left=frame.x-frame.w/2-lo,right=hi-frame.x-frame.w/2,room=5*view.aspect-frame.w/2;
     if(room>0&&(left>0)!==(right>0))frame.x=Math.min(room,Math.max(-room,left>0?Math.max(frame.x-left,hi-frame.w/2):Math.min(frame.x+right,lo+frame.w/2)));
   }
+  if(match.follow&&!match.zoom&&!match.x&&!match.y&&(!checking||checking==='faces')){
+    const cut=buildStage(bare,designs,style,t,seconds,cues,w,h,'match','framing'),known=plan.near??=new Map(),key=[cut.shot,cut.focus,cut.from,w/h].join();
+    if(!known.has(key))known.set(key,nearer(frame,view,cut,at=>buildMatched(given,designs,style,at,seconds,cues,w,h,'heads',buildStage,look,lamps,plan).faces));
+    Object.assign(frame,known.get(key));
+  }
+  // A single thing with nobody there, such as a photo, hangs on the back wall, and a closer shot is of that thing.
+  const wall=match.follow&&!stage.actors?.length&&stage.props?.length===1&&stage.shot&&stage.shot!=='wide'&&view.walls.find(v=>v.side==='back'),hung=wall&&designs.models?.find(m=>m.id===stage.props[0].model),picture=hung&&(()=>{
+    const s=stage.props[0].scale??1,[a,b,c,d]=around(hung).map(v=>v*s),k=1.8/Math.max(c-a,d-b),x=(wall.x1+wall.x2)/2,y=(view.eye+Math.min(...wall.top))/2+.2;return {x,y,k,cx:(a+c)/2,cy:(b+d)/2};})();
+  if(picture&&!match.zoom&&!match.x&&!match.y){const h=Math.min(frame.h,2.7*h0(frame));Object.assign(frame,{x:picture.x,y:picture.y,w:h*frame.w/frame.h,h});}
   const camera={x:frame.x,y:frame.y,zoom:h/frame.h};
   // The camera stays where the reference was seen from, so nothing here pans, zooms or cuts.
-  const {matchView,over,...rest}=stage,calm={...rest,camera:'static',shot:'wide',actors:(stage.actors??[]).map(a=>sitters.has(a.id)?{...a,ownSeat:true,...(sitters.get(a.id).look?{face:sitters.get(a.id).look}:{}),seat:{...poseOf(sitters.get(a.id),play.hands.get(a.id),armsOn(stage,sitters,a.id,t,cues)),back:sitters.get(a.id).face==='back',...(moved(a.id).way?{way:moved(a.id).way}:{})}}:stands.get(a.id)?.seated||lost.has(a.id)?{...a,ownSeat:true}:beds.has(a.id)?{...a,ownBed:beds.get(a.id).cover,face:beds.get(a.id).face}:a),actions:(stage.actions??[]).filter(a=>!ofPlace(a.object)&&!touches(a,stage,sitters)&&!(a.kind==='sit'&&lost.has(a.subject))).map(({camera,shot,...a})=>a)};
+  const {matchView,over,...rest}=stage,calm={...rest,camera:'static',shot:'wide',actors:(stage.actors??[]).map(a=>sitters.has(a.id)?{...a,ownSeat:true,...(sitters.get(a.id).look?{face:sitters.get(a.id).look}:{}),seat:{...poseOf(sitters.get(a.id),play.hands.get(a.id),armsOn(stage,sitters,a.id,t,cues)),back:sitters.get(a.id).face==='back',...(moved(a.id).way?{way:moved(a.id).way}:{})}}:stands.get(a.id)?.seated||lost.has(a.id)?{...a,ownSeat:true}:beds.has(a.id)?{...a,ownBed:beds.get(a.id).cover,face:beds.get(a.id).face}:stands.get(a.id)?.visits?{...a,x:stands.get(a.id).from}:a),actions:(stage.actions??[]).filter(a=>!ofPlace(a.object)&&!touches(a,stage,sitters)&&!(a.kind==='sit'&&lost.has(a.subject))).map(({camera,shot,...a})=>a)};
   const part=mode=>buildStage(calm,designs,style,t,seconds,cues,16,9,'match',mode),objects=calm.objects??[];
   const line=lineOf(view),at=match.at??{},ground=(x,depth=0)=>{const k=sizeAt(view,line)*8/Math.max(3,8+depth),f=floorAt(view,view.eye-k*ADULT/view.people);return {x:Math.min(f.hi,Math.max(f.lo,view.middle*.4+x*sizeAt(view,f.y))),y:f.y,from:x,k:sizeAt(view,f.y)};};
   const riding=new Map(objects.flatMap(o=>{const spot=at[o.id]?{...at[o.id],from:o.x,k:sizeAt(view,at[o.id].y)}:ground(o.x,o.depth);return [[o.id,spot],...(o.riders??[]).map(r=>[r.actor,spot])];}));
@@ -115,9 +135,16 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const layIn=(id,lying,snug)=>{const b=beds.get(id),s=sizeOf(id),blend=(p,q)=>p+(q-p)*lying,[u,v]=[1.34*b.face*s*b.k,-1.65*s*b.k],k=blend(sizeAt(view,b.from[1]),b.k),turn=b.turn*lying;
     down.set(id,{x:blend(b.from[0],b.x+u*Math.cos(b.turn)-v*Math.sin(b.turn)),y:blend(b.from[1],b.y+u*Math.sin(b.turn)+v*Math.cos(b.turn)),k,turn,base:b.base-.11,pull:Math.max(0,lying*2-1),snug});};
   const sizeOf=id=>calm.actors.find(a=>a.id===id).scale||1,inBed=(id,nodes)=>{const bed=down.get(id);return {...bed,content:()=>jsx('group',{rotation:[0,0,bed.turn]},raw(nodes()))};};
-  for(const f of beds.size?part(false).figures:[])if(beds.has(f.id))layIn(f.id,f.lying,!f.busy);
+  const first=beds.size?part(false).figures:[];for(const f of first)if(beds.has(f.id))layIn(f.id,f.lying,!f.busy);
+  // Whoever holds the hand of somebody in that bed reaches for where it is in the picture.
+  for(const f of first)if(f.meets&&down.has(f.id)){
+    const bed=down.get(f.id),[u,v]=f.meets.at.map(n=>n*bed.k),[c,s]=[Math.cos(bed.turn),Math.sin(bed.turn)],visitor=first.find(q=>q.id===f.meets.with),own=personAt(visitor.id,visitor.x),body=visitor.arm;
+    // No farther than the arm of the visitor is long.
+    const to=[(bed.x+u*c-v*s-own.x)/own.k,(bed.y+u*s+v*c-own.y)/own.k],from=[Math.sign(to[0])*body.neck,body.shoulder],far=Math.min(1,body.length*.97/Math.hypot(to[0]-from[0],to[1]-from[1])),hand=to.map((n,i)=>from[i]+(n-from[i])*far),[x,y]=[own.x+hand[0]*own.k-bed.x,own.y+hand[1]*own.k-bed.y];
+    const his=[(x*c+y*s)/bed.k,(y*c-x*s)/bed.k];calm.actors=calm.actors.map(a=>a.id===visitor.id?{...a,hand}:a.id===f.id?{...a,hand:his}:a);
+  }
   const heads=part('faces').faces.map(f=>{const bed=down.get(f.id);if(bed){const [u,v]=[(f.x-f.at)*bed.k,f.y*bed.k],x=bed.x+u*Math.cos(bed.turn)-v*Math.sin(bed.turn);return {id:f.id,x,y:bed.y+u*Math.sin(bed.turn)+v*Math.cos(bed.turn),size:f.size*bed.k,at:x,foot:bed.base};}const p=personAt(f.id,f.at);return {id:f.id,x:p.x+(f.x-f.at)*p.k,y:p.y+f.y*p.k,size:f.size*p.k,at:p.x,foot:p.y};});
-  if(checking==='faces')return {view:camera,faces:heads};
+  if(checking==='faces'||checking==='heads')return {view:camera,faces:heads};
   const {figures,things,crowd}=part(false);
   // Every joint of whoever sits, where it is in the picture: whose arm or leg is where, for checking.
   if(checking==='joints')return {view:camera,people:figures.flatMap(f=>{const s=sitters.get(f.id),j=f.joints;if(!s||!j)return [];
@@ -165,7 +192,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(beds.has(f.id)){const p=inBed(f.id,f.nodes);alone.set(f.id,p);put(p.base,p.x,p.y,p.k,p.content,1);const {head,feet,top,cover,stripe}=beds.get(f.id);put(p.base-.01,0,0,1,()=>lit(jsx(Blanket,{head,feet,top,size:beds.get(f.id).k*sizeOf(f.id),pull:p.pull,snug:p.snug,drop:.95,color:cover,stripe})),1);continue;}
     const s=sitters.get(f.id);
     if(s&&f.sitting>.3){
-      const {place,U,item}=s,seat=byId(place.own.item),k=U/s.s,layer=(base,part,order)=>put(base,place.x,place.floor,k,()=>raw(only(f.nodes(),part)),order);
+      const {place,U,item}=s,seat=byId(place.own.item),k=U/s.s,layer=(base,part,order)=>put(base,place.x,place.floor,k,()=>raw(partOf(f.nodes(),part)),order);
       const deep=(under.get(place.own.item)??seat?.base??place.floor)-.001-(9-place.floor)*1e-5;
       // Behind a table only the arms come over it. At its end the legs go under it and the rest is in front.
       // Seen from behind, the legs are on the far side of the seat and the arms on the far side of the body.
@@ -186,6 +213,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     const p=personAt(f.id,f.x),content=()=>[!riding.has(f.id)&&shadow(f.wide?2.3:.95),raw(f.nodes())];alone.set(f.id,{...p,content});
     // On a sofa of the place somebody sits in front of its back, not of the floor before it.
     put(p.y,p.x,p.y,p.k,content);
+    if(f.grips)put(p.y-.04,p.x,p.y,p.k,()=>raw(partOf(f.nodes(),'grip')),1);
   }
   if(checking==='parts'||checking===true){
     const boards=use.tables.filter(q=>q.kind==='table'&&q.state!=='rejected').map(q=>byId(q.item)?.base??9),board=Math.min(9,...boards);
@@ -194,8 +222,14 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(checking==='parts')return parts;
   }
   const shown=stage.props??[],doer=thing=>{const model=shown[Number(thing.id.slice(4))]?.model;return (stage.actions??[]).find(a=>a.object===model)?.subject;},top=view.items.filter(i=>i.top).sort((a,b)=>a.base-b.base)[0];
-  const lies=things.filter(q=>/^prop\d+$/.test(q.id)&&!q.holder&&q.bottom>.5&&!q.handled&&!at[q.model]),worked=things.some(q=>/^prop\d+$/.test(q.id)&&q.handled&&q.bottom>.5);
+  const lies=things.filter(q=>/^prop\d+$/.test(q.id)&&!q.holder&&q.bottom>.5&&!q.handled&&!at[q.model]),worked=things.some(q=>/^prop\d+$/.test(q.id)&&q.handled);
+  // A room without a table of its own gets the app's for a meal, in front of whoever is there, with the food on it.
+  const board=match.follow&&!top&&!worked&&figures.length&&things.some(q=>q.id.startsWith('table'))?{y:Math.min(...figures.map(f=>personAt(f.id,f.x).y))-.12}:null;
   for(const q of things){
+    if(picture&&q.id==='prop0'){put(view.eye,picture.x-picture.cx*picture.k,picture.y-(q.bottom+picture.cy)*picture.k,picture.k,()=>raw(q.nodes()));continue;}
+    if(board&&(q.id.startsWith('table')||lies.includes(q))){
+      const near=figures.reduce((a,b)=>Math.abs(b.x-q.x)<Math.abs(a.x-q.x)?b:a),k=sizeAt(view,board.y);put(board.y,personAt(near.id,near.x).x+(q.x-near.x)*k,board.y,k,()=>raw(q.nodes()),q.id.startsWith('table')?1:2);continue;
+    }
     const beside=(id,base)=>{if(beds.has(id)){const p=inBed(id,q.nodes);put(p.base-.02,p.x,p.y,p.k,p.content,1);return;}const s=stands.get(id),p=s?standAt({...s,from:s.from},view,depths,id,q.x,t):personAt(id,q.x);put(p.y+base,p.x,p.y,p.k,()=>raw(q.nodes()),1);};
     if(riding.has(q.id)){const p=personAt(q.id,q.x);places.set(q.id,p);put(p.y+.02,p.x,p.y,p.k,()=>[shadow(2.4,.3),raw(q.nodes())]);continue;}
     // The app's own table is needed only where hands work on it; the room has its furniture already.

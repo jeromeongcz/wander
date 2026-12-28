@@ -6,6 +6,7 @@ import {depthAt,layout3d} from '../stick3d/layout.mjs';
 import {faces,usable,useFor,useOf} from './furnish.mjs';
 import {withChairs} from './side-chairs.mjs';
 import {assign} from './seating.mjs';
+import {bedsideOf} from './natural.mjs';
 
 /** A grown-up on the flat stage is this tall, so this is what turns stage units into picture units. */
 export const ADULT=4.5;
@@ -49,7 +50,16 @@ export function cleanMatch(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return null;
   const at=Object.entries(m.at??{}).filter(([id,p])=>/^[\w-]{1,100}$/.test(id)&&Number.isFinite(p?.x)&&Number.isFinite(p?.y)).slice(0,40).map(([id,p])=>[id,{x:num(p.x,-20,20,0),y:num(p.y,-6,9.2,0)}]);
   const sit=Object.entries(m.sit??{}).filter(([id,s])=>/^[\w-]{1,100}$/.test(id)&&(named(s?.seat)||Number.isFinite(s?.size))).slice(0,12).map(([id,s])=>[id,{...(named(s.seat)?{seat:s.seat,n:Math.round(num(s.n,0,5,0))}:{}),...(faces.includes(s.face)?{face:s.face}:{}),...(Number.isFinite(s.size)&&s.size!==1?{size:num(s.size,.7,1.3,1)}:{})}]);
-  return {...(named(m.view)?{view:m.view}:{}),...(num(m.x,-15,15,0)?{x:num(m.x,-15,15,0)}:{}),...(num(m.y,-10,10,0)?{y:num(m.y,-10,10,0)}:{}),...(num(m.zoom,.5,4,1)!==1?{zoom:num(m.zoom,.5,4,1)}:{}),...(at.length?{at:Object.fromEntries(at)}:{}),...(sit.length?{sit:Object.fromEntries(sit)}:{}),...(m.keep===true?{keep:true}:{})};
+  return {...(named(m.view)?{view:m.view}:{}),...(num(m.x,-15,15,0)?{x:num(m.x,-15,15,0)}:{}),...(num(m.y,-10,10,0)?{y:num(m.y,-10,10,0)}:{}),...(num(m.zoom,.5,4,1)!==1?{zoom:num(m.zoom,.5,4,1)}:{}),...(at.length?{at:Object.fromEntries(at)}:{}),...(sit.length?{sit:Object.fromEntries(sit)}:{}),...(m.keep===true?{keep:true}:{}),...(m.follow===true?{follow:true}:{})};
+}
+/** Nobody stands between two people of whom one walks up to hug the other: they start behind whoever comes. */
+const clearWay=({actors,actions=[]})=>actors.map(a=>{
+  const hug=actions.find(m=>m.kind==='hug'&&m.with&&![m.subject,m.with].includes(a.id)&&actions.some(w=>w.kind==='walk'&&w.subject===m.subject&&w.start<m.start)),[who,to]=[hug?.subject,hug?.with].map(id=>actors.find(b=>b.id===id));
+  return who&&to&&(a.x-who.x)*(a.x-to.x)<0&&!actions.some(m=>m.subject===a.id&&['walk','run'].includes(m.kind))?{...a,x:who.x-Math.sign(to.x-who.x)*2}:a;
+});
+/** A shot in a place with an approved view shows that view, also when the place got it after the shot was planned. Not when somebody turned it off, or when the shot needs a side no view shows. */
+export function followView(stage,views){
+  return !stage||!views.length||stage.matchView||stage.viewAsked||stage.ownView?stage:{...stage,...(stage.actors?{actors:clearWay(stage)}:{}),matchView:{view:views[0].id,follow:true}};
 }
 /** The view a shot asks for, or null: without the option, and when that view is no longer there, the shot is drawn as it always was. */
 export function viewOf(stage,designs){
@@ -91,19 +101,22 @@ const inside=(view,x,y)=>{const f=floorAt(view,y);return {x:Math.min(f.hi,Math.m
 /** Where each person belongs: by hand, else on the view's own places from left to right. Whoever touches another stays beside them.
  * `from` is the place on the flat stage that lands on (x, y); a step on the stage is a step from there. */
 export function standsOf(stage,view,seconds=0){
-  const saved=stage.matchView?.at??{},actors=spaced(stage).actors??[],actions=stage.actions??[],riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor)));
+  const saved=stage.matchView?.at??{},{actors=[],actions=[]}=spaced(stage),riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor)));
   const rest=a=>{
     // The place they stay at longest, so somebody who walks in ends up where they belong.
-    let x=a.x,since=0,best=[-1,a.x];const stay=till=>{if(till-since>best[0])best=[till-since,x];};
+    let x=a.x,since=0,best=[-1,a.x,0];const stay=till=>{if(till-since>best[0])best=[till-since,x,since];};
     for(const m of actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)&&Number.isFinite(m.targetX)).sort((p,q)=>p.start-q.start)){stay(m.start);x=m.targetX;since=m.start+m.duration;}
-    stay(seconds);return best[1];
+    stay(seconds);return best;
   };
-  const asleep=bedsOf(stage,view),sitters=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&sitsIn(stage,a.id)&&!(saved[a.id]&&!stage.matchView?.sit?.[a.id]?.seat)),seated=useOf(view).seats.length?assign(stage,view,sitters.map(a=>({id:a.id,child:(a.scale??1)<.85,from:rest(a)}))):{taken:new Map(),problems:[]};
-  const people=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&!seated.taken.has(a.id)).map(a=>({id:a.id,from:rest(a),sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
+  const asleep=bedsOf(stage,view),sitters=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&sitsIn(stage,a.id)&&!(saved[a.id]&&!stage.matchView?.sit?.[a.id]?.seat)),seated=useOf(view).seats.length?assign(stage,view,sitters.map(a=>({id:a.id,child:(a.scale??1)<.85,from:rest(a)[1]}))):{taken:new Map(),problems:[]};
+  // Whoever holds the hand of somebody in bed stands in front of it, beside the chest; the face stays free.
+  const visits=new Map(actions.filter(m=>['give','hug','holdhands'].includes(m.kind)).flatMap(m=>[[m.subject,m.with],[m.with,m.subject]]).filter(([id,to])=>asleep.has(to)&&!asleep.has(id)&&!saved[id]&&!seated.taken.has(id)&&!riders.has(id)).map(([id,to])=>{
+    const bed=asleep.get(to),[flat,visitor]=[to,id].map(q=>actors.find(a=>a.id===q));return [id,{...inside(view,bed.x+bed.face*1.9*bed.k,bed.base-.1),from:bedsideOf({...flat,face:bed.face},flat.x,visitor),visits:true}];}));
+  const people=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&!visits.has(a.id)&&!seated.taken.has(a.id)).map(a=>({id:a.id,from:rest(a)[1],sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
   const root=id=>group.get(id)===id?id:root(group.get(id));
   for(const m of actions)if(['give','hug','holdhands','push'].includes(m.kind)&&group.has(m.subject)&&group.has(m.with))group.set(root(m.with),root(m.subject));
   const teams=[...new Set(people.map(p=>root(p.id)))].map(id=>{const all=people.filter(p=>root(p.id)===id);return {all,from:all.reduce((n,p)=>n+p.from,0)/all.length,sits:all.length===1&&all[0].sits&&!saved[all[0].id]};});
-  const out=new Map(),line=lineOf(view);out.problems=seated.problems;
+  const out=new Map(visits),line=lineOf(view);out.problems=seated.problems;
   // Whoever walks in or away is at the seat while they sit, so it is that place on the stage that lands on the seat.
   const sitsAt=a=>{const start=Math.min(...actions.filter(m=>m.subject===a.id&&m.kind==='sit').map(m=>m.start));return actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)&&Number.isFinite(m.targetX)&&m.start<start).sort((p,q)=>p.start-q.start).at(-1)?.targetX??a.x;};
   for(const [id,p] of seated.taken)out.set(id,{x:p.x,y:p.floor,from:sitsAt(actors.find(a=>a.id===id)),seated:true,place:p});
@@ -117,9 +130,24 @@ export function standsOf(stage,view,seconds=0){
   // Nobody is placed right in front of somebody who sits, or of the face of somebody in bed, while there is another place.
   const used=[...chairs.slice(0,sitting.length),...[...seated.taken.values()].map(p=>({x:p.x,y:p.floor}))],hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))||[...asleep.values()].some(b=>Math.abs(b.x-s.x)<sizeAt(view,s.y)+.6*b.k)?1:0;
   const standing=teams.filter(t=>!sitting.includes(t)),named=view.spots.filter(s=>!s.sit),clear=named.filter(s=>!hides(s));
-  seat(standing,used.length&&standing.length>clear.length?roomFor(view,standing.length,named,used):named.sort((a,b)=>hides(a)-hides(b)));
+  if(stage.matchView?.follow&&!used.length)lineUp(view,standing,out);
+  else seat(standing,used.length&&standing.length>clear.length?roomFor(view,standing.length,named,used):named.sort((a,b)=>hides(a)-hides(b)));
   for(const p of people)if(saved[p.id]){const {x,y}=saved[p.id],chair=p.sits&&chairs.some(s=>Math.hypot(s.x-x,s.y-y)<.6);out.set(p.id,{x,y,from:p.from,...(chair?{seated:true}:{})});}
+  // Whoever comes nearer or walks away is as far as their place says while they stay there.
+  if(stage.matchView?.follow)for(const a of actors)if(out.has(a.id)&&!saved[a.id]&&!visits.has(a.id))out.get(a.id).since=rest(a)[2];
   return out;
+}
+/** Everybody on the named places when they fit there; else side by side over the whole width, every second one a step back, so nobody is cut off or hidden. */
+function lineUp(view,teams,out){
+  const half=5*view.aspect,free=freeFloor(view),named=view.spots.filter(s=>!s.sit).slice(0,teams.length).sort((a,b)=>a.x-b.x),own=[...teams].sort((a,b)=>a.from-b.from);
+  const put=spots=>own.flatMap((team,i)=>team.all.map(p=>{const k=sizeAt(view,spots[i].y);return {id:p.id,x:spots[i].x+(p.from-team.from)*k,y:spots[i].y,k,from:p.from,team:i};}));
+  const fits=all=>all.every(p=>Math.abs(p.x)<=half-.6*p.k&&all.every(q=>q.team===p.team||Math.abs(q.x-p.x)>=.5*(p.k+q.k)));
+  let all=named.length===own.length?put(named):null;
+  if(!all||!fits(all)){
+    const line=lineOf(view),k=sizeAt(view,line),wide=own.map(t=>1+(Math.max(...t.all.map(p=>p.from))-Math.min(...t.all.map(p=>p.from)))),sum=wide.reduce((n,v)=>n+v,0),room=2*half-.3;let at=-room/2;
+    all=put(own.map((t,i)=>{const x=at+room*wide[i]/sum/2;at+=room*wide[i]/sum;const back=[.9,.7,.5,.3].map(d=>line+d*k).find(y=>free(x,y,.2));return {x,y:own.length>2&&i%2?back??line-.5*k:line};}));
+  }
+  for(const {id,x,y,from} of all)out.set(id,{x,y,from});
 }
 /** Tells whether somebody can stand here: on the floor and not in the furniture. */
 export function freeFloor(view){
@@ -140,7 +168,7 @@ function roomFor(view,count,named,used){
 export const lineOf=view=>{const ys=view.spots.filter(s=>!s.sit).map(s=>s.y).sort((a,b)=>a-b),floor=view.floor.map(p=>p[1]);return ys.length?ys[Math.floor(ys.length/2)]:(Math.min(...floor)+Math.max(...floor))/2;};
 /** The same, some time into the shot: a walk away from the camera goes up the floor and gets smaller. */
 export function standAt(stand,view,layout,id,x,t){
-  const change=layout?depthAt(layout,id,t)-depthAt(layout,id,0):0,first=sizeAt(view,stand.y),k=first*8/Math.max(3,8+change),y=change?view.eye-k*ADULT/view.people:stand.y,at=inside(view,stand.x+(x-stand.from)*k,y);
+  const change=layout?depthAt(layout,id,t)-depthAt(layout,id,stand.since??0):0,first=sizeAt(view,stand.y),k=first*8/Math.max(3,8+change),y=change?view.eye-k*ADULT/view.people:stand.y,at=inside(view,stand.x+(x-stand.from)*k,y);
   return {x:at.x,y:change?at.y:stand.y,k:change?sizeAt(view,at.y):k};
 }
 export const depthsOf=(stage,seconds)=>(stage.actions??[]).some(a=>a.targetDepth!==undefined)?layout3d(stage,{seconds}):null;

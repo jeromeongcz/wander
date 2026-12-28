@@ -1,3 +1,28 @@
+## 2026-12-28: Lying in bed (merged 2026-12-28)
+
+- Somebody could hang slanted across the bed for a whole shot, because lying down took as long as the plan said they lie. Now whoever lies at the start of a shot indoors is in bed at once, and lying down later takes 1.4 seconds.
+- Holding the hand of somebody in bed: the meeting point turned with the body, so the hand went up into the air. Now both hands go to one point over the chest.
+- The visitor stands beside the chest, behind the bed, also in a 3D world. In a drawn room, where the bed is at the wall, they stand in front of it and take the near hand. The face stays free.
+- The blanket lies at the waist for the whole shot when the arms are used, so sleeves are not cut off from the shirt and it does not hop.
+
+## 2026-12-28: People really hold, take, drink and eat things (merged 2026-12-28)
+
+- Before, a thing in somebody's hands was placed on its own, near the wrist, after the pose was made. The drawn hands came from a different skeleton, so plates floated and cups went through the face.
+- Now every thing has points where hands take it: under a plate, around a cup, at a bag's handle, at both sides of a big thing. The hands go to those points, and the thing is drawn exactly where the hands are. This is one system for all things, in `app/shared/stick/grips.mjs`.
+- Every use has the same steps: reach, contact, carry or use, return, release. The thing moves only while a hand is on it. Arms keep their lengths.
+- A plate rests on one hand from below, level, in front of the body. The other hand is at the far rim, or free.
+- Drinking: the rim comes to the lips, the cup tilts, a pause, and back. Eating: a spoon or a little food goes to the open mouth, then chewing. The plate stays.
+- Hands, things and body are drawn in the right order, also in a 3D world. A thing in a hand is drawn at the same moment as that hand.
+- Just before somebody turns to the side, the thing is already on its way there, so it does not step sideways.
+- Known limits: arms are flat drawings, so a forearm cannot point at the viewer and elbows stand out a little. The body still turns from front to side in one step. Fingers are fixed drawings of a hand and do not close one by one.
+
+## 2026-12-28: Shots follow the approved picture of their place (merged 2026-12-28)
+
+- "Bago ang Lunes V2" showed other rooms in the preview than in References. A shot used the picture of the approved place only when that was chosen while the shot was planned. 39 of its 47 shots were planned before the house was chosen.
+- Now a shot shows the approved view of its place, also when the place got it later. Preview, checks and export use the same rule.
+- A view turned off by hand stays off.
+- People, seats, beds and the framing are placed again to fit the room.
+
 ## 2026-12-28: The check no longer stops long 3D videos (merged 2026-12-28)
 
 - Create with AI stopped at the check step of long 3D videos, and Continue failed the same way. The app drew all shots in one question to the hidden browser, which gives up after 3 minutes. The 47 shots of "Bago ang Lunes V2" need almost 4.
