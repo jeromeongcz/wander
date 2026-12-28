@@ -1,3 +1,9 @@
+## 2026-12-28: The check no longer stops long 3D videos (merged 2026-12-28)
+
+- Create with AI stopped at the check step of long 3D videos, and Continue failed the same way. The app drew all shots in one question to the hidden browser, which gives up after 3 minutes. The 47 shots of "Bago ang Lunes V2" need almost 4.
+- The check now goes one scene at a time and then listens to the recordings. The longest scene takes about 28 seconds. The progress line says which scene it is on.
+- New framings are now asked for one shot at a time, and the pictures for the AI look one scene at a time, for the same reason.
+
 ## 2026-12-28: References use your saved houses and things (merged 2026-12-28)
 
 - Drawing a place first looks through the saved designs, in one AI request for all places and objects together. A saved house, jeepney or thing that fits is used as it is.

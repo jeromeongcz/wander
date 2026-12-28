@@ -294,10 +294,16 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
 
   const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
-  const inspectShots=(ctx,only)=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),...(only?{pictures:true}:{})}));
+  // One scene, one shot or the recordings per question: the hidden browser gives up on an answer after three minutes, and a 3D shot takes seconds to draw.
+  const inspectShots=(ctx,only)=>withPage(ctx.signal,async ask=>{
+    const scenes=scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),findings=[];
+    for(const [i,scene] of scenes.entries()){say(ctx,`Checking scene ${i+1} of ${scenes.length}`);findings.push(...(await ask('check',{...page(ctx),scenes:[scene],pictures:true})).findings);}
+    if(!only){say(ctx,'Listening to the recordings');findings.push(...(await ask('check',{...page(ctx),scenes:[]})).findings);}
+    return {findings};
+  });
   /** Another framing for each of these shots that shows the main face, found on this computer. */
   async function framings(ctx,shotIds){
-    const found=await withPage(ctx.signal,ask=>ask('framing',{...page(ctx),shotIds})),stages=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));
+    const found=await withPage(ctx.signal,async ask=>{const out=[];for(const id of shotIds)out.push(...await ask('framing',{...page(ctx),shotIds:[id]}));return out;}),stages=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));
     return found.map(q=>({shotId:q.shotId,stage:reframes(stages.get(q.shotId),q.main)[q.pick]}));
   }
   async function check(ctx){
@@ -324,7 +330,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const wanted=list.scenes.filter(s=>!s.current).map(s=>s.sceneId);
     if(wanted.length){
       say(ctx,'Drawing pictures for the AI');
-      const pictures=await withPage(ctx.signal,ask=>ask('pictures',{...page(ctx),order:list.scenes.map(s=>s.sceneId),wanted}));
+      const order=list.scenes.map(s=>s.sceneId),pictures=await withPage(ctx.signal,async ask=>{const out=[];for(const id of wanted)out.push(...await ask('pictures',{...page(ctx),order,wanted:[id]}));return out;});
       const out=await ai(ctx,wanted.length,()=>shotLook.start(ctx.id,{confirm:true,route:list.route,scenes:pictures}));
       if(!out.ok)note(ctx,'AI look did not finish: '+out.detail);
     }

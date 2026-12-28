@@ -7,19 +7,20 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={},words=''}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
-  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=words?0:1,n=0;
+  const seen={page:[],voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=words?0:1,n=0;
   const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
   const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
   const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:words?[{line:words}]:[]}]}}]};
   // One designed thing the only shot shows; `things.redraw` is what the AI returns for it.
   if(things)Object.assign(draft,{props:[{id:'mesa',name:'Mesa'}],environments:things.place?[{identity:{id:things.place.slice(6),fields:{}},name:'Bakuran'}]:[],stickDesigns:{characters:[],models:[things.design],effects:[],approved:{}}});
+  more(draft);
   if(stages.r)draft.stickDesigns={characters:[],models:[],effects:[],approved:{},looks:{m:0,n:0}};
-  const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:()=>look(seen)},
-    withPage:async(_s,use)=>use(async(kind,q)=>kind==='check'?{findings:findings(seen)}:kind==='video'?Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])):[]),
+  const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:()=>look(seen),start:()=>job('creative_jobs','completed','')},
+    withPage:async(_s,use)=>use(async(kind,q)=>(seen.page.push([kind,q]),kind==='check')?{findings:q.scenes.length?findings(seen):[]}:kind==='video'?Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])):[]),
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
     creative:{routes:()=>({default:{provider:'Codex'}}),designSteps:()=>[],reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
@@ -111,6 +112,14 @@ const table2=()=>[{id:'m',x:-2,face:1,scale:1},{id:'n',x:2,face:1,scale:1}],seat
 test('Check video puts right what this computer can, without an AI request, and only then is there a video',async t=>{
   const {run,seen,said,stages}=await project(t,{stages:{q:seated(),r:{environment:'room',actors:table2(),actions:[],props:[]}}});
   assert.equal(run.state,'completed',run.detail);assert.deepEqual(stages.r.actions.map(a=>[a.subject,a.kind]),[['m','sit'],['n','sit']]);assert.equal(seen.asked.length,0);assert.equal(seen.renders,1);assert.match(said,/Every shot passed, after 1 thing was put right/);
+});
+test('the hidden browser gets one scene, one shot or the recordings at a time, so a long video never runs into its time limit',async t=>{
+  const more=draft=>draft.scenes.push({title:'Two',seconds:0,narration:'',dialogue:[],production:{id:'s2',shots:[]}});
+  const {run,seen}=await project(t,{more,findings:s=>s.page.filter(([kind])=>kind==='framing').length<2?['q','r'].map(shotId=>({line:'framed',shotId,sceneId:'s',tab:'Motion & Animation',text:'The face is not in the picture.'})):[],
+    look:()=>({route:{provider:'Codex'},scenes:['s','s2'].map(sceneId=>({sceneId,shotIds:[],current:false,shots:[]}))})});
+  const asked=kind=>seen.page.filter(p=>p[0]===kind).map(p=>p[1]);assert.ok(run);
+  assert.deepEqual(asked('check').slice(0,3).map(q=>[q.scenes.map(s=>s.id).join(),!!q.pictures]),[['s',true],['s2',true],['',false]]);
+  assert.deepEqual(asked('framing').map(q=>q.shotIds),[['q'],['r']]);assert.deepEqual(asked('pictures').map(q=>q.wanted),[['s'],['s2']]);
 });
 test('nothing is exported while Check video does not pass; what a person keeps is not asked about again',async t=>{
   const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},first=await project(t,{watched:()=>[big]});
