@@ -19,6 +19,8 @@ test('a saved design can be used in a second project, where it needs approval',(
   const {library,drafts}=setup();
   const item=library.save({projectId:'one',designId:'mira'});
   assert.deepEqual([item.kind,item.name],['character','mira']);
+  assert.deepEqual(library.names(),[{id:item.id,kind:'character',name:'mira',created:item.created}],'the names come without the drawing');
+  assert.deepEqual(library.read(item.id),item);assert.throws(()=>library.read('nobody'),/not found/);
   library.use(item.id,{projectId:'two',targetId:'theo',version:1});
   assert.equal(drafts.two.stickDesigns.characters[0].id,'theo');
   assert.equal(drafts.two.stickDesigns.approved.theo,undefined);

@@ -21,6 +21,13 @@ export function createStickLibrary({store,creative}){
   };
   return {
     list:()=>all('SELECT * FROM stick_library ORDER BY created DESC, id').map(item),
+    /** The list without the drawings, which can be megabytes each. */
+    names:()=>all('SELECT id,kind,name,created FROM stick_library ORDER BY created DESC, id').map(row=>({...row})),
+    read(id){
+      const row=get('SELECT * FROM stick_library WHERE id=?',id);
+      if(!row)fail(404,'Library item not found.');
+      return item(row);
+    },
     save({projectId,designId}){
       const draft=draftOf(projectId),designs=cleanDesigns(draft.stickDesigns);
       const effect=designs.effects.find(e=>e.id===designId),kind=effect?'effect':kindOf(draft,designId);

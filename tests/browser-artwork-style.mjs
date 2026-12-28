@@ -58,8 +58,8 @@ test('the homes the app draws are not offered to a location any more, and a proj
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-homes.png'});
   // The pictures have the shape of the video, and a saved home is one card with its views.
   const [w,h]=(await f.ok('/state')).projects.find(p=>p.id===f.id).format.split(':').map(Number),shapes=()=>picker.locator('canvas').evaluateAll(all=>all.map(c=>c.width/c.height)),fits=async count=>{const all=await shapes();assert.equal(all.length,count);assert.ok(all.every(r=>Math.abs(r-w/h)<.01),all.join());};
-  await fits(1);
-  assert.deepEqual(await home.getByRole('button').allInnerTexts(),['Harap','Sala','Kusina']);const seen=()=>picker.locator('canvas').evaluate(c=>c.toDataURL()),front=await seen();await home.getByRole('button',{name:'Kusina'}).click();await picker.getByRole('button',{name:'Use saved Asul na bahay: Kusina'}).waitFor();assert.notEqual(await seen(),front);
+  await picker.locator('canvas').waitFor();await fits(1);
+  assert.deepEqual(await home.getByRole('button').allInnerTexts(),['Harap','Sala','Kusina']);const seen=()=>picker.locator('canvas').evaluate(c=>c.toDataURL()),front=await seen();await home.getByRole('button',{name:'Kusina'}).click();await picker.getByRole('button',{name:'Use saved Asul na bahay: Kusina',disabled:false}).waitFor();assert.notEqual(await seen(),front);
   await picker.getByRole('tab',{name:'Outside Environments'}).click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyOutdoors.length);await fits(readyOutdoors.length);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
   const tile=page.getByRole('group',{name:'Forest',exact:true});await tile.getByText('ready-made',{exact:true}).waitFor();await tile.getByLabel('Forest reference').waitFor();

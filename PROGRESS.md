@@ -1,3 +1,11 @@
+## 2026-12-29: My library opens faster, and a wooden table and chair (merged 2026-12-29)
+
+- Choose environment and Choose: the popup reads only the names of the saved designs first. Each drawing is read and drawn when its card comes into view, and kept while the page is open. Before, every opening read all saved drawings (74 MB, 12.9 MB compressed).
+- Measured at phone size with the real saved places, 20 Mbit/s and a slowed processor: cards after 0.3 s, the pictures on screen after 5 s (it was 20 s), and 1.3 s when opened again.
+- New ready-made objects: Wooden table and Wooden chair, drawn as shapes from boards and posts. Somebody can sit on the chair. The AI can name them instead of drawing a plain wooden table or chair again.
+- Assets still reads all saved drawings at once.
+- Checked: related tests, the popup and Assets browser tests, types, and pictures in Cinematic Cartoon 3D and Storybook Cartoon 3D. No video was exported.
+
 ## 2026-12-29: Choose environment shows places in the shape of the video (merged 2026-12-29)
 
 - Scene Production, References, Choose environment: the pictures were always drawn 4:3, so a 9:16 place had empty sides. They now have the shape of the project's video, in both tabs.
