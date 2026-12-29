@@ -47,7 +47,9 @@ test('trimming cuts what it can and leaves a shot that needs its time',()=>{
 test('silent time is shown first, then taken out: the plan stays approved and an unchanged shot too',{timeout:60_000},async t=>{
   let n=0;
   const f=await stickProject(t,{shots:2,stageOf:stage=>n++%2?{...stage,transition:'Cut',inserts:[{preset:'document',presentation:'overlay',purpose:'reveals the amount',start:0,duration:4,title:'REMITTANCE',rows:[{label:'Amount',value:'12,000'},{label:'Ref',value:'0042'}],stamp:'PAID TODAY'}]}:stage}),base=`/projects/${f.id}/sequences`,trim=`/projects/${f.id}/trim-silence`;
-  await f.compose();
+  await f.compose();const keep=kept=>f.ok(`/projects/${f.id}/video-check`,{kept});
+  // Silence that somebody kept is not taken out.
+  assert.match((await f.call(trim,{preview:true})).body.error,/no silent time/);await keep([]);
   const before=await f.ok(base);assert.deepEqual(before.shots.map(q=>q.seconds),[4,4]);
   assert.equal(planFindings(before,[]).filter(x=>x.line==='quiet').length,2);
   assert.deepEqual(await f.ok(trim,{preview:true}),{before:8,after:7,shots:1});

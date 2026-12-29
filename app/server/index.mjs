@@ -236,7 +236,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
   const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
-  const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
+  const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider,requireCheck:id=>autopilot.videoCheck.require(id)});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
@@ -1063,8 +1063,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const tagRoute=idRoute('assets','/music').exec(p);
     if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
     const videoCheck=idRoute('projects','/video-check').exec(p);
-    if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.kept(videoCheck[1])});
-    if(videoCheck&&method==='POST')return reply(res,200,{kept:autopilot.keep(videoCheck[1],(await jsonBody(req))?.kept)});
+    if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.videoCheck.kept(videoCheck[1])});
+    if(videoCheck&&method==='POST'){
+      const b=await jsonBody(req);if(b?.passed===undefined)return reply(res,200,{kept:autopilot.videoCheck.keep(videoCheck[1],b?.kept)});
+      autopilot.videoCheck.pass(videoCheck[1],b.passed);return reply(res,200,{passed:true});
+    }
     const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);
     if(method==='GET'&&teaserRoute&&!teaserRoute[2])return reply(res,200,teaserPick.view(teaserRoute[1]));
     if(method==='POST'&&teaserRoute){const body=await jsonBody(req);if(teaserRoute[2])return reply(res,202,teaserPick.start(teaserRoute[1],body));sequences.setTeaser(teaserRoute[1],{shotId:body.shotId??null,picked:'person'});return reply(res,200,teaserPick.view(teaserRoute[1]));}

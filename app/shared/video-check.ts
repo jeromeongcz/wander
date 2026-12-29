@@ -2,7 +2,7 @@
 import {seatedAt} from './stick/natural.mjs';
 import {approvedViews} from './stick/designs.mjs';
 import {ofShape,viewOf} from './stick/views.mjs';
-import {fixItems,planFindings,type CheckSheet,type Finding} from './shot-check.ts';
+import {fixItems,planFindings,textHash,type CheckSheet,type Finding} from './shot-check.ts';
 
 export const videoLines=[
   {id:'size',label:'Things are the right size'},
@@ -25,7 +25,13 @@ export const forStage=(fix?:VideoFix):fix is StageFix=>!!fix&&!['captions','lowe
 export type VideoFinding={line:VideoLine;shotId:string;text:string;fix?:VideoFix;/** The same thing in the words of Check shots, for its tools. */source?:Finding};
 
 /** What somebody keeps as it is, is remembered by this. */
-export const findingKey=(f:VideoFinding)=>f.shotId+' '+f.text;
+export const findingKey=(f:{shotId?:string;text:string})=>f.shotId+' '+f.text;
+/** One for each shot. It changes when something that is seen or heard in the shot changes; approving changes nothing. */
+export function shotSigns(input:object){
+  const sheet=input as {stickDesigns?:object;renderingStyle?:string;world3d?:string|null;captions:{enabled:boolean;styles:unknown;cues:{shotId?:string}[]};audio:{id:string;shotId?:string;pending?:{assetId?:string}|null;assetId?:string|null;duration?:number|null;mix?:{gain?:number}|null}[];shots:(Omit<VideoShot,'sequences'>&{sequences:{id:string;start:number;end:number;description?:string}[]})[]};
+  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown},all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,designs,sheet.captions.enabled,sheet.captions.styles]));
+  return new Map(sheet.shots.map(q=>[q.id,textHash(JSON.stringify([all,q.stage,q.seconds,q.sequences.map(s=>[s.id,s.start,s.end,s.description]),sheet.audio.filter(a=>a.shotId===q.id).map(a=>[a.id,a.pending?.assetId??a.assetId,a.duration,a.mix?.gain]),sheet.captions.cues.filter(c=>c.shotId===q.id)]))]));
+}
 
 export function applyFix(stage:VideoStage,fix:StageFix):VideoStage{
   const actions=stage.actions??[];
@@ -144,12 +150,14 @@ export function lookRemarks(look:Looked|null|undefined,sheet?:VideoSheet|null){
 export const videoNames=(sheet:VideoSheet):VideoNames=>({person:id=>sheet.stickCast?.find(c=>c.id===id)?.name??'Someone',thing:id=>modelsOf(sheet).find(m=>m.id===id)?.name??'Something'});
 
 const lookLine:Record<LookId,VideoLine>={place:'place',subjects:'people',action:'action',clarity:'clear',continuity:'follows',details:'clear'},sizes=/\b(big|bigger|large|larger|huge|giant|oversized|small|smaller|tiny|size|scale)\b/i;
+/** What the AI look noticed, as Check video says it. */
+export const lookText=(p:{what:string;fix:string})=>p.what+(p.fix?' Try: '+p.fix:'');
 /** Everything Check video has to say: what the plan and captions tell, what was seen and heard in the drawn shots, and what the AI look noticed. Nothing left means the video passes. */
 export function videoFindings(sheet:VideoSheet,{seen=[],look,kept=[]}:{seen?:VideoFinding[];look?:Looked|null;kept?:string[]}):VideoFinding[]{
   const scenes=[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:''}])).values()],showing=(id?:string)=>id?sheet.shots.find(q=>JSON.stringify(q.stage??null).includes(id))?.id:undefined;
   const plan=planFindings(sheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??showing(f.designId)));
   const late=((sheet.captions?.cues??[]) as {shotId?:string;late?:boolean}[]).filter(c=>c.late&&c.shotId).map((c):VideoFinding=>({line:'captions',shotId:c.shotId!,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
-  const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:p.what+(p.fix?' Try: '+p.fix:''),source:remarks[i]!}));
+  const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:lookText(p),source:remarks[i]!}));
   return [...stageFindings(sheet.shots,videoNames(sheet)),...viewFindings(sheet),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
 }
 /** The same problem as a request the AI can work on. */

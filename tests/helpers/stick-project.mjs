@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {start} from '../../app/server/index.mjs';
 import {configDefault} from '../../app/server/creative/schema.mjs';
 import {designKey} from '../../app/shared/stick/designs.mjs';
+import {passVideoCheck} from './pass-video-check.mjs';
 
 const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
@@ -69,7 +70,7 @@ export async function stickProject(t,{things=[],gate,shots=1,world3d=null,stageO
   await run({stage:'scene-shots',sceneId});
   await ok(creative+'approve-scene',{version:(await doc()).version,sceneId});
   await ok(creative+'approve',{version:(await doc()).version,continue:true,confirmSources:true});
-  /** Approves every shot and the whole composition, so the project can be rendered. */
+  /** Approves every shot and the whole composition and passes Check video, so the project can be rendered. */
   const compose=async()=>{
     const base=`/projects/${id}/sequences`;
     for(const {id:shotId} of (await ok(base)).shots){
@@ -78,7 +79,7 @@ export async function stickProject(t,{things=[],gate,shots=1,world3d=null,stageO
       const {fingerprint}=(await ok(base)).approvals.shots.find(row=>row.id===shotId);
       await ok(base+'/approve-shots',{shotId,fps:30,expectedVersions:{[shotId]:fingerprint}});
     }
-    await ok(`/projects/${id}/compose/approve`,{fps:30});
+    await ok(`/projects/${id}/compose/approve`,{fps:30});await passVideoCheck(call,id);
   };
   return {url,dir,call,ok,id,sceneId,who,doc,compose,server};
 }

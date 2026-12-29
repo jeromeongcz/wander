@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {app,until,job} from './helpers/app-fixtures.mjs';
+import {passVideoCheck} from './helpers/pass-video-check.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {encodePng} from '../app/server/images/codec.mjs';
@@ -91,6 +92,7 @@ test('a 60-second six-scene production runs locally with measured time, memory a
   assert.equal(composed.body.compose,true);
 
   const runExport=label=>timed('export_'+label,async()=>{
+    await passVideoCheck((path,body)=>body?f.post(path,body):f.get(path),base.split('/').at(-1));
     const started=await post(base+'/export',{sceneId:null,resolution:'720p',fps,quality:'draft',captions:'off',transition:'Cut'});
     assert.equal(started.status,202,JSON.stringify(started.body).slice(0,300));
     await until(async()=>{const j=await job(f,started.body.id);if(j&&['failed','interrupted','cancelled'].includes(j.state))assert.fail(JSON.stringify(j));return j?.state==='completed';},'Native 60-second export '+label,3600000);

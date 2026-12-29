@@ -39,7 +39,7 @@ export function optionsInput(raw){
 }
 const parse=(x)=>x?JSON.parse(x):null;
 
-export async function createExporter({store,dir,media,publish,motion,sound,creative,timeline,sequences=null,renderer=renderNative,lock=null}){
+export async function createExporter({store,dir,media,publish,motion,sound,creative,timeline,sequences=null,renderer=renderNative,lock=null,/** Throws when a whole video has not passed Check video. */requireCheck=()=>{}}){
   const {get,all,run,tx}=store;
   const output=join(dir,'exports'),working=join(dir,'native-render');
   await mkdir(output,{recursive:true,mode:0o700});
@@ -96,7 +96,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   }
   async function start(id,optsValue){
     const opts=optionsInput(optsValue);
-    if(sequences?.has(id))await sequences.prepareExport?.(id,opts);
+    if(sequences?.has(id)){if(!opts.sceneId&&sequences.approvalStatus(id,opts.fps).compose)requireCheck(id);await sequences.prepareExport?.(id,opts);}
     const manifest=snapshot(id,opts);
     const timelineVersion=timeline.read(id).version;
     const fingerprint=createHash('sha256').update(JSON.stringify(['export-v2',manifest])).digest('hex');
