@@ -1051,10 +1051,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const seqCompose=idRoute('projects','/sequences/composition').exec(p);
     if(method==='GET'&&seqCompose)return reply(res,200,sequences.composition(seqCompose[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
     if(method==='POST'&&seqCompose)return reply(res,200,sequences.saveComposition(seqCompose[1],await jsonBody(req,160_000)));
-    const autoRoute=idRoute('projects','/autopilot(/cancel|/recreate)?').exec(p);
-    if(autoRoute&&method==='GET'&&autoRoute[2]!=='/cancel')return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));
+    const autoRoute=idRoute('projects','/autopilot(/cancel|/pause|/recreate|/made)?').exec(p);
+    if(autoRoute?.[2]==='/made'&&method==='GET')return reply(res,200,autopilot.made(autoRoute[1]));
+    if(autoRoute&&method==='GET'&&(!autoRoute[2]||autoRoute[2]==='/recreate'))return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));
     if(autoRoute?.[2]==='/recreate'&&method==='POST')return reply(res,202,autopilot.recreate(autoRoute[1],await jsonBody(req,1_000)));
-    if(autoRoute&&method==='POST')return autoRoute[2]?reply(res,200,autopilot.cancel(autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
+    if(autoRoute&&method==='POST'&&autoRoute[2]!=='/made')return autoRoute[2]?reply(res,200,autopilot[autoRoute[2]==='/pause'?'pause':'cancel'](autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
     if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
     const fitRoute=idRoute('projects','/fit-voices').exec(p);
     if(method==='POST'&&fitRoute){await jsonBody(req,1_000);return reply(res,200,await autopilot.fitVoices(fitRoute[1]));}

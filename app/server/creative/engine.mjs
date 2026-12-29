@@ -1165,6 +1165,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           const sumUsage=(a,b)=>Object.fromEntries(['input','output','reasoning'].map(k=>[k,Number.isFinite(a?.[k])&&Number.isFinite(b?.[k])?a[k]+b[k]:null]));
           for(const [index,sceneId] of batchIds.entries()){
             controller.signal.throwIfAborted();received=null;
+            if(state.enough&&index)break;
             const current=read(id),project=projectBy(id);
             if(current.version!==expected||current.approved||!current.staging?.scriptApproved||hash(projectContext(project,seriesContext(project)))!==hash(projectContext(p,continuity)))throw conflict();
             const selected=current.draft.scenes.find(s=>s.production?.id===sceneId);
@@ -1216,7 +1217,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             // Retrying this job would repeat whichever scene ran last; each failed scene carries its own retry instead.
             if(!saved)run('DELETE FROM creative_job_inputs WHERE job_id=?',job);
             run('UPDATE creative_jobs SET state=?,stage=?,result_meta=?,detail=?,updated=? WHERE id=?',saved?'completed':'failed',!saved?'Draft not saved':failures.length?`${saved} of ${batchIds.length} scenes saved`:'Scene batch saved',stringify(resultMeta),detail,now(),job);
-            notice(job,!saved?'Creative job failed':failures.length?`${saved} of ${batchIds.length} scenes saved`:'Scene planning batch saved',failures.length?detail:batchIds.length+' scenes saved independently. Review them before approval.'+(adjusted?' '+adjusted:''));
+            notice(job,!saved?'Creative job failed':failures.length?`${saved} of ${batchIds.length} scenes saved`:'Scene planning batch saved',failures.length?detail:saved+(saved===1?' scene':' scenes')+' saved independently. Review them before approval.'+(adjusted?' '+adjusted:''));
           });
           return;
         }
@@ -1351,6 +1352,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         if(pictures&&models.find(m=>m.id===route.model)?.textOnly)throw error(400,'This model cannot look at pictures. Choose another model for Quality review.');
         for(let i=0;i<total;i++){
           controller.signal.throwIfAborted();
+          if(state.enough&&i)break;
           update(pictures?`Reviewing ${i+1} of ${total}`:'Asking the AI');
           const read=await step(i,async(prompt,schema,images)=>{
             const answer=await adapters[route.provider].generate(route,prompt,schema,null,controller.signal,images);
@@ -1516,6 +1518,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},
+    /** The request that is out now is finished and saved; a job of many scenes starts no further one. */
+    finishEarly(job){const s=active.get(job);if(s)s.enough=true;return !!s;},
     async close(){const jobs=[...active.values()];for(const s of jobs)s.controller.abort();await Promise.allSettled(jobs.map(s=>s.promise));},
   };
 }

@@ -49,7 +49,7 @@ function runs(t,ready){
     events.push('+'+id+' '+kind);open.set(id+' '+kind,(state='completed')=>{if(state==='completed')done();events.push('-'+id+' '+kind);open.delete(id+' '+kind);store.run(`UPDATE ${table} SET state=? WHERE id=?`,state,job);});return {id:job};};
   const auto=createAutopilot({store,publish(){},pause:1,exporter:{cancel:()=>false},gates:{},shotLook:{},teaserPick:{},withPage:null,
     autoMusic:{list:()=>[],choose:async()=>{throw Object.assign(new Error('far enough'),{status:409});}},
-    creative:{routes:()=>({default:{provider:'Codex'}}),designSteps:()=>[],reviewRoute:()=>null,routeOf:()=>null,free:id=>!store.get("SELECT 1 FROM creative_jobs WHERE project_id=? AND state='running'",id),cancel:()=>false,generate:async id=>work('creative_jobs',id,'ai',()=>{projects[id].written=true;}),
+    creative:{routes:()=>({default:{provider:'Codex'}}),designSteps:()=>[],reviewRoute:()=>null,routeOf:()=>null,free:id=>!store.get("SELECT 1 FROM creative_jobs WHERE project_id=? AND state='running'",id),cancel:()=>false,finishEarly:()=>false,generate:async id=>work('creative_jobs',id,'ai',()=>{projects[id].written=true;}),
       read:id=>({approved:1,version:1,config:{mode:'AI-assisted',duration:60,sceneCount:1,renderingStyle:'Classic Stickman'},staging:{scriptApproved:true,scenes:[]},draft:projects[id].written?{stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:60,production:{id:'s',shots:[]}}]}:null})},
     sequences:{inspect:id=>({audio:projects[id].audio,shots:[]}),cancel:()=>{for(const [k,end] of open)if(k.endsWith('voices'))end('cancelled');return true;},prepareAudio:id=>work('jobs',id,'voices',()=>{projects[id].audio[0].hasAudio=true;})}});
   t.after(async()=>{await auto.close();db.close();});
@@ -89,4 +89,9 @@ test('Continue works again after a usage limit',{timeout:60_000},async t=>{
   assert.match((await run()).detail,/AI limit was reached/);assert.deepEqual((await call('/state')).aiLimits,['Codex']);assert.equal(asked,1);
   limited=false;await go();await until(()=>asked>1,'Continue did not ask the AI again',15_000);
   assert.deepEqual((await call('/state')).aiLimits,[]);
+});
+test('Pause stops recording on this computer at once and gives the turn to the other video',async t=>{
+  const r=runs(t,{a:true,b:true});r.go('a');await r.has('a voices');r.go('b');await moment();assert.ok(!r.open.has('b voices'));
+  r.auto.pause('a');assert.equal((await r.ended('a')).state,'paused');await r.has('b voices');r.open.get('b voices')();await r.ended('b');
+  r.go('a');await r.has('a voices');
 });
