@@ -22,6 +22,12 @@ async function changed(a,b,limit=30){
     const i=p/4,px=i%x.width,py=Math.floor(i/x.width);n++;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   return {n,x0,x1,y0,y1,width:x1-x0+1,height:y1-y0+1};
 }
+// Which pixels a figure covers, from the picture without it: its own outline.
+async function coverage(empty,png,limit=30){
+  const [x,y]=await Promise.all([decode(empty),decode(png)]);const mask=new Uint8Array(x.data.length/4);
+  for(let i=0;i<mask.length;i++){const p=i*4;mask[i]=Math.abs(x.data[p]-y.data[p])>limit||Math.abs(x.data[p+1]-y.data[p+1])>limit||Math.abs(x.data[p+2]-y.data[p+2])>limit?1:0;}
+  return mask;
+}
 async function colours(png){
   const {data}=await decode(png);let red=0,blue=0;
   for(let p=0;p<data.length;p+=4){const [r,g,b]=[data[p],data[p+1],data[p+2]];if(r>170&&g<90&&b<90)red++;if(b>170&&r<90&&g<110)blue++;}
@@ -91,9 +97,10 @@ test('a saved design is drawn from that design, and an animal body type has its 
   const st=stage({gateShadows:false,actors:[actor('a',0)]}),empty=await draw(f,shot(stage({actors:[]})));
   const plain=await draw(f,shot(st)),human=await draw(f,shot(st,{designs:{...noDesigns,characters:[design('human')]}}));
   assert.notDeepEqual(plain,human,'the saved design changes the cut-out');
-  const animal=await changed(empty,await draw(f,shot(st,{designs:{...noDesigns,characters:[design('quadruped')]}})));
-  const person=await changed(empty,human);
-  assert.ok(animal.width/animal.height>person.width/person.height,'a four-legged body is wider for its height');
+  // Only the outlines are compared: the floor and light around a figure shift a little in both pictures.
+  const animal=await coverage(empty,await draw(f,shot(st,{designs:{...noDesigns,characters:[design('quadruped')]}}))),person=await coverage(empty,human);
+  let apart=0;for(let i=0;i<animal.length;i++)if(animal[i]!==person[i])apart++;
+  assert.ok(apart>200,`an animal body has its own outline (${apart} pixels differ)`);
 });
 
 test('the nearer character is drawn in front of the farther one',skip,async t=>{

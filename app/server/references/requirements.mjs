@@ -5,6 +5,7 @@ import { ImageGenError } from './error.mjs';
 import { migrateVisualConfig, renderingStyles } from '../../shared/image-generation-v2.ts';
 import { styleMatch } from '../../shared/style-compatibility.ts';
 import { externalAppearanceStateOptions } from '../../shared/external-prompts/appearance.ts';
+import { sharedDraft } from '../creative/plan-cache.mjs';
 
 const kinds=['background','character','object'];
 const roleOf={background:'Background',character:'Character',object:'Object'};
@@ -35,7 +36,7 @@ export function createRequirements({store,publish,artwork}){
     created INTEGER NOT NULL, PRIMARY KEY(requirement_id,version))`);
   // A face reference is its own entry beside the character's, with separate drafts, approval and history.
   if(!all('PRAGMA table_info(asset_requirements)').some(c=>c.name==='face_of'))store.exec('ALTER TABLE asset_requirements ADD COLUMN face_of TEXT');
-  const draftFor=id=>{const row=get('SELECT draft FROM creative_plans WHERE project_id=?',id);return row?.draft?JSON.parse(row.draft):null;};
+  const draftFor=id=>sharedDraft(store,id);
   const appearanceOptions=(row,draft)=>{
     if(row.kind!=='character'||!draft)return [];
     const sourceId=row.identity_source??row.face_of;
@@ -50,8 +51,8 @@ export function createRequirements({store,publish,artwork}){
   let styles=null;
   const selectedStyle=id=>{
     if(styles?.has(id))return styles.get(id);
-    const row=get('SELECT config,draft FROM creative_plans WHERE project_id=?',id);if(!row?.config)return null;
-    const visual=migrateVisualConfig(JSON.parse(row.config),(row.draft?JSON.parse(row.draft):null)?.artDirection?.fields);
+    const row=get('SELECT config FROM creative_plans WHERE project_id=?',id);if(!row?.config)return null;
+    const visual=migrateVisualConfig(JSON.parse(row.config),draftFor(id)?.artDirection?.fields);
     styles?.set(id,visual.renderingStyle);
     return visual.renderingStyle;
   };

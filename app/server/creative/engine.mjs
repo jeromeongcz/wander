@@ -33,6 +33,7 @@ import { inspectProduction } from '../../shared/creative-review.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { guardVisual, targetedRefinement, validateProduction } from './production.mjs';
 import { CreativeError, throwValidation, providers, createProviders } from './providers.mjs';
+import { sharedDraft, sharedApproved, forgetDraft, planVersion } from './plan-cache.mjs';
 import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, sourcesSchema, configDefault, factualKinds, planSchema, sequencePlanSchema, processes, sceneSchema, settingsInput, storyLength, validatePlan, validateScene } from './schema.mjs';
 
 // The project as the script AI is told about it. The saved notes never change.
@@ -80,6 +81,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       project_id TEXT NOT NULL REFERENCES projects(id), version INTEGER NOT NULL,
       draft TEXT NOT NULL, approved INTEGER, created INTEGER NOT NULL, PRIMARY KEY(project_id,version)
     );
+    -- These columns come after a draft of many megabytes, which the database would otherwise walk through to reach them.
+    CREATE INDEX IF NOT EXISTS creative_plans_state ON creative_plans(project_id,version,approved);
+    CREATE INDEX IF NOT EXISTS creative_history_list ON creative_history(project_id,version,approved,created);
     CREATE TABLE IF NOT EXISTS creative_routes (id INTEGER PRIMARY KEY CHECK(id=1), prefs TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS creative_limits (provider TEXT PRIMARY KEY, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS creative_cache (
@@ -190,16 +194,29 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const routes=()=>parse(get('SELECT prefs FROM creative_routes WHERE id=1')?.prefs,emptyRoutes);
   const links=id=>Object.fromEntries(all('SELECT position,scene_id FROM creative_links WHERE project_id=?',id).map(x=>[x.position,x.scene_id]));
   const validation=(id,extra={})=>({production:true,namespace:id,...extra});
-  const read=id=>{
-    const row=get('SELECT * FROM creative_plans WHERE project_id=?',id);
-    const draft=parse(row?.draft);
+  /** What most checks need of a plan, without reading a long one again. Shared: read it, never change it. */
+  const plan=id=>{
+    const draft=sharedDraft(store,id);
+    if(!draft?.schemaVersion)return read(id);
+    if(!readable.has(draft)){assertReadablePlan(draft);readable.add(draft);}
+    const config=parse(get('SELECT config FROM creative_plans WHERE project_id=?',id).config);
+    assertReadableConfig(config);delete config.minActionsPerShot;withKnownStyle(config);
+    return {config,draft,...planVersion(store,id)};
+  };
+  const readable=new WeakSet();
+  // `shared` is for answers that are only read, such as the state: the drafts in it are the kept ones.
+  const read=(id,{shared=false}={})=>{
+    const row=shared?{...get('SELECT config FROM creative_plans WHERE project_id=?',id),...planVersion(store,id)}:get('SELECT * FROM creative_plans WHERE project_id=?',id);
+    const draft=shared?sharedDraft(store,id):parse(row?.draft);
+    // Checking a plan from before versions rewrites it.
+    if(shared&&draft&&!draft.schemaVersion)return read(id);
     if(draft?.schemaVersion)assertReadablePlan(draft);
     const config=row?parse(row.config):null;
     if(row)assertReadableConfig(config);
     // Retired preference and removed styles: read past historical values without rewriting saved drafts or receipts.
     if(config){delete config.minActionsPerShot;withKnownStyle(config);}
-    const baseline=row?get('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL AND version<? ORDER BY version DESC LIMIT 1',id,row.version):null;
-    const previousApproved=parse(baseline?.draft);
+    const baseline=row&&!shared?get('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL AND version<? ORDER BY version DESC LIMIT 1',id,row.version):null;
+    const previousApproved=shared?sharedApproved(store,id,row.version):parse(baseline?.draft);
     if(previousApproved?.schemaVersion)assertReadablePlan(previousApproved);
     const existingSceneAssets=Object.fromEntries(all('SELECT k.plan_id FROM creative_scene_keys k JOIN scenes s ON s.id=k.scene_id WHERE k.project_id=? AND s.asset_id IS NOT NULL',id).map(x=>[x.plan_id,true]));
     const lastTiming=row?get('SELECT title,detail,created FROM timing_notices WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 1',id)??null:null;
@@ -209,7 +226,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       {config:configDefault,draft:null,approved:null,version:0};
   };
   function persist(id,c){
-    c={...c,config:storyLength(c.config,c.draft?.scenes)};
+    c={...c,config:storyLength(c.config,c.draft?.scenes)};forgetDraft(store,id);
     run(`INSERT INTO creative_plans VALUES (?,?,?,?,?)
       ON CONFLICT(project_id) DO UPDATE SET config=excluded.config,draft=excluded.draft,approved=excluded.approved,version=excluded.version`,
       id,stringify(c.config),c.draft?stringify(c.draft):null,c.approved,c.version);
@@ -228,7 +245,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   // One damaged plan must not hide every other project. Import verification asks for `strict` and still fails on it.
   const readForState=(id,strict)=>{
-    try{return read(id);}
+    try{return read(id,{shared:true});}
     catch(e){
       if(strict)throw e;
       console.error('[WanderHub] Unreadable creative plan:',id,e.name);
@@ -237,12 +254,14 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   };
   // For projects that are not open, the studio only needs to know a plan exists and whether it is approved.
   const summaryForState=id=>{
-    const row=get('SELECT config,approved,version FROM creative_plans WHERE project_id=?',id);
+    const row={...get('SELECT config FROM creative_plans WHERE project_id=?',id),...planVersion(store,id)};
     try{
       const config=parse(row.config);assertReadableConfig(config);delete config.minActionsPerShot;withKnownStyle(config);
       return {config,draft:null,approved:row.approved,version:row.version,summary:true};
     }catch{return readForState(id,false);}
   };
+  // The studio's review compares scenes and requirements of the approved plan, never its stick designs: those are large and left out of the reply.
+  const forScreen=c=>c.previousApproved?.stickDesigns?{...c,previousApproved:{...c.previousApproved,stickDesigns:undefined}}:c;
   function stats({strict=false,project=null}={}){
     const recoveryStatus=j=>{
       if(!j.rejected||!['plan','scene-shots'].includes(j.process)||!['failed','interrupted','cancelled'].includes(j.state)||j.current_approval!==null||parse(j.spec)?.version!==j.current_version&&parse(j.spec)?.stage!=='scene-shots')return null;
@@ -260,8 +279,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     };
     return {
       aiRoutes:routes(),aiLimits:all('SELECT provider FROM creative_limits').map(x=>x.provider),
-      creative: Object.fromEntries(all('SELECT project_id FROM creative_plans').map(x=>[x.project_id,project===null||x.project_id===project?readForState(x.project_id,strict):summaryForState(x.project_id)])),
-      jobs:all('SELECT j.*, i.job_id IS NOT NULL AS retryable, i.spec, r.job IS NOT NULL AS rejected, p.version AS current_version, p.approved AS current_approval, project.updated AS project_updated FROM creative_jobs j LEFT JOIN creative_job_inputs i ON i.job_id=j.id LEFT JOIN creative_rejected r ON r.job=j.id LEFT JOIN creative_plans p ON p.project_id=j.project_id LEFT JOIN projects project ON project.id=j.project_id ORDER BY j.created DESC LIMIT 150').map(j=>({
+      creative: Object.fromEntries(all('SELECT project_id FROM creative_plans').map(x=>[x.project_id,project===null||x.project_id===project?forScreen(readForState(x.project_id,strict)):summaryForState(x.project_id)])),
+      jobs:all('SELECT j.*, i.job_id IS NOT NULL AS retryable, i.spec, r.job IS NOT NULL AS rejected, p.version AS current_version, p.approved AS current_approval, project.updated AS project_updated FROM creative_jobs j LEFT JOIN creative_job_inputs i ON i.job_id=j.id LEFT JOIN creative_rejected r ON r.job=j.id LEFT JOIN creative_plans p INDEXED BY creative_plans_state ON p.project_id=j.project_id LEFT JOIN projects project ON project.id=j.project_id ORDER BY j.created DESC LIMIT 150').map(j=>({
         id:j.id,scene_id:null,project_id:j.project_id,name:processNames.get(j.process)||'Creative Studio',
         process:j.process,state:j.state,stage:j.stage,done:active.get(j.id)?.done??null,total:active.get(j.id)?.total??null,created:j.created,updated:j.updated,detail:j.detail,
         route:parse(j.route),creativeRetry:!!j.retryable&&['failed','interrupted','cancelled','limit'].includes(j.state),
@@ -1514,7 +1533,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

@@ -40,6 +40,12 @@ test('the text sent is escaped, and a failure is one plain sentence without the 
   assert.equal(sent.text, 'Ate &amp; Kuya &lt;ok&gt; &quot;bahay&quot;');
   assert.equal(sent.voice, 'fil-PH-BlessicaNeural');
 });
+test('a failed line says why in plain words, and never repeats the service\'s own text', async () => {
+  for (const [thrown, why] of [['Edge TTS connection timed out after 10000 milliseconds.', /connecting took too long/], ['Edge TTS synthesis timed out after 8000 milliseconds without activity.', /sent no sound/],
+    ['Unexpected server response: 403', /refused the request \(403\)/], ['Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech (code=ENOTFOUND)', /could not reach the internet/], ['Stream closed before the end: Ate Kuya', /connection was cut/], ['Ate Kuya', /unknown error/]])
+    await assert.rejects(runEdgeSpeech('Ate Kuya', 'edge:fil-PH-BlessicaNeural', undefined, undefined, { transport: async () => { throw new Error(thrown); }, waits: [] }),
+      error => { assert.match(error.message, why); assert.match(error.message, /did not answer/); assert.doesNotMatch(error.message, /Kuya/); assert.ok(error.message.length < 175, 'fits in the job'); return true; });
+});
 test('an aborted request stops before anything is sent', async () => {
   let calls = 0; const controller = new AbortController(); controller.abort();
   await assert.rejects(runEdgeSpeech('hi', 'edge:fil-PH-BlessicaNeural', controller.signal, undefined, { transport: async () => { calls++; return Buffer.from('x'); } }));

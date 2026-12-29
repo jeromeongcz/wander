@@ -170,7 +170,7 @@ function UseInVideo({ versionId, name, onClose }: { versionId: string; name: str
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void request<{ projects: { id: string; title: string }[] }>('/state').then(s => setProjects(s.projects), e => setError(message(e))); }, []);
+  useEffect(() => { void request<{ projects: { id: string; title: string }[] }>('/project-list').then(s => setProjects(s.projects), e => setError(message(e))); }, []);
   const use = async () => {
     setBusy(true); setError(''); setNote('');
     try {

@@ -9,7 +9,7 @@ import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {isBook} from '../../shared/stick/treatment.mjs';
-import {loudness} from '../audio/envelope.mjs';
+import {loudness,warmLoudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
 import {nothingToPrepare} from '../../shared/approve-uploaded.ts';
@@ -314,8 +314,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function stagedByHand(id,draft){
     const staged=handStages(id,draft),designs=staged?.stickDesigns;
     if(!staged?.scenes||!designs?.models?.some(m=>m.views?.length))return staged;
-    const {format}=get('SELECT format FROM projects WHERE id=?',id);
-    return {...staged,scenes:staged.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>shot.stage?{...shot,stage:followView(shot.stage,approvedViews(designs,shot.stage.place,format))}:shot)}}:scene)};
+    // Finding a place's views reads every drawing of it, so each place is asked about once and not once for every shot.
+    const {format}=get('SELECT format FROM projects WHERE id=?',id),seen=new Map();
+    const viewsOf=place=>seen.get(place)??seen.set(place,approvedViews(designs,place,format)).get(place);
+    return {...staged,scenes:staged.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>shot.stage?{...shot,stage:followView(shot.stage,viewsOf(shot.stage.place))}:shot)}}:scene)};
   }
   function handStages(id,draft){
     const edits=new Map(all('SELECT shot_id,base,stage FROM sequence_stick_stages WHERE project_id=?',id).map(r=>[r.shot_id,r]));
@@ -2243,7 +2245,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
                 else offerTake(id,seq.id,key,assetId,result.duration,meta);
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
-            invalidate(id);saved++;if(source&&!get('SELECT 1 FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))ready++;else pending++;
+            // A take that waits for review changes no shot, and working out every shot again after each line froze the whole app.
+            if(source)invalidate(id);
+            saved++;if(source&&!get('SELECT 1 FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))ready++;else pending++;
           }finally{if(staged)await rm(staged,{force:true}).catch(()=>{});}
       }
       const step=()=>{run('UPDATE jobs SET done=?,updated=? WHERE id=?',++done,Date.now(),job);publish();};
@@ -2281,7 +2285,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         }
         const remaining=todo.length-saved;
         const summary=ready+' ready, '+pending+' awaiting review, '+remaining+' need attention.';
-        const detail=remaining?summary+' '+failures.slice(0,2).join('; '):null;
+        const detail=remaining?summary+' '+[...new Set(failures)].slice(0,2).join('; '):null;
         tx(()=>{
           run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',remaining?'failed':'completed',remaining?'Audio preparation needs attention':pending?'Audio awaiting take review':'Audio prepared',detail,Date.now(),job);
           run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,remaining?'Audio preparation needs attention':pending?'Audio takes awaiting review':'Sequence audio prepared',detail??summary,Date.now());
@@ -2307,7 +2311,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       .filter(row=>clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds)).map(row=>row.shot_id));
     // Shots planned as pictures cannot be drawn; their files and records are left alone.
     if(loaded.draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!scope.shotId||q.id===scope.shotId)&&(!scope.sceneId||s.production.id===scope.sceneId))))throw new CreativeError(409,regenerate);
-    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,world3d:loaded.config.world3d??null});
+    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,world3d:loaded.config.world3d??null,
+      // How each person looks is the same for every shot of one loaded plan.
+      castNotes:loaded.castNotes??={}});
     const audio=audioRows(id,loaded,scope);
     const styles=captionStyles(id),kindLevels=levelsOf(id),sounds=stickChoices(id);
     const built=shots.map(shot=>{
@@ -2362,11 +2368,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-  const has=(id,{config}=creative.read(id))=>wantsSequences(config.details?.fields);
+  const has=(id,{config}=creative.plan(id))=>wantsSequences(config.details?.fields);
   // Which table the app draws is its own drawing, so shots approved before places had their own stay approved.
   const noTable=stick=>stick?.designs?.table?{...stick,designs:{...stick.designs,table:undefined},...(stick.previous?{previous:noTable(stick.previous)}:{})}:stick;
   const shotSignature=q=>hash(['sequence-shot-v2',q.fps??30,q.stick?{...q,stick:noTable(q.stick)}:q]);
-  function approvalStatus(id,fps=outputRate(id),creativeState=creative.read(id)){
+  function approvalStatus(id,fps=outputRate(id),creativeState=creative.plan(id)){
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     if(!creativeState.approved||!has(id,creativeState)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
     const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
@@ -2944,6 +2950,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),...(narrator.chosen(id)?{narrator:narrator.chosen(id)}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
   }
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}
+  /** Before the first page opens: without this, that page waits while every saved recording is measured one after another. */
+  const warm=file=>warmLoudness(all(`SELECT a.asset_id,a.duration,m.trim_start,m.trim_end FROM sequence_audio a LEFT JOIN sequence_audio_mix m
+    ON m.project_id=a.project_id AND m.sequence_id=a.sequence_id AND m.key=a.key AND m.asset_id=a.asset_id`)
+    .map(r=>({path:join(media,r.asset_id),trimStart:r.trim_start??0,duration:(r.trim_end??r.duration)-(r.trim_start??0)})),file,AbortSignal.timeout(20_000));
   async function close(){const tasks=[...active.values()];for(const x of tasks)x.controller.abort();await Promise.allSettled(tasks.map(x=>x.promise));}
   /** What in this project is currently approved and would need another look if the style changed. Read-only. */
   function approvedPictureImpact(id){
@@ -2954,5 +2964,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {play,saveIntro,startAudio,soundsUsed,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {warm,play,saveIntro,startAudio,soundsUsed,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

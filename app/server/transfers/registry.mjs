@@ -30,6 +30,8 @@ export function workspacePolicy(path) {
   if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
   // The Facebook sign-in, and other people's names and comments. Neither ever enters a package.
   if (path === 'facebook.json' || /^facebook\.sqlite(-journal|-wal|-shm)?$/.test(path)) return {module:'settings', policy:'credential-review'};
+  // How loud each recording is, measured again when it is missing.
+  if (path === 'loudness.json') return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('transfers/')) return {module:'activity', policy:'rebuild'};
   if (/^(media|exports|story-dna)\/.*\.(incoming|restore|recovery)-[a-f0-9-]{36}$/.test(path)) return {module:'system',policy:'rebuild'};
   if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};

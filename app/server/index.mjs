@@ -176,7 +176,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const streams = new Set();
   const uploads = new Map();
   const workspaceWrites = new Set();
+  let published = 0;
   const publish = () => {
+    published++;
     for (const res of streams) {
       if (res.writableLength > 65_536) res.end();
       else res.write('event: change\ndata: {}\n\n');
@@ -276,6 +278,27 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     notices: [...notices,...talk.notices,...dna.notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
     unread: unread+talk.unread+dna.unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
+  // Every open page asks for the state after every change. Pages that ask about the same moment share one answer.
+  let answer = null;
+  const replyState = async (req,res,project) => {
+    const key = JSON.stringify([project,published,get('SELECT total_changes() AS n').n,facebook.status(req)]);
+    if (answer?.key !== key || Date.now()-answer.at > 2000) {
+      answer = {key, at:Date.now(), text:JSON.stringify(bootstrap({project,req})), zipped:null};
+      const mine = answer;
+      setTimeout(() => { if (answer === mine) answer = null; }, 2000).unref();
+    }
+    const headers = {'content-type':'application/json; charset=utf-8','cache-control':'no-store',vary:'Accept-Encoding'};
+    let body = answer.text;
+    if (body.length > 4096 && acceptsGzip(req)) {
+      // Compressed off the main thread, so voices, progress and other pages go on meanwhile.
+      body = await (answer.zipped ??= promisify(gzip)(body, {level:4}));
+      headers['content-encoding'] = 'gzip';
+      headers['content-length'] = body.length;
+    }
+    if (res.destroyed) return;
+    res.writeHead(200, headers);
+    res.end(body);
+  };
   let addr;
   let discovery,replies,outside,library,storyDna;
   let closing = false;
@@ -938,7 +961,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       });
       await rm(join(media,id),{force:true});publish();return reply(res,200,{id});
     }
-    if (method==='GET'&&p==='/api/state') return reply(res,200,bootstrap({project:new URL(req.url,'http://127.0.0.1').searchParams.get('project'),req}));
+    if (method==='GET'&&p==='/api/state') return await replyState(req,res,new URL(req.url,'http://127.0.0.1').searchParams.get('project'));
     if (method==='GET'&&p==='/api/events') {
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','connection':'keep-alive'});
       res.write('event: change\ndata: {}\n\n');
@@ -1165,6 +1188,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const map={config:'saveConfig',draft:'saveDraft',generate:'generate',approve:'approve','approve-script':'approveScript','approve-scene':'approveScene','unlock-script':'unlockScript','confirm-scene-plan':'confirmScenePlan','confirm-scene-plans':'confirmScenePlans',unlock:'unlock',restore:'restore','production-repair':'productionRepair','timing-repair':'timingRepair','speech-rebalance':'speechRebalance','restore-receipts':'restoreReceipts'};
       return reply(res,op==='generate'?202:200,await creative[map[op]](id,b));
     }
+    // Names only: a page that lists videos must not load every plan (the state is many megabytes).
+    if (method==='GET'&&p==='/api/project-list') return reply(res,200,{projects:all('SELECT id,title FROM projects ORDER BY updated DESC')});
     if (method==='POST'&&p==='/api/projects') {
       const b=await projectBody(req), id=randomUUID();
       const typed=typeof b.title==='string'&&b.title.trim()!=='';
@@ -1409,6 +1434,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     storyDna.recover();
     if(!contentTransfers.recoveryRequired())await exporter.recover();
     facebook.recover();
+    if(!contentTransfers.recoveryRequired())await sequences.warm(join(dir,'loudness.json'));
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));

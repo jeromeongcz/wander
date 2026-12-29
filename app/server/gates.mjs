@@ -15,7 +15,7 @@ export function createGates({store,publish,creative,motion,timeline,sequences=nu
     project_id TEXT PRIMARY KEY REFERENCES projects(id), version INTEGER NOT NULL, approved INTEGER NOT NULL)`);
   function status(id){
     // Every screen refresh asks this for every project, so the plan is read once.
-    const c=creative.read(id),plan=c.approved!=null;
+    const c=creative.plan(id),plan=c.approved!=null;
     if(sequences?.has(id,c)){const {visuals,compose}=sequences.approvalStatus(id,undefined,c);return {plan,visuals,compose};}
     const scenes=timeline.selected(id);
     const visuals=plan&&scenes.length>0&&scenes.every(s=>{
