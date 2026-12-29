@@ -474,7 +474,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         return reply(res,200,{configured:true,source:'saved'});
       }finally{changingOpenRouterKey=false;}
     }
-    if(method==='POST'&&p==='/api/ai/signin'){await creative.signIn((await jsonBody(req)).provider);return reply(res,202,{started:true});}
+    if(method==='POST'&&p==='/api/ai/signin'){const page=await creative.signIn((await jsonBody(req)).provider);return reply(res,202,{started:true,...(page?.url?{url:page.url}:{})});}
+    if(method==='POST'&&p==='/api/ai/signin/finish'){const b=await jsonBody(req);await creative.finishSignIn(b.provider,b.code);return reply(res,200,{signedIn:true});}
     if(method==='POST'&&p==='/api/ai/routes')return reply(res,200,await creative.saveRoutes(await jsonBody(req)));
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
@@ -540,7 +541,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if (res.destroyed) return;
       if (res.headersSent) { res.destroy(); return; }
       if (!err.status) console.error('[WanderHub]',err.code ?? err.name);
-      reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.',...(err.status&&err.choices?{choices:err.choices}:{})});
+      reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.',...(err.status&&err.choices?{choices:err.choices}:{}),...(err.code==='signed-out'?{signedOut:true}:{})});
     }).finally(()=>workspaceWrites.delete(req));
   });
   // Node's own limit cannot tell an upload from anything else. limitArrival replaces it; the header timeout still applies.

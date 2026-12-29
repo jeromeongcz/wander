@@ -189,7 +189,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   async function signIn(provider){
     if(!providers.includes(provider))throw error(400,'Unknown provider.');
     if(!adapters[provider].signIn)throw error(400,provider+' has no sign-in. Configure it on the server.');
-    await adapters[provider].signIn();
+    return await adapters[provider].signIn();
+  }
+  async function finishSignIn(provider,code){
+    if(!providers.includes(provider)||!adapters[provider].finishSignIn)throw error(400,'This provider needs no sign-in code.');
+    await adapters[provider].finishSignIn(code);
+    catalogs.delete(provider);publish();
   }
   async function saveRoutes(body){
     if(!isObject(body.overrides)||Object.keys(body.overrides).length>processes.length)throw error(400,'Invalid routing overrides.');
@@ -352,12 +357,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const {retry,generate}=createGeneration({store,savedDesigns,designing,read,publish,notice,routes,projectBy,requireVersion,photos,validation,assertFree,seriesContext,persist,active,catalog,adapters,conflict,
     drawReference});
   const {runReview,askOnce,suggestEffects,effectProposal}=createAiQuestions({store,projectBy,assertFree,active,publish,notice,catalog,adapters,routeOf,read,routes,conflict});
-  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},
     /** The request that is out now is finished and saved; a job of many scenes starts no further one. */
     finishEarly(job){const s=active.get(job);if(s)s.enough=true;return !!s;},
-    async close(){const jobs=[...active.values()];for(const s of jobs)s.controller.abort();await Promise.allSettled(jobs.map(s=>s.promise));},
+    async close(){adapters['Claude Code']?.close?.();const jobs=[...active.values()];for(const s of jobs)s.controller.abort();await Promise.allSettled(jobs.map(s=>s.promise));},
   };
 }
