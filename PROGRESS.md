@@ -1,3 +1,12 @@
+## 2026-12-29: Sign in to Claude from the AI Provider page, also on a phone (merged 2026-12-29)
+
+- When Claude Code is signed out, its card shows Sign in: open the Claude page on the device you are using, approve, paste the code it shows, Finish sign-in. The computer itself is not needed.
+- Check status said "Available" while Claude was signed out, because Claude Code lists its models anyway. It now checks the sign-in too, also when the page opens with Claude as the active provider.
+- The code goes straight to Claude Code (`app/server/creative/claude-sign-in.mjs`). It is never saved, logged or repeated. Only Claude's own address is shown as a link. An unfinished sign-in ends after 10 minutes.
+- Coming back to a reloaded page keeps the open sign-in. A wrong code ends it, and Sign in starts a new one.
+- Codex sign-in is unchanged: it opens on the computer.
+- Tested with a stand-in for Claude Code at phone size, and with the real one up to a made-up code, which it refuses. A real code was not tried: only the account owner can get one.
+
 ## 2026-12-29: The three largest server files are split by job (merged 2026-12-29)
 
 - Code was only moved, not changed. `sequence/production.mjs` 2,969 to 737 lines, `creative/engine.mjs` 1,545 to 363, `app/server/index.mjs` 1,466 to 611.

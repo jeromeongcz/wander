@@ -6,11 +6,14 @@ import type { ModelOption, Provider, Route, Routes } from '../shared/creative.ts
 
 const providers:{id:Provider;kind:string;note:string}[]=[
   {id:'Codex',kind:'codex · ChatGPT sign-in',note:'Sign in from a terminal with codex login, then check status here.'},
-  {id:'Claude Code',kind:'claude · Claude Code sign-in',note:'Sign in with Claude Code on this machine, then check status here.'},
+  {id:'Claude Code',kind:'claude · Claude Code sign-in',note:'Press Check status. If Claude is signed out, you can sign in here, also from your phone.'},
   {id:'OpenRouter Free',kind:'openrouter · free models only',note:'Only individually verified free routes are eligible. The key is stored on this computer, never in the browser.'},
 ];
 type Pick={model:string;effort:string};
-type Health={ok:boolean;detail:string};
+type Health={ok:boolean;detail:string;signedOut?:boolean};
+// Kept for this tab only: a phone may reload the page when you come back from Claude. The address holds no code.
+const openSignIn='claude-sign-in';
+const savedSignIn=()=>{try{const {url,until}=JSON.parse(sessionStorage.getItem(openSignIn)??'{}');return until>Date.now()&&typeof url==='string'?url:'';}catch{return '';}};
 export const providerIds:Provider[]=['Codex','Claude Code','OpenRouter Free'];
 export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provider[];refresh:()=>void}){
   const saved=routes.default;
@@ -20,6 +23,8 @@ export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provi
   const [keyState,setKeyState]=useState<{configured:boolean;source:string|null}>({configured:false,source:null});
   const [keyInput,setKeyInput]=useState('');
   const [editingKey,setEditingKey]=useState(false);
+  const [signInPage,setSignInPage]=useState(savedSignIn);
+  const [signInCode,setSignInCode]=useState('');
   const [busy,setBusy]=useState('');
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
@@ -34,10 +39,11 @@ export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provi
     try{
       const data=await request<{models:ModelOption[]}>('/ai/catalog',{provider:p,test});
       setCatalogs(old=>({...old,[p]:data.models}));
+      if(test&&p==='Claude Code')keepSignIn('');
       setHealth(old=>({...old,[p]:{ok:true,detail:`${data.models.length} compatible models reported. No inference requested.`}}));
       return data.models;
     }catch(e){
-      setHealth(old=>({...old,[p]:{ok:false,detail:e instanceof Error?e.message:'Provider unavailable.'}}));throw e;
+      setHealth(old=>({...old,[p]:{ok:false,detail:e instanceof Error?e.message:'Provider unavailable.',signedOut:!!(e as {signedOut?:boolean})?.signedOut}}));throw e;
     }
   }
   function discover(p:Provider,test=false){
@@ -61,7 +67,8 @@ export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provi
     for(const p of (inUse?inUse.split(','):[]) as Provider[]){
       if(catalogs[p])continue;
       setLoading(list=>[...list,p]);
-      void loadCatalog(p).catch(()=>{}).finally(()=>setLoading(list=>list.filter(x=>x!==p)));
+      // Claude lists its models even when it is signed out, so for Claude the sign-in is checked too.
+      void loadCatalog(p,p==='Claude Code').catch(()=>{}).finally(()=>setLoading(list=>list.filter(x=>x!==p)));
     }
   },[inUse]);
   function saveKey(){
@@ -85,13 +92,32 @@ export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provi
       setStatus('Saved OpenRouter key removed.');
     });
   }
+  function keepSignIn(url:string){
+    setSignInPage(url);setSignInCode('');
+    try{if(url)sessionStorage.setItem(openSignIn,JSON.stringify({url,until:Date.now()+10*60_000}));else sessionStorage.removeItem(openSignIn);}catch{/* The page still works, it only forgets this on a reload. */}
+  }
+  function startClaudeSignIn(){
+    void act('Starting the Claude sign-in',async()=>{
+      keepSignIn('');
+      keepSignIn((await request<{url:string}>('/ai/signin',{provider:'Claude Code'})).url);
+    });
+  }
+  function finishClaudeSignIn(){
+    void act('Signing in to Claude',async()=>{
+      try{await request('/ai/signin/finish',{provider:'Claude Code',code:signInCode});}
+      catch(e){keepSignIn('');setHealth(old=>({...old,'Claude Code':{ok:false,detail:'Claude Code is still signed out.',signedOut:true}}));throw e;}
+      keepSignIn('');
+      await loadCatalog('Claude Code',true);
+      setStatus('Claude Code is signed in.');
+    });
+  }
   function useProvider(p:Provider){
     void act(`Checking ${p}`,async()=>{
       let models:ModelOption[];
       try{models=await loadCatalog(p,true);}
       catch(e){
         const why=e instanceof Error?e.message:'Provider unavailable.';
-        if(p==='OpenRouter Free')throw e;
+        if(p!=='Codex')throw e;
         try{await request('/ai/signin',{provider:p});}
         catch(s){throw new Error(`${why} ${s instanceof Error?s.message:''}`.trim());}
         setStatus(`${p} is not ready (${why}) Sign-in was started in your browser or terminal. Finish it, then click Use this Provider again.`);
@@ -130,6 +156,15 @@ export function AiSettings({routes,limited,refresh}:{routes:Routes;limited:Provi
               {editingKey&&<button disabled={!!busy} onClick={()=>{setEditingKey(false);setKeyInput('');}}>Cancel</button>}</div></>}
           {keyState.configured&&!editingKey&&<div className="inline"><button disabled={!!busy} onClick={()=>setEditingKey(true)}>Update API key</button>
             {keyState.source==='saved'&&<button disabled={!!busy} onClick={removeKey}>Remove key</button>}</div>}
+        </div>}
+        {id==='Claude Code'&&(h?.signedOut||signInPage)&&<div className="key-box">
+          {!signInPage?<><small>Sign in with your Claude account. Claude then shows a code to paste here.</small>
+            <button className="primary" disabled={!!busy} onClick={startClaudeSignIn}>Sign in</button></>
+          :<><a href={signInPage} target="_blank" rel="noreferrer">1. Open the Claude sign-in page ↗</a>
+            <label>2. Paste the code from Claude<input type="password" autoComplete="off" spellCheck={false} value={signInCode} disabled={!!busy} onChange={e=>setSignInCode(e.target.value)}/></label>
+            <div className="inline"><button className="primary" disabled={!!busy||signInCode.trim().length<4} onClick={finishClaudeSignIn}>Finish sign-in</button>
+              <button disabled={!!busy} onClick={startClaudeSignIn}>Start again</button></div>
+            <small>The code goes straight to Claude Code on the WanderHub computer. WanderHub does not save it.</small></>}
         </div>}
         <label>Model<select aria-label={`${id} model`} value={supported?pick.model:''} disabled={!models?.length||!!busy}
           onChange={e=>setPick(id,{model:e.target.value,effort:'default'})}>

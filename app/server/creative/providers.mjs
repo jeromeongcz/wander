@@ -7,6 +7,7 @@ import { accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import {providerLaunch,providerEnvironment} from './provider-launch.mjs';
+import {createClaudeSignIn} from './claude-sign-in.mjs';
 
 const runnable=path=>{try{accessSync(path,constants.X_OK);return true;}catch{return false;}};
 /** The `codex` command if it is on the PATH; otherwise the copy that ships inside the user's ChatGPT or Codex desktop app. */
@@ -351,12 +352,14 @@ function startSignIn(bin,args,missing){
     child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(unavailable('Sign-in did not start. Run it from a terminal instead.'));});
   });
 }
-export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER_API_KEY,loadSdk=sdk}={}){
+export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER_API_KEY,loadSdk=sdk,claudeSignIn=createClaudeSignIn({refuse:(status,message)=>new CreativeError(status,message)})}={}){
   return {
     Codex:{catalog:readCodexCatalog,generate:codexGenerate,
       signIn:()=>{const launch=codexLaunch();return startSignIn(launch.bin,[...launch.args,'login'],'Install a supported Codex CLI first (the codex command was not found).');}},
     'Claude Code':{catalog:claudeCatalog,generate:(...args)=>claudeRun(loadSdk,false,...args),research:(...args)=>claudeRun(loadSdk,true,...args),
-      signIn:()=>{const launch=providerLaunch('claude');return startSignIn(launch.bin,[...launch.args,'auth','login'],'Install Claude Code first (the claude command was not found).');}},
+      // Its list of models also comes when nobody is signed in, so the sign-in is asked for separately.
+      connect:async()=>{if(!await claudeSignIn.signedIn())throw new CreativeError(503,'Claude Code is signed out. Press Sign in below.','signed-out');},
+      signIn:claudeSignIn.start,finishSignIn:claudeSignIn.finish,close:claudeSignIn.close},
     'OpenRouter Free':{
       catalog:()=>routerCatalog(fetcher),
       connect:async(candidate)=>{

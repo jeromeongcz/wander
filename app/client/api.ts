@@ -3,7 +3,7 @@ import type {TextLayer} from '../shared/text-layer.ts';
 export async function request<T>(path:string, body?:unknown, method=body===undefined?'GET':'POST'):Promise<T> {
   const response = await fetch('/api'+path, {method,headers:{'X-Wanderer':'1',...(body===undefined?{}:{'Content-Type':body instanceof Blob?body.type:'application/json'})},...(body===undefined?{}:{body:body instanceof Blob?body:JSON.stringify(body)})});
   const value=await response.json();
-  if (!response.ok) throw Object.assign(new Error(value.error || 'WanderHub could not complete the request.'),value.choices?{choices:value.choices}:{});
+  if (!response.ok) throw Object.assign(new Error(value.error || 'WanderHub could not complete the request.'),{...(value.choices?{choices:value.choices}:{}),...(value.signedOut?{signedOut:true}:{})});
   return value as T;
 }
 /** A short audio sample from the server, as a playable address. */
