@@ -1,3 +1,14 @@
+## 2026-12-29: Three camera moves in the two 3D styles (merged 2026-12-29)
+
+- Cinematic Cartoon 3D and Storybook Cartoon 3D only. Other styles, and shots without a move, are drawn exactly as before.
+- Focus change: one person is sharp and the other soft, then the focus goes over in .3 seconds, at the first word of that person's line when it is near.
+- Strong move in: on the person in focus when they cry, get angry, are afraid or surprised (intensity .5 or more), or when chosen.
+- Pull back: starts close on one person and shows quickly who else is there.
+- Medium and close shots lean in about twice as fast and have a soft background. Everybody stays inside the picture. This also reaches shots seen from a reference view, where the camera stood still before.
+- The AI planner knows the moves. Shot editor: Camera has "Strong move in" and "Pull back"; "Focus moves to" with a time for two or more people.
+- New: `camera-moves.test.mjs`; `browser-stage3d-editor` uses the controls. No video was exported. Not tried on an iPhone or with a real AI plan.
+- Known: the animal shape test in `stick3d-cutout` fails on main too.
+
 ## 2026-12-29: A compact Info popup with toggles (merged 2026-12-29)
 
 - Projects → Info: the ring is smaller, and scenes, video length, characters and AI requests are one row in the same card.

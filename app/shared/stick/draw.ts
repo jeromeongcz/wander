@@ -12,7 +12,7 @@ import {readyPlaceOf,withReadyPlace} from './ready-places.mjs';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
-import {framedView} from './view.mjs';
+import {adjusted,framedView} from './view.mjs';
 import {viewOf} from './views.mjs';
 import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
@@ -23,6 +23,7 @@ export type StickData={stage:{effect?:string;transition?:string;environment?:str
 const TRANSITION_SECONDS=.6;
 
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){
+  camera=adjusted(stick,camera);
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
   // A shot that matches its reference view is one drawing in both, since only that keeps the reference's lines.
   const matched=viewOf(stick.stage,stick.designs);
@@ -30,7 +31,9 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const ready=readyPlaceOf(stick.stage.place as string|undefined,stick.designs,stick.stage.homeView as string|undefined)!==undefined;
   stick={...stick,stage:withReadyPlace(stick.stage,stick.designs)};
   const {view,nodes,steam}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
-  const framed=framedView(view,camera,time,w,h);
+  const framed:View=framedView(view,camera,time,w,h),still=framed.steady;
+  // The camera adjustment of the shot can look past what is painted for the whole move.
+  if(still&&(Math.abs(framed.x-still.x)>w/2*(1/still.zoom-1/framed.zoom)+1e-6||Math.abs(framed.y-still.y)>h/2*(1/still.zoom-1/framed.zoom)+1e-6))delete framed.steady;
   const effect=effectFor(stick.stage.effect,stick.designs);
   const air=(at:number,change={})=>effect?effectNodes({...effect,...change},at,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom,from:steam}):[],
     // In front of a home smoke and fog are thicker and lighter, and come twice, two seconds apart, so there is always some on its way.

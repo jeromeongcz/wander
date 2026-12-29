@@ -1,5 +1,5 @@
 /** Paints a stage onto a 2D canvas with soft shading, patterns and wood grain. The same nodes as the flat renderer, back to front, plus `art`: drawings written as paths. */
-import {finishPerson,smooth} from './cinema-look.mjs';
+import {defocus,finishPerson,sheet,smooth} from './cinema-look.mjs';
 const INK='#2a1424';
 const channel=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16);
 export const blend=(c,d,k)=>'#'+[0,1,2].map(i=>Math.round(channel(c,i)*(1-k)+channel(d,i)*k).toString(16).padStart(2,'0')).join('');
@@ -110,13 +110,13 @@ function one(ctx,n,rich){
 /** Only the drawings of one part of somebody, such as the arms, in the groups they are in. */
 export const partOf=(nodes,part)=>nodes.flatMap(node=>{if(node.kind==='group'){const children=partOf(node.children,part);return children.length?[{...node,children}]:[];}return (node.part??'body')===part?[node]:[];});
 /** Everything with its place and depth worked out, nearest last. Shapes at the same depth keep the order they were made in. */
-export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f){
+export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f,soft,alive){
   for(const n of nodes){
     const at=z+(n.z??0);
-    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length,...(f?{f}:{})});continue;}
+    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length,...(f?{f}:{}),...(soft?{soft}:{}),...(alive?{alive}:{})});continue;}
     const c=Math.cos(n.rot??0),s=Math.sin(n.rot??0),sx=n.scale??1,sy=n.sy??sx,[a,b,p,q,e,dy]=m,x=n.x??0,y=n.y??0;
     const to=[(a*c+p*s)*sx,(b*c+q*s)*sx,(-a*s+p*c)*sy,(-b*s+q*c)*sy,a*x+p*y+e,b*x+q*y+dy];
-    flatten(n.children,to,at,out,n.finish?{finish:n.finish,m:to}:f);
+    flatten(n.children,to,at,out,n.finish?{finish:n.finish,m:to}:f,n.soft??soft,n.alive??alive);
   }
   return out;
 }
@@ -132,43 +132,56 @@ function rowsOnto(ctx,row,rich,cast,seen){
 /** What was painted last, for pictures that are not handed an object of their own. */
 const spare={};
 /** `behind` lights the place by itself, before the people: `light(ctx)`, `apart` when they are among its things, `key` for the light it is in. `rich` lights every shape; without it only the drawings are painted that way. A picture that plays hands in the same `kept` object
- * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. */
+ * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. What is in a group with `soft` (0 to 1) is out of focus. */
 export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
   // Somebody who sits among the things of a room is painted in pieces; `seen` keeps those that are there already.
-  const seen=behind?.apart?new Map():undefined,list=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row)=>{
-    c.save();c.transform(view.zoom,0,0,-view.zoom,w/2-view.x*view.zoom,h/2+view.y*view.zoom);
+  const seen=behind?.apart?new Map():undefined,all=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row,from=view)=>{
+    c.save();c.transform(from.zoom,0,0,-from.zoom,w/2-from.x*from.zoom,h/2+from.y*from.zoom);
     rowsOnto(c,row,rich,!!behind,seen);
     c.restore();
-  },rows=(c,items,kept,frame)=>{
+  },
+  // While the camera leans in, what stands still is painted once as wide as it gets and laid down larger; whoever moves is painted anew, so people stay sharp.
+  still=view.steady??view,frame=[w,h,still.x,still.y,still.zoom].join(),
+  lay=(c,picture)=>{const k=view.zoom/still.zoom;c.drawImage(picture,w/2*(1-k)+(still.x-view.x)*view.zoom,h/2*(1-k)-(still.y-view.y)*view.zoom,w*k,h*k);},rows=(c,items,kept,frame,from=view)=>{
     for(const row of rowsOf(items,kept,frame)){
-      if(!row.still){onto(c,row.items);continue;}
-      if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items);}
-      c.drawImage(row.still.canvas,0,0);
+      if(!row.still){onto(c,row.items,from);continue;}
+      if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items,still);}
+      if(from===still)c.drawImage(row.still.canvas,0,0);else lay(c,row.still.canvas);
     }
   };
-  ctx.save();
-  if(view.background){ctx.fillStyle=view.background;ctx.fillRect(0,0,w,h);}
-  if(behind){
-    // The place gets its own light before the people are put in: all that is far away at once, or, in a room they sit between the things of, every piece of it.
-    const k=list.findIndex(o=>o.z>-.5),runs=[],store=kept??spare;
-    if(behind.apart)for(const o of list){if(!runs.length||runs.at(-1).f!==o.f)runs.push({f:o.f,items:[]});runs.at(-1).items.push(o);}
-    else runs.push({items:k<0?list:list.slice(0,k)},{f:true,items:k<0?[]:list.slice(k)});
-    const frame=[w,h,view.x,view.y,view.zoom,behind.key].join(),laid=store.laid??=[];
-    runs.filter(r=>!r.f).forEach((run,i)=>{
-      const old=laid[i],same=old?.frame===frame&&old.items.length===run.items.length&&run.items.every((o,j)=>alike(o,old.items[j]));run.canvas=old?.canvas??document.createElement('canvas');if(same)return;
-      Object.assign(run.canvas,{width:w,height:h});const c=run.canvas.getContext('2d');if(!i&&view.background){c.fillStyle=view.background;c.fillRect(0,0,w,h);}
-      // One thing that moves in a room must not cost the whole room: the rest of it is laid down again.
-      const parts=old?.parts??{};rows(c,run.items,parts,frame);behind.light(c);laid[i]={frame,items:run.items,canvas:run.canvas,parts};
-    });
-    for(const run of runs)if(run.canvas)ctx.drawImage(run.canvas,0,0);else onto(ctx,run.items);
-  }
-  else if(kept)rows(ctx,list,kept,[w,h,view.x,view.y,view.zoom].join());
-  else onto(ctx,list);
-  ctx.restore();
+  const paint=(ctx,list,kept,store,background)=>{
+    ctx.save();
+    if(background){ctx.fillStyle=background;ctx.fillRect(0,0,w,h);}
+    if(behind){
+      // The place gets its own light before the people are put in: all that is far away at once, or, in a room they sit between the things of, every piece of it.
+      const k=list.findIndex(o=>o.z>-.5),runs=[];
+      if(behind.apart)for(const o of list){if(!runs.length||runs.at(-1).f!==o.f)runs.push({f:o.f,items:[]});runs.at(-1).items.push(o);}
+      else runs.push({items:k<0?list:list.slice(0,k)},{f:true,items:k<0?[]:list.slice(k)});
+      const lit=[frame,behind.key].join(),laid=store.laid??=[];
+      runs.filter(r=>!r.f).forEach((run,i)=>{
+        const old=laid[i],same=old?.frame===lit&&old.items.length===run.items.length&&run.items.every((o,j)=>alike(o,old.items[j]));run.canvas=old?.canvas??document.createElement('canvas');if(same)return;
+        Object.assign(run.canvas,{width:w,height:h});const c=run.canvas.getContext('2d');if(!i&&background){c.fillStyle=background;c.fillRect(0,0,w,h);}
+        // One thing that moves in a room must not cost the whole room: the rest of it is laid down again.
+        const parts=old?.parts??{};rows(c,run.items,parts,lit,still);behind.light(c);laid[i]={frame:lit,items:run.items,canvas:run.canvas,parts};
+      });
+      for(const run of runs)if(run.canvas)lay(ctx,run.canvas);else onto(ctx,run.items);
+    }
+    else if(kept)rows(ctx,list,kept,frame);
+    else onto(ctx,list);
+    ctx.restore();
+  };
+  const bands=[];for(const o of all){const soft=o.soft??0;if(bands.at(-1)?.soft!==soft)bands.push({soft,items:[]});bands.at(-1).items.push(o);}
+  if(!bands.some(b=>b.soft)){paint(ctx,all,kept,kept??spare,view.background);return;}
+  const stores=(kept??spare).bands??=[];
+  bands.forEach(({soft,items},i)=>{
+    const own=stores[i]??={},ground=i?undefined:view.background;
+    if(!soft){paint(ctx,items,kept&&own,own,ground);return;}
+    const c=sheet('band',w,h);paint(c,items,kept&&own,own,ground);defocus(ctx,c.canvas,w,h,soft);
+  });
 }
-/** The same shape at the same place. A shadow is made anew for every picture, so plain shapes are the same when their numbers are. */
+/** The same shape at the same place, and not somebody, who is always painted anew. A shadow is made anew for every picture, so plain shapes are the same when their numbers are. */
 const twin=(a,b)=>{const keys=Object.keys(a);return a.kind===b.kind&&keys.length===Object.keys(b).length&&keys.every(k=>a[k]===b[k]);};
-const alike=(a,b)=>(a.n===b.n||twin(a.n,b.n))&&a.m.every((v,i)=>v===b.m[i]);
+const alike=(a,b)=>!a.alive&&(a.n===b.n||twin(a.n,b.n))&&a.m.every((v,i)=>v===b.m[i]);
 /** The shapes from back to front, in rows that either stand still since the last frame or have to be painted. `kept.still` holds the rows already painted, by their first shape. */
 export function rowsOf(list,kept,frame){
   if(kept.frame!==frame)Object.assign(kept,{frame,last:new Map(),still:new Map()});

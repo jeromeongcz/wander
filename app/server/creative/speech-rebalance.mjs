@@ -136,7 +136,7 @@ export function retimeShot(shot,seconds){
 /** What a drawn shot does keeps its place in the shot: movements, cards and marks get shorter or longer with it, never too short to be seen or read. */
 export function retimeStage(stage,factor,seconds){
   const fit=(item,least=0)=>{const duration=round3(Math.min(seconds,Math.max(least,item.duration*factor)));return {...item,duration,start:round3(Math.max(0,Math.min(seconds-duration,item.start*factor)))};};
-  return {...stage,...(stage.actions?{actions:stage.actions.map(a=>fit(a,minimum[a.kind]??0))}:{}),...(stage.comic?{comic:stage.comic.map(c=>fit(c))}:{}),...(stage.inserts?{inserts:apart(stage.inserts,stage.inserts.map(o=>fit(o,cardLeast(o))))}:{})};
+  return {...stage,...(stage.refocus?{refocus:{...stage.refocus,start:round3(stage.refocus.start*factor)}}:{}),...(stage.actions?{actions:stage.actions.map(a=>fit(a,minimum[a.kind]??0))}:{}),...(stage.comic?{comic:stage.comic.map(c=>fit(c))}:{}),...(stage.inserts?{inserts:apart(stage.inserts,stage.inserts.map(o=>fit(o,cardLeast(o))))}:{})};
 }
 /** Cards that came one after the other still do: one that kept its reading time starts earlier. */
 function apart(before,after){

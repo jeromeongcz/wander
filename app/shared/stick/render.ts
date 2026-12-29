@@ -9,7 +9,7 @@ export type Node=
   |{kind:'text';x:number;y:number;w:number;h:number;z:number;text:string;color:string;background:string}
   |{kind:'group';x:number;y:number;rot:number;scale:number;sy?:number;z:number;children:Node[]};
 /** World point at the centre of the frame, and pixels per world unit. */
-export type View={x:number;y:number;zoom:number;background:string};
+export type View={x:number;y:number;zoom:number;background:string;/** The widest view of a camera that leans in: what stands still is painted once for it. */steady?:{x:number;y:number;zoom:number}};
 
 let renderer:THREE.WebGLRenderer|null=null;
 

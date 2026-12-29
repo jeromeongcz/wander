@@ -55,18 +55,67 @@ function follow(scene,t){
 // Too low in the picture for a close shot of a face, which would cut off the hands and the thing.
 const handwork=['pickup','putdown','give','open','write','stir','wipe','fix','tap'];
 const closeUp=(scene,own,shot)=>shot==='close'&&(own?[own]:scene.actions).some(a=>handwork.includes(a.kind)&&[a.subject,a.with].includes(own?own.subject:scene.focus??scene.actors[0]?.id))?'tight':shot;
+/** Everybody in one picture: what a pull back ends on, and where the focus goes from one to another. */
+const everybody=scene=>({focus:undefined,shot:scene.shot==='wide'||!scene.shot?scene.shot:'medium'});
 /** An action may bring its own camera and shot size, used while it runs and aimed at whoever does it. */
 export function framing(scene,t){
- const own=scene.actions.filter(a=>(a.shot||a.camera)&&t>=a.start&&t<a.start+a.duration).sort((a,b)=>a.start-b.start).at(-1);
+ const moment=momentOf(scene,t);
+ // In the storybook styles a zoom on somebody is the same slow move in as a camera that leans by itself.
+ return moment.book&&moment.drift&&moment.camera==='zoom'&&moment.shot&&moment.shot!=='wide'?{...moment,camera:'static'}:moment;
+}
+function momentOf(scene,t){
+ const own=scene.actions.filter(a=>(a.shot||a.camera&&!scene.refocus)&&t>=a.start&&t<a.start+a.duration).sort((a,b)=>a.start-b.start).at(-1);
+ const first=scene.focus??scene.actors[0]?.id;
+ // The picture has to stay for these two, so it does not cut to whoever speaks.
+ if(!own&&(scene.refocus||scene.camera==='reveal'))return {...scene,...everybody(scene),from:0,span:scene.duration,first};
  if(!own)return {...scene,shot:closeUp(scene,null,scene.shot),from:0,span:scene.duration,...follow(scene,t)};
- return {...scene,shot:own.shot?closeUp(scene,own,own.shot):closeUp(scene,null,scene.shot),camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration};
+ const moment={...scene,shot:own.shot?closeUp(scene,own,own.shot):closeUp(scene,null,scene.shot),camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration,refocus:undefined};
+ return own.camera==='reveal'?{...moment,...everybody(moment),first:own.subject}:moment;
+}
+/** How far a camera that pulls back has come (0 to 1): it rests on one person for a moment, then goes back quickly. */
+export const pulled=(scene,t)=>ease((t-scene.from-Math.min(.6,.15*scene.span))/Math.min(1.3,.4*scene.span));
+/** Feelings the camera goes towards by itself. */
+const strong=['angry','cry','fear','surprised'];
+/** How far a strong move in has come (0 to 1): asked for, or, in the storybook styles, towards somebody seen close who feels something strongly. Null when there is none. */
+export function surge(scene,t){
+ const from=scene.from??0,to=from+(scene.span??scene.duration),camera=scene.camera??'static';let start=from;
+ if(camera!=='push'){
+  if(!scene.book||!scene.auto||!['static','zoom'].includes(camera)||!scene.shot||scene.shot==='wide')return null;
+  const id=scene.focus??(scene.actors.length===1?scene.actors[0].id:null),felt=scene.actions.find(a=>a.subject===id&&strong.includes(a.kind)&&(a.intensity??1)>=.5&&a.start<to-.6&&a.start+a.duration>from);
+  if(!felt)return null;
+  start=Math.max(from,felt.start);
+ }
+ return ease((t-start)/Math.min(2.5,to-start));
+}
+/** What is out of focus in the storybook styles, from 0 (sharp) to 1: `soft` is the place behind the people, `people` whoever is not looked at. Null when all of it is sharp. */
+export function lensOf(scene,t){
+ if(!scene.book)return null;
+ if(scene.refocus){
+  const {to,start}=scene.refocus,line=(scene.lines??[]).find(l=>l.id===to&&Math.abs(l.start-start)<1),k=ease((t-(line?.start??start))/.3);
+  const from=scene.first!==to?scene.first:scene.actors.find(a=>a.id!==to)?.id;
+  return {soft:.7,people:Object.fromEntries(scene.actors.map(a=>[a.id,a.id===to?1-k:a.id===from?k:1]))};
+ }
+ if(!scene.auto)return null;
+ const single=scene.focus||scene.actors.length===1,depth={close:1,tight:.8,shoulder:.9,medium:single?.45:0}[scene.shot]??0,soft=scene.camera==='reveal'?1+(depth-1)*pulled(scene,t):depth;
+ return soft>0?{soft,people:{}}:null;
 }
 const drifting=(scene,t)=>Math.max(0,Math.min(1,(t-scene.from)/scene.span));
-export const pushIn=(scene,t)=>scene.drift&&(scene.camera??'static')==='static'?1+Math.min(.14,.02*scene.span)*drifting(scene,t):scene.auto&&(scene.camera??'static')==='static'&&scene.span>=4?1+Math.min(.07,.012*scene.span)*Math.max(0,Math.min(1,(t-scene.from)/scene.span)):1;
+/** How much nearer the camera has come: a slow lean, twice as quick in the storybook styles, and a strong one on a big feeling. */
+export function pushIn(scene,t){
+ const still=(scene.camera??'static')==='static',felt=surge(scene,t),[most,rate]=scene.book&&felt===null?[.16,.04]:[.14,.02];
+ const lean=still&&scene.drift?1+Math.min(most,rate*scene.span)*drifting(scene,t):still&&scene.auto&&scene.span>=4?1+Math.min(.07,.012*scene.span)*drifting(scene,t):1;
+ // A close face has less room around it.
+ return lean*(1+(scene.shot==='close'?.15:.2)*(felt??0));
+}
 /** Which way the picture drifts: it changes from one cut to the next. */
 const side=scene=>Math.round(scene.from*7+scene.duration*3)%2?1:-1;
 export function cameraPose(full,t,width,height){
- const scene=framing(full,t),moved=ease((t-scene.from)/scene.span);
+ const scene=framing(full,t);if(scene.camera!=='reveal')return poseOf(scene,t,width,height);
+ const still={...scene,camera:'static',auto:false},a=poseOf({...still,shot:'close',focus:scene.first},t,width,height),b=poseOf(still,t,width,height),k=pulled(scene,t),zoom=a.zoom*(b.zoom/a.zoom)**k;
+ return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
+}
+function poseOf(scene,t,width,height){
+ const moved=ease((t-scene.from)/scene.span);
  // A camera left still leans in slowly on a longer moment.
  const push=pushIn(scene,t);
  // A medium shot with nobody singled out keeps the whole group in frame.

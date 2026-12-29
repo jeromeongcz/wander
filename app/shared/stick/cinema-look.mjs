@@ -11,7 +11,7 @@ export function smooth(items){
 }
 const pool=new Map();
 /** A clean canvas for one use, `n` keeping those apart that are needed together. Making one is slow, so the last ones are kept by size. */
-function sheet(n,w,h){
+export function sheet(n,w,h){
   const key=[n,w,h].join();let c=pool.get(key);pool.delete(key);
   if(!c)c=Object.assign(document.createElement('canvas'),{width:w,height:h});
   pool.set(key,c);if(pool.size>40)pool.delete(pool.keys().next().value);
@@ -24,6 +24,14 @@ function soften(n,from,w,h,radius){
   const sizes=[[w,h]];for(let r=radius;r>1&&sizes.length<8;r/=2)sizes.push(sizes.at(-1).map(v=>Math.max(2,Math.ceil(v/2))));
   let last=from;const step=([a,b],to)=>{const x=sheet(to,a,b);x.drawImage(last,0,0,a,b);last=x.canvas;};
   sizes.slice(1).forEach((q,i)=>step(q,n+(i%2)));const back=sizes.slice(0,-1).reverse();back.forEach((q,i)=>step(q,n+(sizes.length-1+i)%2));return last;
+}
+/** Lays a picture down out of focus, `amount` from 0 (sharp) to 1. In between it is part of the way from one soft copy to the next, so a change of focus is smooth. */
+export function defocus(ctx,from,w,h,amount){
+  const level=Math.log2(Math.max(1,amount*h*.011)),low=Math.floor(level),k=level-low;
+  if(level<.02){ctx.drawImage(from,0,0,w,h);return;}
+  const x=sheet('focus',w,h);x.globalCompositeOperation='lighter';
+  for(const [n,o] of [[low,1-k],[low+1,k]])if(o>.01){const soft=n?soften(20,from,w,h,2**n):from;x.globalAlpha=o;x.drawImage(soft,0,0,w,h);}
+  ctx.drawImage(x.canvas,0,0,w,h);
 }
 /** Paints one person: `rows` are their parts from back to front, `paint` draws some of them on a canvas. `cast`: they stand on a floor that takes their shadow.
  * `seen`: the pieces already painted of whoever is painted in pieces. No outline is drawn over those, or a sleeve would look cut off from its shirt. */

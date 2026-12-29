@@ -15,7 +15,7 @@ export {handKinds,workKinds};
 export const environments=['village','room','forest','school','stage'];
 export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud'];
 export const actionKinds=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','kneel',...handKinds,'drive','sail','path','custom'];
-const choices={environment:environments,camera:['static','track','pan','zoom'],shot:['wide','medium','close','shoulder'],time:dayTimes,life:['still','gentle','lively'],transition:transitionKinds};
+const choices={environment:environments,camera:['static','track','pan','zoom','push','reveal'],shot:['wide','medium','close','shoulder'],time:dayTimes,life:['still','gentle','lively'],transition:transitionKinds};
 export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,write:1};
 const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
 const objectKinds=['drive','sail','path','fly'];
@@ -30,7 +30,7 @@ const object=properties=>({type:'object',additionalProperties:false,required:Obj
 const array=items=>({type:'array',items});
 const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const stageSchema=object({
-  environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
+  environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),refocus:optional(object({to:string,start:number})),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
@@ -85,6 +85,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   });
   if(new Set(out.actors.map(a=>a.id)).size!==out.actors.length)fail('a character appears twice.');
   const cast=new Set(out.actors.map(a=>a.id)),type=id=>characterTypes[id]??'human',fits=(kind,body)=>body==='any'||!allowed[kind]||allowed[kind].includes(body);
+  // Where the focus goes to somebody else during the shot. One that goes nowhere is dropped, not worth losing the scene over.
+  if(cast.size>1&&cast.has(stage.refocus?.to)&&stage.refocus.to!==out.focus&&Number.isFinite(stage.refocus.start))out.refocus={to:stage.refocus.to,start:within(stage.refocus.start,0,Math.max(0,seconds-.3),0)};
   out.objects=list(stage.objects).map(o=>{
     if(typeof o.id!=='string'||!o.id||cast.has(o.id))fail('every object needs its own id.');
     if(modelIds&&!modelIds.includes(o.model))fail(`unknown object design "${o.model}".`);

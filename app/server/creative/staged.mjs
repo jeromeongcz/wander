@@ -16,7 +16,7 @@ import {describeView,viewOf} from '../../shared/stick/views.mjs';
 import {usable,useOf} from '../../shared/stick/furnish.mjs';
 import {fitInserts} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
-import {isFine,paintedStyles} from '../../shared/stick/treatment.mjs';
+import {isBook,isFine,paintedStyles} from '../../shared/stick/treatment.mjs';
 import {cleanDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {channels,characterTypes} from '../../shared/stick/movements.mjs';
 import {guardVisual} from './production.mjs';
@@ -258,7 +258,11 @@ const stageRules=draft=>[
 const handsRule=
   'pickup, putdown, open and write are done with the hands on object, which is the model of a prop in this shot; use them whenever the story has someone take, return, open or write in something, instead of a custom movement. Give each 1.5 seconds or more, so it is seen. A prop with a holder is already in the hand, so it gets no pickup. What somebody holds at the end of a shot is still in their hand in the next shot of the scene, with them as holder, unless they were seen putting it down or giving it away; what was put down still lies there. '+
   'People also work with their hands: eat (every bite goes to the mouth), drink, stir, wipe, fix (both hands: repair, tie, cut, divide, count, sew or arrange), tap (knock, press, touch, or drop something small in) and wear (put on a hat, a helmet or clothes). Give them 1.5 seconds or more and name in object the prop they work on, so the hands really reach it; object is null only for a part of the drawn place, such as knocking on a door or wiping the table. Always use one of these instead of a custom movement when it fits; a custom movement never touches anything.';
+const cameraRules=config=>isBook(migrateVisualConfig(config).renderingStyle)?[
+  'Three camera moves tell the viewer where to look. Use each where the story calls for it, together in about one shot in five. camera push is a strong move in on focus, for the moment somebody breaks down, gets angry or suddenly understands; when focus shows a strong cry, angry, fear or surprised (intensity .5 or more) in a medium or close shot the app does this by itself. camera reveal starts close on focus and pulls back fast to show who else is there or where they are, such as somebody who has been watching, a room full of people or a house left empty: focus is who it starts on and shot is medium or wide. refocus keeps two people in one medium shot, focus sharp and the other soft, and goes over to the other: to is the ID of that other person and start the second they begin to speak or react. It is null in every other shot. The place behind a medium or close shot is softly out of focus by itself.',
+]:['refocus is always null, and camera is never push or reveal.'];
 const depthRules=config=>[
+  ...cameraRules(config),
   ...(worldOf(config.world3d)?['This video is shown in a 3D world, so a shot may also set depth (-4 near the camera to 10 far, 0 is the street line) on actors, props and objects, targetDepth on a walk or run to walk toward or away from the camera, and view3d {angle -25 to 25, height .8 to 5, distance 6.5 to 14, fov 28 to 55} to adjust the camera. Spread characters over different depths so they do not stand in a line; never end a walk where it would pass through the camera. Leave all of these null where unused.']:[]),
 ];
 /** What the approved reference shows, so shots are planned for the room there is. */
