@@ -1,3 +1,14 @@
+## 2026-12-29: The three largest server files are split by job (merged 2026-12-29)
+
+- Code was only moved, not changed. `sequence/production.mjs` 2,969 to 737 lines, `creative/engine.mjs` 1,545 to 363, `app/server/index.mjs` 1,466 to 611.
+- Scene production (`app/server/sequence/`): `tables`, `shot-video`, `pictures`, `sounds`, `captions`, `voices`, `takes`, `line-timing`, `approvals`, and `common` for shared helpers. Loading a plan, the overview, building the shots and the preview stay in `production.mjs`.
+- Creative planning (`app/server/creative/`): `tables`, `plan-repairs`, `plan-approvals`, `rejected-answers`, `generation`, `ai-questions` and `common`. Reading, saving and the settings stay in `engine.mjs`.
+- Addresses (`app/server/routes/`): `transfers`, `stories`, `audio`, `media`, `scenes`, `sequences`, `projects`, tried in the same order as before. Reading and answering a request is in `app/server/http.mjs`.
+- Checked: every old line is still there, no undefined names, a new workspace gets the same 324 tables and indexes, 481 read requests on a copy of the real data and 252 changing requests on a test project answer the same (only the free disk space differs).
+- Tests: 1,268 results compared before and after in 190 files. 1,101 pass both times, 136 are skipped both times, and 29 fail both times for the same reason (mostly Windows file locks and `python3` missing). Two change from run to run (below, and "a draft can be cancelled"). Typecheck clean.
+- Not run after the split: four tests that make a real video.
+- Known, also on the old code: the test "the music is lowered while the voice speaks" fails now and then, because it asks for the second mix before the first has let go.
+
 ## 2026-12-29: A complete backup works again for long projects (merged 2026-12-29)
 
 - A complete backup, and the export of a long project, stopped with "Structured record exceeds dependency scan limits". One record could hold 500,000 values; the longest plans hold 1.5 million, mostly numbers of their drawings.

@@ -13,9 +13,7 @@ import { execFile } from 'node:child_process';
 import { probe, makeTimeline } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { gzip, gzipSync } from 'node:zlib';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { readFile as readStaticFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -30,18 +28,18 @@ import { slots } from '../shared/sound.ts';
 import { createMotion } from './motion.mjs';
 import { createArtwork } from './artwork/library.mjs';
 import { createCreative } from './creative/engine.mjs';
-import { createPublish, THUMB_MAX } from './publish.mjs';
+import { createPublish } from './publish.mjs';
 import { createFacebook } from './facebook/index.mjs';
 import { exportMark } from '../shared/watermark.ts';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
-import { createMusic, MusicError } from './music.mjs';
-import { createAudioSources, SourceError } from './audio-sources.mjs';
-import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
+import { createMusic } from './music.mjs';
+import { createAudioSources } from './audio-sources.mjs';
+import { createRecognizer } from './audio/recognizer.mjs';
 import { createResourceManager, memoryPlanningLimit } from './engine-management/resource-manager.mjs';
 import { createEngineManager } from './engine-management/index.mjs';
-import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
-import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
+import { createVoiceProfiles } from './audio-production/profiles.mjs';
+import { createAudioLibrary } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
 import { createVoiceClones } from './audio-production/clone.mjs';
 import { createVoiceStudioIntake } from './audio-production/voice-studio-intake.mjs';
@@ -52,18 +50,16 @@ import { createMixer } from './audio-production/mix.mjs';
 import { createAudioDiscovery } from './audio-production/discovery.mjs';
 import { createValidation } from './audio-production/validation.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
-import { EngineError } from './audio-production/engines/zonos3.mjs';
-import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
+import { createMediaCandidates } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
 import {shrinkHistory} from './creative/saved-versions.mjs';
-import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
+import { createDiscovery } from './discovery/conversations.mjs';
 import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
 import { createLibrary } from './discovery/library.mjs';
 import { createStickLibrary } from './stick/library.mjs';
-import { createStoryDna, StoryDnaError } from './story-dna/index.mjs';
-import { openingMessage, readConfig } from './discovery/intelligent.mjs';
+import { createStoryDna } from './story-dna/index.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -74,77 +70,21 @@ import { createPostWords } from './creative/post-words.mjs';
 import { createAutoMusic } from './audio/auto-music.mjs';
 import { createAutopilot } from './autopilot.mjs';
 import { createPageChecker } from './page-checker.mjs';
-import { formats, kinds } from '../shared/model.ts';
+import { next, uuid, idRoute, Fault, required, member, expect, jsonBody, reply, acceptsGzip } from './http.mjs';
+import { transferRoutes } from './routes/transfers.mjs';
+import { storyRoutes } from './routes/stories.mjs';
+import { audioRoutes } from './routes/audio.mjs';
+import { mediaRoutes } from './routes/media.mjs';
+import { sceneRoutes } from './routes/scenes.mjs';
+import { sequenceRoutes } from './routes/sequences.mjs';
+import { projectRoutes } from './routes/projects.mjs';
 
-const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const idRoute = (base, tail = '') => new RegExp(`^/api/${base}/(${uuid})${tail}$`);
 const MAX = 128 * 1024 * 1024;
 const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'];
 // Production frames take PNG, or JPEG and WebP that are converted to a PNG of the same size (Phase 3A).
 const frameMimes = ['image/png', 'image/jpeg', 'image/webp'];
 const mainDir = fileURLToPath(new URL('../../', import.meta.url));
 const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-/** Let a refused upload's remaining bytes arrive (up to a cap), so the browser receives the refusal instead of a reset connection. */
-const drain=(req,limit=16*1024*1024,ms=3000)=>new Promise(resolve=>{
-  let seen=0;const finish=()=>{clearTimeout(timer);req.off('data',onData);req.off('end',finish);req.off('close',finish);resolve();};
-  const onData=chunk=>{seen+=chunk.length;if(seen>=limit)finish();};
-  const timer=setTimeout(finish,ms);req.on('data',onData);req.once('end',finish);req.once('close',finish);
-});
-class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
-function required(value, limit, name) {
-  if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\x00-\x1f]/.test(value))
-    throw new Fault(400, `Enter a valid ${name} (1–${limit} characters).`);
-  return value.trim();
-}
-function member(x, values, name) {
-  if (!values.includes(x)) throw new Fault(400, `Choose a supported ${name}.`);
-  return x;
-}
-function expect(row, name) {
-  if (!row) throw new Fault(404, `${name} not found.`);
-  return row;
-}
-/** A project's story idea may be long. Everything else in the request keeps the ordinary size limit. */
-async function projectBody(req) {
-  const body=await jsonBody(req,200_000);
-  if(body&&typeof body==='object'&&Buffer.byteLength(JSON.stringify({...body,premise:undefined}))>16_384)throw new Fault(413,'Request is too large.');
-  return body;
-}
-async function jsonBody(req,max=16_384) {
-  if (req.headers['content-type'] !== 'application/json') throw new Fault(415, 'Expected JSON.');
-  if (Number(req.headers['content-length']) > max) {req.resume();throw new Fault(413, 'Request is too large.');}
-  let bytes = 0;
-  const chunks = [];
-  // Hard limit before allocating the request body.
-  for await (const chunk of req) {
-    bytes += chunk.length;
-    if (bytes > max) throw new Fault(413, 'Request is too large.');
-    chunks.push(chunk);
-  }
-  let body;
-  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new Fault(400, 'Invalid JSON.'); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Fault(400, 'Expected a JSON object.');
-  return body;
-}
-async function rawBody(req,max){
-  if(Number(req.headers['content-length'])>max){req.resume();throw new Fault(413,'The file is too large.');}
-  let bytes=0;const chunks=[];
-  for await(const chunk of req){bytes+=chunk.length;if(bytes>max)throw new Fault(413,'The file is too large.');chunks.push(chunk);}
-  return Buffer.concat(chunks);
-}
-// WanderHub is also opened from a phone over a slow link: text goes compressed where the browser accepts it.
-const acceptsGzip = req => /(^|,)\s*gzip\s*(,|;(?!\s*q=0(\.0*)?\s*(,|$))|$)/i.test(String(req?.headers['accept-encoding'] ?? ''));
-function reply(res, status, value) {
-  const headers = {'content-type':'application/json; charset=utf-8','cache-control':'no-store',vary:'Accept-Encoding'};
-  let body = JSON.stringify(value);
-  if (body !== undefined && body.length > 4096 && acceptsGzip(res.req)) {
-    body = gzipSync(body, {level:4});
-    headers['content-encoding'] = 'gzip';
-    headers['content-length'] = body.length;
-  }
-  res.writeHead(status, headers);
-  res.end(body);
-}
 /** A built file, compressed once and kept until the file changes. */
 const compressedFiles = new Map();
 async function compressedFile(file, info) {
@@ -480,488 +420,21 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    const call={req,res,url,p,method};
     // A half-undone import can pair old records with new files. Only status stays readable until a restart finishes it.
     if(contentTransfers.recoveryRequired()&&p.startsWith('/api/')&&!(['GET','HEAD'].includes(method)&&(['/api/state','/api/events','/api/transfers/history'].includes(p)||idRoute('transfers','/result').test(p))))throw new Fault(409,'Recovery is incomplete. A failed import could not be fully undone, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');
     if(contentTransfers.needsRestart()&&!p.startsWith('/api/transfers/')&&!(['GET','HEAD'].includes(method)&&['/api/state','/api/events'].includes(p))&&p.startsWith('/api/'))throw new Fault(409,'Workspace restored. Restart WanderHub before continuing.');
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!p.startsWith('/api/transfers/')&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
-    if(method==='GET'&&p==='/api/transfers/catalog')return reply(res,200,contentTransfers.catalog(url.searchParams.get('kind')));
-    if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
-    if(method==='POST'&&p==='/api/transfers/upload/start')return reply(res,202,contentTransfers.reserveUpload(await jsonBody(req,2_000)));
-    if(method==='POST'&&p==='/api/transfers/upload')return reply(res,202,await contentTransfers.upload(req,url.searchParams.get('jobId')??undefined));
-    if(method==='POST'&&p==='/api/transfers/preview')return reply(res,202,contentTransfers.preview(await jsonBody(req,128_000)));
-    if(method==='POST'&&p==='/api/transfers/import')return reply(res,202,contentTransfers.import(await jsonBody(req,128_000)));
-    if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
-    if(method==='GET'&&p==='/api/transfers/safety')return reply(res,200,await contentTransfers.safetyCopies());
-    if(method==='POST'&&p==='/api/transfers/safety/delete')return reply(res,200,await contentTransfers.deleteSafetyCopy(await jsonBody(req,2_000)));
-    if(method==='GET'&&p==='/api/transfers/exports')return reply(res,200,await contentTransfers.savedExports());
-    if(method==='POST'&&p==='/api/transfers/exports/delete')return reply(res,200,await contentTransfers.deleteSavedExport(await jsonBody(req,2_000)));
-    const packageResult=idRoute('transfers','/result').exec(p);
-    if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
-    const packageDownload=idRoute('transfers','/download').exec(p);
-    if(['GET','HEAD'].includes(method)&&packageDownload){res.setHeader('content-disposition','attachment; filename="WanderHub-'+packageDownload[1]+'.wanderhub"');return rangeResponse(req,res,contentTransfers.file(packageDownload[1]),'application/octet-stream');}
-    if(method==='POST'&&p==='/api/transfers/inspect'){
-      if(contentTransfers.busy()||contentTransfers.needsRestart())throw new Fault(409,'Wait for the transfer and any required restart before inspecting coverage.');
-      return reply(res,202,transfers.start(await jsonBody(req,128_000)));
-    }
-    const transferReport=idRoute('transfers','/report').exec(p);
-    if(method==='GET'&&transferReport)return reply(res,200,transfers.report(transferReport[1]));
+    if(await transferRoutes(call,{contentTransfers,rangeResponse,transfers})!==next)return;
     if(p.startsWith('/api/facebook/')){
       const answer=await facebook.handle(req,url,()=>jsonBody(req,64_000));if(answer===undefined)throw new Fault(404,'Not found.');
       if(answer?.image){res.writeHead(200,{'content-type':answer.type,'content-length':answer.image.length,'cache-control':'private, max-age=3600','x-content-type-options':'nosniff'});return res.end(answer.image);}
       return reply(res,200,answer);
     }
-    // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
-    const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply|/restore)?)?$`).exec(p);
-    if(talk){
-      const [,id,part]=talk,messages=part==='/messages';
-      try{
-        if(method==='GET'&&!part)return reply(res,200,id?discovery.read(id):{conversations:discovery.list(url.searchParams.get('q')??'')});
-        if(method==='DELETE'&&id&&!part)return reply(res,200,discovery.remove(id));
-        if(method==='POST'){
-          const body=await jsonBody(req,32_000);
-          if(part==='/reply')return reply(res,202,replies.ask(id,body));
-          if(part==='/restore')return reply(res,201,discovery.restore(id,body.revisionId));
-          if(!id&&body.intelligent!==undefined){
-            const config=readConfig(body.intelligent,storyDna);
-            const {created,...saved}=discovery.startIntelligent(config,openingMessage(config),config.direction+(config.genre?' · '+config.genre:''),body);
-            return reply(res,created?201:200,saved);
-          }
-          if(id&&!part)return reply(res,200,discovery.rename(id,body));
-          const {created,...saved}=messages?discovery.say(id,body):discovery.start(body);
-          return reply(res,created?201:200,saved);
-        }
-      }catch(error){
-        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    if(method==='POST'&&(p==='/api/discovery/prompt'||p==='/api/discovery/import')){
-      const body=await jsonBody(req,400_000);
-      try{
-        if(p.endsWith('/prompt'))return reply(res,200,outside.prompt(body));
-        const {preview,created,...saved}=outside.bring(body);
-        return reply(res,created?201:200,preview??saved);
-      }catch(error){
-        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    const design=new RegExp(`^/api/stick-library(?:/(${uuid})(/use)?)?$`).exec(p);
-    if(design){
-      const [,id,use]=design;
-      if(method==='GET'&&!id)return reply(res,200,url.searchParams.has('names')?stickLibrary.names():stickLibrary.list());
-      if(method==='GET'&&!use)return reply(res,200,stickLibrary.read(id));
-      if(method==='POST'&&!id)return reply(res,201,stickLibrary.save(await jsonBody(req,2_000)));
-      if(method==='POST'&&use)return reply(res,200,stickLibrary.use(id,await jsonBody(req,2_000)));
-      if(method==='DELETE'&&id&&!use)return reply(res,200,stickLibrary.remove(id));
-      throw new Fault(405,'Method not allowed.');
-    }
-    const story=new RegExp(`^/api/discovery/stories(?:/(${uuid})(/refine)?)?$`).exec(p);
-    if(story){
-      const [,id,refine]=story;
-      try{
-        if(method==='GET'&&!id)return reply(res,200,library.list(Object.fromEntries(url.searchParams)));
-        if(method==='DELETE'&&id&&!refine)return reply(res,200,library.remove(id));
-        if(method==='POST'){
-          const body=await jsonBody(req,32_000);
-          if(id)return reply(res,200,refine?library.refine(id):library.edit(id,body));
-          const {created,...saved}=library.save(body);
-          return reply(res,created?201:200,saved);
-        }
-      }catch(error){
-        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    const dna=new RegExp(`^/api/discovery/dna(?:/(${uuid})(?:/(duplicate|build|dna|media|references(?:/(${uuid})(/transcribe|/cancel|/media)?)?|revisions/(${uuid})/restore))?)?$`).exec(p);
-    if(dna){
-      const [,id,part,ref,refAction,revision]=dna;
-      try{
-        if(part==='media'&&method==='POST'){
-          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
-          return reply(res,201,await storyDna.upload(id,{name,language:req.headers['x-language'],size:Number(req.headers['content-length']),stream:req}));
-        }
-        if(ref&&refAction){
-          if(method==='DELETE'&&refAction==='/media')return reply(res,200,storyDna.deleteMedia(id,ref));
-          if(method==='POST'&&refAction==='/cancel')return reply(res,200,storyDna.cancelReference(id,ref));
-          if(method==='POST'&&refAction==='/transcribe')return reply(res,202,await storyDna.transcribe(id,ref,await jsonBody(req,2_000)));
-          throw new Fault(405,'Method not allowed.');
-        }
-        if(method==='GET'&&!part)return reply(res,200,id?storyDna.read(id):storyDna.list());
-        if(method==='DELETE'&&id&&!part)return reply(res,200,storyDna.remove(id));
-        if(method==='DELETE'&&ref)return reply(res,200,storyDna.removeReference(id,ref));
-        if(method==='POST'){
-          const body=await jsonBody(req,part==='references'?12_000_000:700_000);
-          if(!id)return reply(res,201,storyDna.create(body));
-          if(!part)return reply(res,200,storyDna.change(id,body));
-          if(part==='duplicate')return reply(res,201,storyDna.duplicate(id));
-          if(part==='build')return reply(res,202,storyDna.build(id,body));
-          if(part==='dna')return reply(res,200,storyDna.edit(id,body));
-          if(part==='references')return reply(res,201,storyDna.addReferences(id,body));
-          if(ref)return reply(res,200,storyDna.changeReference(id,ref,body));
-          if(revision)return reply(res,200,storyDna.restore(id,revision));
-        }
-      }catch(error){
-        if(error instanceof StoryDnaError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    // Audio Production: global voice profiles, their consent records and the local-resources overview. Nothing here starts a heavy job.
-    if(p==='/api/audio-production'||p.startsWith('/api/audio-production/')){
-      try{
-        if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
-        if(p==='/api/audio-production/catalog'&&method==='GET')return reply(res,200,await engineManager.list());
-        if(p==='/api/audio-production/voicestudio/discover'&&method==='POST'){
-          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio discovery requires local confirmation on the WanderHub computer.');
-          return reply(res,200,await engineManager.discoverVoiceStudio());
-        }
-        if(p==='/api/audio-production/voicestudio/connection'&&method==='POST'){
-          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio setup requires confirmation on the local WanderHub computer.');
-          const body=await jsonBody(req,2_000);return reply(res,200,await engineManager.connectVoiceStudio(body.baseUrl));
-        }
-        if(p==='/api/audio-production/voicestudio/models/plan'&&method==='POST'){
-          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
-          const body=await jsonBody(req,4_000);return reply(res,200,await engineManager.modelPlan(body.repoId,body.action));
-        }
-        if(p==='/api/audio-production/voicestudio/models'&&method==='POST'){
-          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
-          return reply(res,202,await engineManager.modelAction(await jsonBody(req,4_000)));
-        }
-        const vsModelCancel=/^\/api\/audio-production\/voicestudio\/models\/cancel$/.test(p);
-        if(vsModelCancel&&method==='POST'){
-          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
-          return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
-        }
-        if(p==='/api/audio-production/voice-studio/engines'&&method==='GET')return reply(res,200,await voiceStudioIntake.engines());
-        const vsIntake=new RegExp(`^/api/audio-production/voice-studio/intake(?:/(${uuid}))?(/create)?$`).exec(p);
-        if(vsIntake&&!vsIntake[1]&&method==='POST'){
-          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
-          const draft=await voiceStudioIntake.prepare(req,{name,size:Number(req.headers['content-length']),wait:false});
-          const jobId=intakeJobs.startJob('Listening to a recording','Transcribing the sample',1);
-          void voiceStudioIntake.whenReady(draft.draftId).then(()=>{const now=voiceStudioIntake.status(draft.draftId);
-            if(now?.state==='ready')intakeJobs.endJob(jobId,'completed','Transcript ready',null,1);else intakeJobs.endJob(jobId,'failed','Could not listen',now?.error??'The sample was discarded.');});
-          return reply(res,201,{...draft,jobId});
-        }
-        if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='GET'){
-          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,{...found,engines:await voiceStudioIntake.engines()});
-        }
-        if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='DELETE'){voiceStudioIntake.discard(vsIntake[1]);return reply(res,200,{removed:vsIntake[1]});}
-        if(vsIntake&&vsIntake[1]&&vsIntake[2]&&method==='POST'){const made=await voiceStudioIntake.create(vsIntake[1],await jsonBody(req,12_000));publish();return reply(res,201,made);}
-        const vsVoice=new RegExp(`^/api/audio-production/voice-studio/profiles/(${uuid})(/sample)?$`).exec(p);
-        if(vsVoice&&!vsVoice[2]&&method==='DELETE'){const done=await voiceStudioIntake.remove(vsVoice[1]);publish();return reply(res,200,done);}
-        if(vsVoice&&vsVoice[2]&&method==='GET'){
-          const voice=voiceProfiles.list().find(item=>item.id===vsVoice[1]);
-          const external=voice?.versions.find(v=>v.engine==='voicestudio'&&v.externalProfileId)?.externalProfileId;
-          if(!external)throw new Fault(404,'This voice has no stored sample to play.');
-          const audio=await engineManager.voiceStudio.profileAudio(external);
-          res.writeHead(200,{'content-type':audio.contentType.split(';')[0],'content-length':audio.bytes.length,'cache-control':'no-store'});res.end(audio.bytes);return;
-        }
-        if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,{...await engineManager.host(),resourcePolicy:resourceManager.policy()});
-        if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
-        if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
-        if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
-        if(p==='/api/audio-production/narrations'&&method==='GET')return reply(res,200,narrations.list());
-        if(p==='/api/audio-production/narrations'&&method==='POST')return reply(res,201,await narrations.create(await jsonBody(req,32_000)));
-        const decision=new RegExp(`^/api/audio-production/narrations/(${uuid})/(approve|reject|restore)$`).exec(p);
-        if(decision&&method==='POST')return reply(res,200,await narrations[decision[2]](decision[1],await jsonBody(req,8_000)));
-        const stopNarration=new RegExp(`^/api/audio-production/narrations/(${uuid})/cancel$`).exec(p);
-        if(stopNarration&&method==='POST'){try{return reply(res,200,narrations.cancel(stopNarration[1]));}catch(e){if(e.status!==409)throw e;return reply(res,200,voiceEngines.cancel());}}
-        const narration=new RegExp(`^/api/audio-production/narrations/(${uuid})(/generate)?$`).exec(p);
-        if(narration&&!narration[2]&&method==='PUT')return reply(res,200,await narrations.update(narration[1],await jsonBody(req,32_000)));
-        if(narration&&!narration[2]&&method==='DELETE')return reply(res,200,await narrations.remove(narration[1]));
-        if(narration&&narration[2]&&method==='POST')return reply(res,202,await narrations.generate(narration[1],await jsonBody(req,8_000)));
-        if(p==='/api/audio-production/clones'&&method==='GET')return reply(res,200,voiceClones.list());
-        if(p==='/api/audio-production/clones'&&method==='POST')return reply(res,201,voiceClones.start(await jsonBody(req,2_000)));
-        const cloneItem=new RegExp(`^/api/audio-production/clones/(${uuid})(/sample|/test|/approve|/back)?$`).exec(p);
-        if(cloneItem){
-          const [,id,step]=cloneItem;
-          if(method==='PUT'&&!step)return reply(res,200,voiceClones.choose(id,await jsonBody(req,2_000)));
-          if(method==='DELETE'&&!step)return reply(res,200,voiceClones.discard(id));
-          if(method==='POST'&&step==='/sample')return reply(res,201,await voiceClones.sample(id,await jsonBody(req,4_000)));
-          if(method==='POST'&&step==='/test')return reply(res,202,await voiceClones.test(id));
-          if(method==='POST'&&step==='/approve')return reply(res,200,voiceClones.approve(id));
-          if(method==='POST'&&step==='/back')return reply(res,200,voiceClones.back(id));
-        }
-        if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
-        if (['/api/audio-production/engines/voxcpm2/plan','/api/audio-production/engines/voxcpm2/install','/api/audio-production/engines/voxcpm2/install/cancel'].includes(p) && method==='POST' && !trustedLocalRequest(req,addr.port))
-          throw new Fault(403,'VoxCPM2 installation requires confirmation on the local WanderHub computer.');
-        if(p==='/api/audio-production/engines/voxcpm2/plan'&&method==='POST')return reply(res,200,await voiceEngines.vox.plan());
-        if(p==='/api/audio-production/engines/voxcpm2/install'&&method==='POST')return reply(res,202,await voiceEngines.installVox(await jsonBody(req,2_000)));
-        if(p==='/api/audio-production/engines/voxcpm2/install/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancelVoxInstall());
-        const configureEngine=(p==='/api/audio-production/engines/zonos3'&&method==='PUT')||
-          (['/api/audio-production/engines/zonos3/detect','/api/audio-production/engines/zonos3/install','/api/audio-production/engines/zonos3/remove/plan','/api/audio-production/engines/zonos3/remove'].includes(p)&&method==='POST');
-        if(configureEngine&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Configure or authorize an engine on this computer using the localhost WanderHub address. Remote access cannot change executable folders or install engines.');
-        if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
-        if(p==='/api/audio-production/engines/zonos3/detect'&&method==='POST')return reply(res,200,await voiceEngines.zonos3.findAgain());
-        if(p==='/api/audio-production/engines/zonos3/install'&&method==='POST')return reply(res,202,await voiceEngines.install(await jsonBody(req,2_000)));
-        if(p==='/api/audio-production/engines/zonos3/remove/plan'&&method==='POST')return reply(res,200,await voiceEngines.removalPlan());
-        if(p==='/api/audio-production/engines/zonos3/remove'&&method==='POST')return reply(res,200,await voiceEngines.removeModels(await jsonBody(req,2_000)));
-        if(p==='/api/audio-production/engines/zonos3/install/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancelInstall());
-        if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));
-        if(p==='/api/audio-production/engines/zonos3/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancel());
-        if(p==='/api/audio-production/limits'&&method==='GET')return reply(res,200,audioLibrary.limits());
-        if(p==='/api/audio-production/online-voices'&&method==='GET')return reply(res,200,audioLibrary.onlineVoices());
-        if(p==='/api/audio-production/online-voices'&&method==='PUT')return reply(res,200,audioLibrary.setOnlineVoices(await jsonBody(req,500)));
-        if(p==='/api/audio-production/limits'&&method==='PUT')return reply(res,200,audioLibrary.setLimits(await jsonBody(req,2_000)));
-        if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
-        if(p==='/api/audio-production/library'&&method==='POST'){
-          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
-          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,forMixing:url.searchParams.get('for')==='mixing'});
-          publish();return reply(res,201,saved);
-        }
-        if(p==='/api/audio-production/discovery'&&method==='GET')return reply(res,200,audioDiscovery.view(url.searchParams.get('project')));
-        if(p==='/api/audio-production/discovery/search'&&method==='POST')return reply(res,202,audioDiscovery.search(await jsonBody(req,4_000)));
-        const soundIdeas=new RegExp(`^/api/audio-production/discovery/projects/(${uuid})$`).exec(p);
-        if(soundIdeas&&method==='POST')return reply(res,202,audioDiscovery.suggest(soundIdeas[1],await jsonBody(req,2_000)));
-        const foundSound=new RegExp(`^/api/audio-production/discovery/sounds/(${uuid})/(listen|approve|skip)$`).exec(p);
-        if(foundSound?.[2]==='listen'&&method==='GET'){
-          const stop=new AbortController();res.once('close',()=>stop.abort());
-          const sound=await audioDiscovery.listen(foundSound[1],req.headers.range,stop.signal);
-          res.writeHead(sound.status,sound.headers);return void await pipeline(Readable.fromWeb(sound.body),res).catch(()=>res.destroy());
-        }
-        if(foundSound&&foundSound[2]!=='listen'&&method==='POST')return reply(res,200,await audioDiscovery[foundSound[2]](foundSound[1],await jsonBody(req,2_000)));
-        if(p==='/api/audio-production/validation'&&method==='GET')return reply(res,200,await validation.report());
-        if(p==='/api/audio-production/mixes'&&method==='POST')return reply(res,202,mixer.mix(await jsonBody(req,4_000)));
-        if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
-        const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);
-        if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
-        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/peaks|/cancel|/analyse|/samples|/trim)?$`).exec(p);
-        if(libraryItem&&method==='PUT'&&!libraryItem[2])return reply(res,200,audioLibrary.describe(libraryItem[1],await jsonBody(req,4_000)));
-        if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime,url.searchParams.get('download')==='1'?f.name:null);}
-        if(libraryItem&&method==='GET'&&libraryItem[2]==='/peaks')return reply(res,200,await audioLibrary.peaks(libraryItem[1]));
-        if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
-        if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
-        if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
-        if(libraryItem&&method==='POST'&&libraryItem[2]==='/trim'){const made=await audioLibrary.trim(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
-        if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
-        const profileOne=new RegExp(`^/api/audio-production/profiles/(${uuid})$`).exec(p);
-        if(profileOne&&method==='PUT'){const done=voiceProfiles.update(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
-        if(profileOne&&method==='DELETE'){const done=voiceProfiles.remove(profileOne[1]);publish();return reply(res,200,done);}
-        const profileUse=new RegExp(`^/api/audio-production/profiles/(${uuid})/dependencies$`).exec(p);
-        if(profileUse&&method==='GET')return reply(res,200,{items:voiceUse.forProfile(profileUse[1])});
-        const profileRevoke=new RegExp(`^/api/audio-production/profiles/(${uuid})/revoke$`).exec(p);
-        if(profileRevoke&&method==='POST'){
-          const done=voiceProfiles.revoke(profileRevoke[1],await jsonBody(req,2_000)),job=voiceEngines.running();
-          if(job&&done.versions.some(v=>job.versionIds.includes(v.id)))voiceEngines.cancel();
-          publish();return reply(res,200,done);
-        }
-        const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive|restore)$`).exec(p);
-        if(profileTail&&method==='POST'){
-          const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):profileTail[2]==='restore'?voiceProfiles.restore(profileTail[1]):voiceProfiles.archive(profileTail[1]);
-          publish();return reply(res,profileTail[2]==='versions'?201:200,made);
-        }
-        const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);
-        if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1],await jsonBody(req,4_000));publish();return reply(res,200,done);}
-        const versionTest=new RegExp(`^/api/audio-production/versions/(${uuid})/tests$`).exec(p);
-        if(versionTest&&method==='POST')return reply(res,202,await voiceEngines.testVersion(versionTest[1],await jsonBody(req,16_000)));
-        const clipReview=new RegExp(`^/api/audio-production/clips/(${uuid})/review$`).exec(p);
-        if(clipReview&&method==='POST'){const done=audioLibrary.review(clipReview[1],await jsonBody(req,4_000));return reply(res,200,done);}
-      }catch(error){await drain(req);if(error.dependencies)return reply(res,409,{error:error.message,dependencies:error.dependencies});if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
-    }
-    // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
-    if(['/api/speech-recognition','/api/speech-recognition/runtime-check','/api/speech-recognition/install','/api/speech-recognition/cancel','/api/speech-recognition/models/plan','/api/speech-recognition/models/install','/api/speech-recognition/models/remove','/api/speech-recognition/models/activate','/api/speech-recognition/models/cancel','/api/speech-recognition/storage','/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)){
-      try{
-        if(p==='/api/speech-recognition'&&method==='GET')return reply(res,200,await recognizer.status());
-        if(p==='/api/speech-recognition/runtime-check'&&method==='POST')return reply(res,200,await (recognizer.recheckRuntime?.()??recognizer.status()));
-        if(p==='/api/speech-recognition/storage'&&method==='GET')return reply(res,200,(await recognizer.status()).storage);
-        if(['/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Model storage changes require confirmation on the local WanderHub computer.');
-        if(p==='/api/speech-recognition/storage/plan'&&method==='POST')return reply(res,200,await recognizer.storagePlan((await jsonBody(req,4_000)).destination));
-        if(p==='/api/speech-recognition/storage/relocate'&&method==='POST')return reply(res,202,await recognizer.relocateStorage(await jsonBody(req,4_000)));
-        if(p==='/api/speech-recognition/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,2_000)));
-        if(p==='/api/speech-recognition/cancel'&&method==='POST')return reply(res,200,recognizer.cancelInstall());
-        if(p==='/api/speech-recognition/models/plan'&&method==='POST'){const body=await jsonBody(req,4_000);return reply(res,200,recognizer.modelPlan(body.modelId,body.action));}
-        if(p==='/api/speech-recognition/models/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,4_000)));
-        if(p==='/api/speech-recognition/models/remove'&&method==='POST')return reply(res,200,await recognizer.removeModel(await jsonBody(req,4_000)));
-        if(p==='/api/speech-recognition/models/activate'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,await recognizer.activateModel(body.modelId));}
-        if(p==='/api/speech-recognition/models/cancel'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,recognizer.cancelModel(body.modelId));}
-      }catch(error){if(error instanceof RecognizerError||Number.isInteger(error?.status))throw new Fault(error.status,error.message);throw error;}
-    }
-    // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
-    const sourceFromLibrary=idRoute('projects','/audio-sources/from-library').exec(p);
-    const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
-    const sourceAnalyse=idRoute('projects',`/audio-sources/(${uuid})/analyse`).exec(p);
-    const sourceCorrection=idRoute('projects',`/audio-sources/(${uuid})/transcript-corrections`).exec(p);
-    const sourceList=idRoute('projects','/audio-sources').exec(p);
-    if(sourceList||sourceFile||sourceAnalyse||sourceCorrection||sourceFromLibrary){
-      try{
-        if(sourceCorrection&&method==='POST')return reply(res,200,audioSources.putTranscriptCorrection(sourceCorrection[1],sourceCorrection[2],await jsonBody(req,110_000)));
-        // A recording made or kept in Audio Production is copied into the project, so it is analysed and used exactly like an uploaded recording.
-        if(sourceFromLibrary&&method==='POST'){
-          const body=await jsonBody(req,8_000);
-          if(typeof body.libraryId!=='string')throw new Fault(400,'Choose a recording from the Audio Production library.');
-          const coverage=sequences.sourceCoverage(sourceFromLibrary[1],body.scope,body.scenes??[]);
-          const entry=audioLibrary.entry(body.libraryId),found=audioLibrary.file(body.libraryId);
-          if(entry.kind!=='audio'||entry.status!=='ready'||!['audio/wav','audio/mpeg'].includes(found.mime))throw new Fault(415,'Only a finished WAV or MP3 recording can be used in a video. Choose another file.');
-          const info=await stat(found.path);
-          const saved=await audioSources.upload(sourceFromLibrary[1],{name:found.name,size:info.size,contentType:found.mime,stream:createReadStream(found.path),scope:body.scope,...coverage,libraryId:body.libraryId});
-          publish();return reply(res,201,saved);
-        }
-        if(sourceList&&method==='GET')return reply(res,200,audioSources.list(sourceList[1]));
-        if(sourceList&&method==='POST'){
-          let name,scenes;
-          try{name=decodeURIComponent(req.headers['x-file-name']??'');scenes=JSON.parse(decodeURIComponent(req.headers['x-source-scenes']??'[]'));}catch{throw new Fault(400,'Invalid upload headers.');}
-          const scope=req.headers['x-source-scope'];
-          const coverage=sequences.sourceCoverage(sourceList[1],scope,scenes);
-          const saved=await audioSources.upload(sourceList[1],{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,scope,...coverage});
-          publish();return reply(res,201,saved);
-        }
-        if(sourceAnalyse&&method==='POST'){const saved=audioSources.reanalyse(sourceAnalyse[1],sourceAnalyse[2]);return reply(res,202,saved);}
-        if(sourceFile&&method==='DELETE')return reply(res,200,await audioSources.remove(sourceFile[1],sourceFile[2]));
-      }catch(error){
-        req.resume();
-        if(error instanceof SourceError||error instanceof LibraryError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    // Background music: one project-level track for now. Metadata and settings are JSON; the file is streamed.
-    const musicFile=idRoute('projects','/music/file').exec(p);
-    if(method==='GET'&&musicFile){
-      const track=music.file(musicFile[1]);
-      if(!track)throw new Fault(404,'This project has no background music.');
-      return rangeResponse(req,res,track.path,track.mime);
-    }
-    const musicRoute=idRoute('projects','/music').exec(p);
-    if(musicRoute){
-      const projectId=musicRoute[1];
-      try{
-        if(method==='GET')return reply(res,200,music.get(projectId));
-        if(method==='PATCH')return reply(res,200,music.patch(projectId,await jsonBody(req,16_000)));
-        if(method==='DELETE'){const result=await music.remove(projectId);publish();return reply(res,200,result);}
-        if(method==='POST'){
-          let name;
-          try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
-          const saved=await music.upload(projectId,{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
-          publish();
-          return reply(res,201,saved);
-        }
-      }catch(error){
-        // A refused upload leaves its body unread; drain it so the connection can finish and close.
-        req.resume();
-        if(error instanceof MusicError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
-    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard|retime|coverage-options|coverage))?)?$`).exec(p);
-    if(mediaRoute){
-      const [,projectId,candidateId,action]=mediaRoute;
-      try{
-        if(!candidateId&&method==='GET')return reply(res,200,mediaCandidates.list(projectId,url.searchParams.get('target')));
-        if(!candidateId&&method==='POST'){
-          let name;
-          try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
-          const saved=await mediaCandidates.upload(projectId,{targetText:url.searchParams.get('target'),coverage:url.searchParams.get('coverage'),keepAudio:url.searchParams.get('keepAudio')==='1',name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
-          publish();
-          return reply(res,201,saved);
-        }
-        if(candidateId&&!action&&method==='GET')return reply(res,200,mediaCandidates.get(projectId,candidateId));
-        if(candidateId&&action==='file'&&method==='GET'){const file=mediaCandidates.file(projectId,candidateId);return rangeResponse(req,res,file.path,file.mime);}
-        if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
-        if(candidateId&&action==='approve'&&method==='POST'){const body=req.headers['content-type']==='application/json'?await jsonBody(req,2_000):null;const saved=mediaCandidates.approve(projectId,candidateId,{startSeconds:body?.startSeconds});publish();return reply(res,200,saved);}
-        if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
-        if(candidateId&&action==='coverage-options'&&method==='GET')return reply(res,200,mediaCandidates.coverageOptions(projectId,candidateId));
-        if(candidateId&&action==='coverage'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed),keepAudio:body?.keepAudio===true,coverageMode:body?.mode??''});publish();return reply(res,201,made);}
-        if(candidateId&&action==='retime'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed),keepAudio:body?.keepAudio===true});publish();return reply(res,201,made);}
-      }catch(error){
-        req.resume();
-        if(error instanceof MediaCandidateError)throw new Fault(error.status,error.message);
-        throw error;
-      }
-    }
-    let deleteProject=idRoute('projects').exec(p);
-    if(method==='DELETE'&&deleteProject){
-      const id=deleteProject[1],project=expect(get('SELECT id FROM projects WHERE id=?',id),'Project');
-      if(get('SELECT id FROM episodes WHERE project_id=?',id))throw new Fault(409,'Remove this episode from its Series before deleting the project.');
-      const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(row=>row.name);
-      const activeProjectJob=tables.some(table=>{
-        const columns=all('PRAGMA table_info("'+table.replaceAll('"','""')+'")').map(column=>column.name);
-        if(!columns.includes('project_id')||!columns.includes('state'))return false;
-        return !!get(`SELECT 1 FROM "${table.replaceAll('\"','\"\"')}" WHERE project_id=? AND state IN ('running','queued','paused') LIMIT 1`,id);
-      });
-      if(activeProjectJob||facebook.usesProject(id)||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
-      const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
-      const musicIds=music.fileIdsFor(id),sourceIds=audioSources.fileIdsFor(id);
-      const mediaIds=mediaCandidates.fileIdsFor(id);
-      const exportIds=all('SELECT id FROM export_jobs WHERE project_id=?',id).map(row=>row.id);
-      tx(()=>{
-        store.exec('PRAGMA defer_foreign_keys=ON');
-        run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
-        run("UPDATE assets SET scene_id=NULL,project_id=NULL,owner='retained' WHERE scene_id IN (SELECT id FROM scenes WHERE project_id=?)",id);
-        const removed=new Map();
-        const processed=new Map();
-        const pending=[{table:'projects',values:[id]}];
-        while(pending.length){
-          const parent=pending.shift();
-          const seen=processed.get(parent.table)??new Set();
-          const freshParent=parent.values.filter(value=>!seen.has(value));
-          for(const value of freshParent)seen.add(value);processed.set(parent.table,seen);
-          parent.values=freshParent;
-          for(const child of tables){
-            if(child==='assets')continue;
-            for(const fk of references.get(child)??[]){
-              if(fk.table!==parent.table||!parent.values.length)continue;
-              const placeholders=parent.values.map(()=>'?').join(',');
-              const childKey=all('PRAGMA table_info("'+child+'")').find(column=>column.pk)?.name||'rowid';
-              const rows=all('SELECT rowid,"'+childKey+'" AS value FROM "'+child+'" WHERE "'+fk.from+'" IN ('+placeholders+')',...parent.values);
-              if(!rows.length)continue;
-              const rowids=removed.get(child)??new Set();
-              for(const row of rows)rowids.add(row.rowid);
-              removed.set(child,rowids);
-              const values=rows.map(row=>row.value).filter(value=>value!=null);
-              if(values.length)pending.push({table:child,values});
-            }
-          }
-        }
-        for(const [table,rowids] of [...removed].reverse()){
-          if(table==='assets'||!rowids.size)continue;
-          const ids=[...rowids];run('DELETE FROM "'+table+'" WHERE rowid IN ('+ids.map(()=>'?').join(',')+')',...ids);
-        }
-        run('DELETE FROM projects WHERE id=?',project.id);
-      });
-      await music.removeFiles(musicIds);
-      await audioSources.removeFiles(sourceIds);
-      await mediaCandidates.removeFiles(mediaIds);
-      await Promise.all(exportIds.flatMap(job=>['.mp4','.srt'].map(ext=>rm(join(dir,'exports',job+ext),{force:true}))));
-      await publishKits.removePicture(project.id);
-      publish();return reply(res,200,{id});
-    }
-    let deleteAsset=idRoute('assets').exec(p);
-    if(method==='DELETE'&&deleteAsset){
-      const id=deleteAsset[1];expect(get('SELECT id FROM assets WHERE id=?',id),'Asset');
-      // CR-009: artwork that an approved composition still holds cannot be deleted; the snapshot is JSON, so foreign keys do not see it.
-      if(all('SELECT snapshot FROM sequence_compose_approvals WHERE snapshot IS NOT NULL').some(row=>row.snapshot.includes(id)))throw new Fault(409,'This artwork is part of an approved composition. Revoke or replace that composition before deleting it.');
-      if(get('SELECT 1 FROM sequence_scene_versions WHERE instr(snapshot,?)>0 LIMIT 1',JSON.stringify(id)))throw new Fault(409,'This media is retained by an approved scene version. Keep the historical version or delete the owning project explicitly.');
-      // Only the explicitly disposable records are removed. Unknown dependencies fail closed.
-      // Keep this check and its mutations in one transaction: no awaited operation may separate them.
-      tx(()=>{
-        const asset=get('SELECT scene_id FROM assets WHERE id=?',id);
-        const shared=all('SELECT s.title,p.title AS project FROM scenes s JOIN projects p ON p.id=s.project_id WHERE s.asset_id=? AND s.id IS NOT ?',id,asset.scene_id);
-        if(shared.length)throw new Fault(409,'This file is used by '+shared.map(x=>'“'+x.title+'” in “'+x.project+'”').join(', ')+'. Replace those scene references before deleting it.');
-        const saved=all('SELECT id,title,approved FROM library_entries WHERE asset_id=?',id);
-        const approved=saved.filter(x=>x.approved!==null);
-        if(approved.length)throw new Fault(409,'Approved Asset Library items are protected: '+approved.map(x=>'“'+x.title+'”').join(', ')+'. Keep their file and use the Library version workflow to replace them.');
-        for(const item of saved){
-          if(get('SELECT 1 FROM artwork_layers WHERE item_id=?',item.id)||get('SELECT 1 FROM library_entries WHERE parent_id=? AND asset_id!=?',item.id,id))
-            throw new Fault(409,'The Asset Library item “'+item.title+'” is in use. Remove it from scenes and dependent Library versions before deleting its file.');
-        }
-        // Schema inspection detects dependencies; it never decides to cascade-delete them.
-        const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
-        const quote=name=>'"'+name.replaceAll('"','""')+'"';
-        for(const {name} of tables){
-          for(const fk of all('PRAGMA foreign_key_list('+quote(name)+')')){
-            if(fk.table!=='assets'||['scenes','library_entries'].includes(name))continue;
-            if(get('SELECT 1 FROM '+quote(name)+' WHERE '+quote(fk.from)+'=? LIMIT 1',id))
-              throw new Fault(409,'This file is retained by '+name.replaceAll('_',' ')+'. Remove or replace it through that feature before deleting it.');
-          }
-        }
-        run('UPDATE scenes SET asset_id=NULL WHERE id=? AND asset_id=?',asset.scene_id,id);
-        // Same-file unapproved versions can reference one another; defer their FK check until all are removed.
-        store.exec('PRAGMA defer_foreign_keys=ON');
-        run('DELETE FROM library_entries WHERE asset_id=?',id);
-        run('DELETE FROM assets WHERE id=?',id);
-      });
-      await rm(join(media,id),{force:true});publish();return reply(res,200,{id});
-    }
+    if(await storyRoutes(call,{discovery,replies,storyDna,outside,stickLibrary,library})!==next)return;
+    if(await audioRoutes(call,{voiceProfiles,recognizer,voiceEngines,engineManager,addr,voiceStudioIntake,intakeJobs,publish,resourceManager,narrations,voiceClones,audioLibrary,audioDiscovery,
+      validation,mixer,enhancer,rangeResponse,voiceUse,audioSources,sequences,music})!==next)return;
+    if(await mediaRoutes(call,{mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media})!==next)return;
     if (method==='GET'&&p==='/api/state') return await replyState(req,res,new URL(req.url,'http://127.0.0.1').searchParams.get('project'));
     if (method==='GET'&&p==='/api/events') {
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','connection':'keep-alive'});
@@ -971,44 +444,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       res.once('close',()=>{clearInterval(keep);streams.delete(res);});
       return;
     }
-    if(method==='POST'&&p==='/api/series')return reply(res,201,series.add(await jsonBody(req)));
-    const shows=idRoute('series','/(save|episodes)').exec(p);
-    if(method==='POST'&&shows){
-      const [,id,op]=shows;const b=await jsonBody(req,op==='save'?45_000:16_384);
-      return reply(res,200,op==='save'?series.save(id,b):series.link(id,b));
-    }
-    const episode=idRoute('episodes','/(save|approve|check)').exec(p);
-    if(method==='POST'&&episode){
-      const [,id,op]=episode,b=await jsonBody(req,24_000);
-      return reply(res,200,op==='check'?series.report(id,b):series.episodeSave(id,b,op==='approve'));
-    }
-    const queueAction=idRoute('jobs','/native').exec(p);
-    if(method==='POST'&&queueAction){const b=await jsonBody(req);return reply(res,200,await exporter.handle(queueAction[1],b.action));}
-    const edit=idRoute('projects','/timeline').exec(p);
-    if(method==='POST'&&edit)return reply(res,200,timeline.perform(edit[1],await jsonBody(req)));
-    const render=idRoute('projects','/export').exec(p);
-    if(method==='POST'&&render)return reply(res,202,await exporter.start(render[1],await jsonBody(req)));
-    const exported=idRoute('exports','/(mp4|srt)').exec(p);
-    if(['GET','HEAD'].includes(method)&&exported)
-      return rangeResponse(req,res,exporter.file(exported[1],exported[2]),exported[2]==='mp4'?'video/mp4':'text/plain; charset=utf-8');
-    const audioUpload=idRoute('scenes','/sound/import/(voice|bed|effect)').exec(p);
-    if(method==='POST'&&audioUpload)return receive(req,res,audioUpload[1],url,audioUpload[2]);
-    const soundAction=idRoute('scenes','/sound/(save|synthesize|remove)').exec(p);
-    if(method==='POST'&&soundAction){
-      const [,id,op]=soundAction,b=await jsonBody(req);
-      return reply(res,op==='synthesize'?202:200,op==='save'?sound.save(id,b):op==='remove'?sound.remove(id,b.slot):sound.synth(id,b));
-    }
-    const moving=idRoute('scenes','/motion/(save|approve)').exec(p);
-    if(method==='POST'&&moving)return reply(res,200,motion.save(moving[1],await jsonBody(req),moving[2]==='approve'));
-    const promote=idRoute('assets','/library').exec(p);
-    if(method==='POST'&&promote)return reply(res,200,await artwork.promote(promote[1],await jsonBody(req)));
-    const review=idRoute('library','/approve').exec(p);
-    if(method==='POST'&&review)return reply(res,200,artwork.approve(review[1]));
-    const art=idRoute('scenes','/artwork/(generate|attach|prompt|detach)').exec(p);
-    if(method==='POST'&&art){
-      const [,id,op]=art,b=await jsonBody(req);
-      return reply(res,op==='prompt'?200:202,op==='prompt'?artwork.prompt(id):op==='attach'?artwork.attach(id,b.id):op==='detach'?artwork.detach(id,b.id):artwork.generate(id,b));
-    }
+    if(await sceneRoutes(call,{series,exporter,timeline,rangeResponse,receive,sound,motion,artwork})!==next)return;
     if(method==='POST'&&p==='/api/ai/catalog'){
       const b=await jsonBody(req);
       return reply(res,200,{models:await creative.catalog(b.provider,true,b.test===true)});
@@ -1043,300 +479,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
-    // Phase 3C: a shot's picture is an approved full-shot video (server side; the activation control waits for Phase 8 preview).
-    // Phase 8 continuity: the boundaries of a shot's media, with review notes from the plan.
-    const shotContinuity=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/continuity$`).exec(p);
-    if(shotContinuity&&method==='GET')return reply(res,200,sequences.continuityNotes(shotContinuity[1],shotContinuity[2]));
-    // Phase 8 intervals: approved clips that own a keyframe's or the opening's interval of a shot.
-    const shotIntervals=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-intervals(/remove)?$`).exec(p);
-    if(shotIntervals){
-      const [,projectId,shotId,remove]=shotIntervals;
-      if(method==='GET'&&!remove)return reply(res,200,{shotId,intervals:sequences.shotIntervals(projectId,shotId)});
-      if(method==='POST'&&remove){const body=await jsonBody(req,2_000);const out=sequences.deactivateShotInterval(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,out);}
-      if(method==='POST'){const body=await jsonBody(req,2_000);const out=sequences.activateShotInterval(projectId,shotId,String(body?.candidateId??''),{replaceCoverage:body?.replaceCoverage===true});publish();return reply(res,200,out);}
-    }
-    const shotVideo=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-video(/remove)?$`).exec(p);
-    if(shotVideo){
-      const [,projectId,shotId,remove]=shotVideo;
-      if(method==='GET'&&!remove)return reply(res,200,sequences.shotVideo(projectId,shotId));
-      if(method==='POST'&&remove){const removed=sequences.deactivateShotVideo(projectId,shotId);publish();return reply(res,200,removed);}
-      if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''),{replaceCoverage:body?.replaceCoverage===true});publish();return reply(res,200,active);}
-    }
-    const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2],url.searchParams.get('profile')??'universal'));
-    const seqVideoPrompt=idRoute('projects','/sequences/video-prompt/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqVideoPrompt)return reply(res,200,sequences.videoPrompt(seqVideoPrompt[1],seqVideoPrompt[2],url.searchParams.get('coverage'),url.searchParams.get('profile')??'universal-video'));
-    const seqReferences=idRoute('projects','/sequences/references/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqReferences)return reply(res,200,sequences.pictureReferences(seqReferences[1],seqReferences[2]));
-    const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
-    if(method==='POST'&&seqImport)return receive(req,res,sequences.frameDestination(seqImport[1],seqImport[2]),url,null,seqImport[2]);
-    const seqHistory=idRoute('projects','/sequences/history/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqHistory)return reply(res,200,sequences.candidateHistory(seqHistory[1],seqHistory[2],url.searchParams.get('before'),url.searchParams.getAll('skip')));
-    const seqCompose=idRoute('projects','/sequences/composition').exec(p);
-    if(method==='GET'&&seqCompose)return reply(res,200,sequences.composition(seqCompose[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    if(method==='POST'&&seqCompose)return reply(res,200,sequences.saveComposition(seqCompose[1],await jsonBody(req,160_000)));
-    const autoRoute=idRoute('projects','/autopilot(/cancel|/pause|/recreate|/made)?').exec(p);
-    if(autoRoute?.[2]==='/made'&&method==='GET')return reply(res,200,autopilot.made(autoRoute[1]));
-    if(autoRoute&&method==='GET'&&(!autoRoute[2]||autoRoute[2]==='/recreate'))return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));
-    if(autoRoute?.[2]==='/recreate'&&method==='POST')return reply(res,202,autopilot.recreate(autoRoute[1],await jsonBody(req,1_000)));
-    if(autoRoute&&method==='POST'&&autoRoute[2]!=='/made')return autoRoute[2]?reply(res,200,autopilot[autoRoute[2]==='/pause'?'pause':'cancel'](autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
-    if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
-    const fitRoute=idRoute('projects','/fit-voices').exec(p);
-    if(method==='POST'&&fitRoute){await jsonBody(req,1_000);return reply(res,200,await autopilot.fitVoices(fitRoute[1]));}
-    const trimRoute=idRoute('projects','/trim-silence').exec(p);
-    if(method==='POST'&&trimRoute)return reply(res,200,autopilot.trimSilence(trimRoute[1],{preview:(await jsonBody(req,1_000))?.preview===true}));
-    const tagRoute=idRoute('assets','/music').exec(p);
-    if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
-    const videoCheck=idRoute('projects','/video-check').exec(p);
-    if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.videoCheck.kept(videoCheck[1])});
-    if(videoCheck&&method==='POST'){
-      const b=await jsonBody(req);if(b?.passed===undefined)return reply(res,200,{kept:autopilot.videoCheck.keep(videoCheck[1],b?.kept)});
-      autopilot.videoCheck.pass(videoCheck[1],b.passed);return reply(res,200,{passed:true});
-    }
-    const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);
-    if(method==='GET'&&teaserRoute&&!teaserRoute[2])return reply(res,200,teaserPick.view(teaserRoute[1]));
-    if(method==='POST'&&teaserRoute){const body=await jsonBody(req);if(teaserRoute[2])return reply(res,202,teaserPick.start(teaserRoute[1],body));sequences.setTeaser(teaserRoute[1],{shotId:body.shotId??null,picked:'person'});return reply(res,200,teaserPick.view(teaserRoute[1]));}
-    const fixesRoute=idRoute('projects','/shot-fixes(/cancel|/undo)?').exec(p);
-    if(fixesRoute&&method==='GET'&&!fixesRoute[2])return reply(res,200,autopilot.fixes.view(fixesRoute[1]));
-    if(fixesRoute&&method==='POST'){
-      const body=await jsonBody(req,80_000);if(fixesRoute[2]==='/cancel')return reply(res,200,autopilot.fixes.cancel(fixesRoute[1]));
-      return fixesRoute[2]?reply(res,200,autopilot.fixes.undo(fixesRoute[1],body)):reply(res,202,autopilot.fixes.start(fixesRoute[1],body));
-    }
-    const narratorRoute=idRoute('projects','/narrator-sound(/sample)?').exec(p);
-    if(narratorRoute&&method==='GET'&&!narratorRoute[2])return reply(res,200,sequences.narratorSound(narratorRoute[1]));
-    if(narratorRoute&&method==='POST'){const body=await jsonBody(req,1_000);return reply(res,200,await (narratorRoute[2]?sequences.narratorSample:sequences.setNarratorSound)(narratorRoute[1],body));}
-    const photoRoute=new RegExp(`^/api/projects/(${uuid})/reference-photos(?:/(${uuid}))?$`).exec(p);
-    if(photoRoute){
-      const stop=new AbortController();res.once('close',()=>stop.abort());
-      if(method==='GET'&&photoRoute[2]){const {bytes,mime}=await creative.photos.file(photoRoute[1],photoRoute[2],'small',stop.signal);res.writeHead(200,{'content-type':mime,'content-length':bytes.length,'cache-control':'private, max-age=86400','x-content-type-options':'nosniff'});return res.end(bytes);}
-      if(method==='GET')return reply(res,200,creative.photos.list(photoRoute[1],url.searchParams.get('target')));
-      if(method==='POST'&&!photoRoute[2])return reply(res,200,await creative.photos.search(photoRoute[1],await jsonBody(req,2_000),stop.signal));
-    }
-    const lookRoute=idRoute('projects','/shot-look').exec(p);
-    if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
-    if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));
-    const reviewRoute=idRoute('projects','/artwork-review').exec(p);
-    if(method==='GET'&&reviewRoute)return reply(res,200,url.searchParams.has('saved')?artworkReview.reviews(reviewRoute[1]):artworkReview.list(reviewRoute[1]));
-    if(method==='POST'&&reviewRoute)return reply(res,202,artworkReview.start(reviewRoute[1],await jsonBody(req,4_000)));
-    const planningBudget=idRoute('projects','/sequences/planning-budget').exec(p);
-    if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
-    const effectProposal=idRoute('projects','/sequences/effects/proposals/([0-9a-f-]{36})').exec(p);
-    if(method==='GET'&&effectProposal)return reply(res,200,creative.effectProposal(effectProposal[1],effectProposal[2]));
-    const effectAction=idRoute('projects','/sequences/effects/(propose|apply|library|remove)').exec(p);
-    if(method==='POST'&&effectAction){const body=await jsonBody(req,24_000);const projectId=effectAction[1],action=effectAction[2];
-      if(action==='propose')return reply(res,202,creative.suggestEffects(projectId,body));
-      if(action==='apply')return reply(res,200,sequences.applyEffectProposal(projectId,body));
-      if(action==='library')return reply(res,200,sequences.applyLibraryEffect(projectId,body));
-      return reply(res,200,sequences.removeEffect(projectId,body));
-    }
-    const seqRoute=idRoute('projects','/sequences').exec(p);
-    if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|intro-audio|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|caption-fit|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|approve-all-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
-    if(method==='POST'&&seqAction){
-      const body=await jsonBody(req,['approve-shots','approve-all-shots'].includes(seqAction[2])?104_000:16_384);
-      if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
-      if(seqAction[2]==='production-assets')return reply(res,200,sequences.requiredReferenceList(seqAction[1],body));
-      if(seqAction[2]==='confirm-shot-motion')return reply(res,200,sequences.confirmShotMotion(seqAction[1],body));
-      if(seqAction[2]==='approve-all-shots')return reply(res,200,sequences.approveAllShots(seqAction[1],body));
-      if(seqAction[2]==='approve-shots')return reply(res,200,sequences.approveShots(seqAction[1],body));
-      if(seqAction[2]==='output-rate')return reply(res,200,sequences.setOutputRate(seqAction[1],body));
-      if(seqAction[2]==='adjust-motion')return reply(res,200,sequences.adjustMotion(seqAction[1],body));
-      if(seqAction[2]==='landmarks')return reply(res,202,sequences.analyzeLandmarks(seqAction[1],body));
-      if(seqAction[2]==='disable-mouth')return reply(res,200,sequences.disableMouth(seqAction[1],body));
-      if(seqAction[2]==='attach-layer')return reply(res,200,sequences.attachLayer(seqAction[1],body));
-      if(seqAction[2]==='preview')return reply(res,200,await sequences.play(seqAction[1],body));
-      if(seqAction[2]==='caption-style')return reply(res,200,sequences.saveCaptionStyle(seqAction[1],body));
-      if(seqAction[2]==='caption-fit')return reply(res,200,sequences.fitCaptions(seqAction[1]));
-      if(seqAction[2]==='caption-cues')return reply(res,200,sequences.saveCaptionCues(seqAction[1],body));
-      if(seqAction[2]==='voice')return reply(res,200,sequences.setVoice(seqAction[1],body));
-      if(seqAction[2]==='voice-override')return reply(res,200,sequences.setVoiceOverride(seqAction[1],body));
-      if(seqAction[2]==='voice-upgrade')return reply(res,200,sequences.upgradeVoice(seqAction[1],body));
-      if(seqAction[2]==='audio-restore')return reply(res,200,sequences.restoreAudio(seqAction[1],body));
-      if(seqAction[2]==='audio-fit'){const out=await sequences.fitAudio(seqAction[1],body);return reply(res,out.total?202:200,out);}
-      if(seqAction[2]==='narration-words'){const out=await sequences.narrationWords(seqAction[1],body);return reply(res,out.total?202:200,out);}
-      if(seqAction[2]==='fix-timing')return reply(res,202,await sequences.fixTiming(seqAction[1],body));
-      if(seqAction[2]==='source-align')return reply(res,202,await sequences.alignSource(seqAction[1],body));
-      if(seqAction[2]==='source-windows')return reply(res,200,sequences.saveWindows(seqAction[1],body));
-      if(seqAction[2]==='source-apply')return reply(res,202,await sequences.applyWindows(seqAction[1],body));
-      if(seqAction[2]==='source-clear')return reply(res,200,sequences.clearWindows(seqAction[1],body));
-      if(seqAction[2]==='voice-profile')return reply(res,200,sequences.setProfile(seqAction[1],body));
-      if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
-      if(seqAction[2]==='audio-placement')return reply(res,200,sequences.savePlacement(seqAction[1],body));
-      if(seqAction[2]==='intro-audio')return reply(res,200,sequences.saveIntro(seqAction[1],body));
-      if(seqAction[2]==='audio-placement-remove')return reply(res,200,sequences.removePlacement(seqAction[1],body));
-      if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
-      if(seqAction[2]==='artwork-style')return reply(res,200,sequences.restyle(seqAction[1],body));
-      if(seqAction[2]==='stick-stage')return reply(res,200,sequences.setStickStage(seqAction[1],body));
-      if(seqAction[2]==='stick-sounds')return reply(res,200,await sequences.setStickSound(seqAction[1],body));
-      if(seqAction[2]==='voice-delivery')return reply(res,200,sequences.setDelivery(seqAction[1],body));
-      if(seqAction[2]==='voice-audition'){const sample=await sequences.audition(seqAction[1],body);res.writeHead(200,{'content-type':'audio/wav','content-length':sample.bytes.length,'cache-control':'no-store'});return res.end(sample.bytes);}
-      if(seqAction[2]==='audio-accept')return reply(res,200,sequences.acceptAudio(seqAction[1],body));
-      if(seqAction[2]==='audio-discard')return reply(res,200,sequences.discardAudio(seqAction[1],body));
-      if(seqAction[2]==='audio-mix')return reply(res,200,sequences.saveAudioMix(seqAction[1],body));
-      if(seqAction[2]==='audio')return reply(res,202,await sequences.prepareAudio(seqAction[1],body));
-      return seqAction[2]==='prepare'?reply(res,202,sequences.prepare(seqAction[1],body)):reply(res,200,sequences.approveFrames(seqAction[1],body));
-    }
-
-    const scopedRepairRoute=idRoute('projects','/creative/scoped-production-repair').exec(p);
-    if(method==='POST'&&scopedRepairRoute){
-      const body=await jsonBody(req,16_000);
-      return reply(res,body.operation==='start'?202:200,await creative.scopedProductionRepair(scopedRepairRoute[1],body));
-    }
-    const planning=idRoute('projects','/creative/(config|draft|generate|approve|approve-script|approve-scene|unlock-script|confirm-scene-plan|confirm-scene-plans|unlock|restore|production-repair|timing-repair|speech-rebalance|restore-receipts)').exec(p);
-    if(method==='POST'&&planning){
-      // A plan carries its drawn places, and one place with its reference view can be 1.3 MB.
-      const [,id,op]=planning;const b=await jsonBody(req,op==='draft'?24_000_000:40_000);
-      const map={config:'saveConfig',draft:'saveDraft',generate:'generate',approve:'approve','approve-script':'approveScript','approve-scene':'approveScene','unlock-script':'unlockScript','confirm-scene-plan':'confirmScenePlan','confirm-scene-plans':'confirmScenePlans',unlock:'unlock',restore:'restore','production-repair':'productionRepair','timing-repair':'timingRepair','speech-rebalance':'speechRebalance','restore-receipts':'restoreReceipts'};
-      return reply(res,op==='generate'?202:200,await creative[map[op]](id,b));
-    }
-    // Names only: a page that lists videos must not load every plan (the state is many megabytes).
-    if (method==='GET'&&p==='/api/project-list') return reply(res,200,{projects:all('SELECT id,title FROM projects ORDER BY updated DESC')});
-    if (method==='POST'&&p==='/api/projects') {
-      const b=await projectBody(req), id=randomUUID();
-      const typed=typeof b.title==='string'&&b.title.trim()!=='';
-      if (b.premise!==undefined&&(typeof b.premise!=='string'||b.premise.length>40_000))
-        throw new Fault(400,'The production notes may not exceed 40,000 characters.');
-      const insert=()=>run('INSERT INTO projects (id,title,format,kind,premise,step,updated,title_custom) VALUES (?,?,?,?,?,?,?,?)',id,
-        typed?required(b.title,100,'title'):'Untitled video',
-        member(b.format,formats,'aspect ratio'),member(b.kind,kinds,'content type'),b.premise??'',0,Date.now(),typed?1:0);
-      // A submitted brief is a new active project, so it always enters full-frame.
-      // Historical project fixtures without a saved brief remain readable by the
-      // compatibility paths while those paths are being retired.
-      if(b.config!==undefined){
-        const supplied=b.config;
-        const config={...supplied,details:{...supplied.details,research:supplied.details?.research??'automatic',
-          fields:{...supplied.details?.fields,'Production plan format':'Sequences'}}};
-        const version=tx(()=>{insert();sequences.startAudio(id);return creative.initialize(id,config).version;});
-        publish();return reply(res,201,{id,version});
-      }
-      tx(()=>{insert();sequences.startAudio(id);});publish();return reply(res,201,{id});
-    }
-    let match=idRoute('projects').exec(p);
-    if (method==='POST'&&match) {
-      const b=await projectBody(req);
-      const project=expect(get('SELECT * FROM projects WHERE id=?',match[1]),'Project');
-      if (b.step!==undefined && (!Number.isInteger(b.step) || b.step<0 || b.step>3))
-        throw new Fault(400,'Invalid workflow step.');
-      if (b.step!==undefined) gates.requireStep(project.id,b.step);
-      if ((['premise','kind','format'].some(k=>b[k]!==undefined&&b[k]!==project[k]))&&creative.read(project.id).approved)
-        throw new Fault(409,'Unlock the approved creative plan before changing the concept, content type or aspect ratio.');
-      if (b.premise!==undefined && (typeof b.premise!=='string'||b.premise.length>40_000))
-        throw new Fault(400,'The production notes may not exceed 40,000 characters.');
-      let title=project.title,custom=project.title_custom;
-      if (b.title!==undefined) {
-        const next=required(b.title,100,'title');
-        if (next!==project.title||custom===0) {title=next;custom=1;}
-      }
-      if (b.followPlan===true) {
-        custom=0;
-        const plan=get('SELECT draft FROM creative_plans WHERE project_id=?',project.id);
-        let planTitle=''; try {planTitle=JSON.parse(plan?.draft??'null')?.title??'';} catch { /* no usable draft */ }
-        if (typeof planTitle==='string'&&planTitle.trim()) title=planTitle.trim().slice(0,100);
-      }
-      run('UPDATE projects SET title=?,title_custom=?,format=?,kind=?,premise=?,step=?,updated=? WHERE id=?',
-        title,custom,
-        b.format===undefined?project.format:member(b.format,formats,'aspect ratio'),
-        b.kind===undefined?project.kind:member(b.kind,kinds,'content type'),b.premise??project.premise,
-        b.step??project.step,Date.now(),project.id);
-      publish(); return reply(res,200,{id:project.id});
-    }
-    match=idRoute('projects','/compose/(approve|revoke)').exec(p);
-    if (method==='POST'&&match) {
-      const b=await jsonBody(req);
-      expect(get('SELECT id FROM projects WHERE id=?',match[1]),'Project');
-      return reply(res,200,match[2]==='approve'?gates.approveCompose(match[1],b):gates.revokeCompose(match[1]));
-    }
-    match=idRoute('projects','/publish').exec(p);
-    if (method==='POST'&&match) return reply(res,200,publishKits.save(match[1],await jsonBody(req,64_000)));
-    match=idRoute('projects','/publish/words').exec(p);
-    if(match&&method==='GET')return reply(res,200,postWords.view(match[1]));
-    if(match&&method==='POST')return reply(res,202,postWords.start(match[1],await jsonBody(req)));
-    match=idRoute('projects','/publish/facts').exec(p);
-    if(match&&method==='GET')return reply(res,200,postWords.facts(match[1]));
-    match=idRoute('projects','/publish/thumbnail').exec(p);
-    if(match&&method==='GET')return rangeResponse(req,res,publishKits.pictureFile(match[1]),'image/png');
-    if(match&&method==='POST'){
-      if(req.headers['content-type']!=='image/png')throw new Fault(415,'Send the thumbnail as a PNG.');
-      return reply(res,200,await publishKits.savePicture(match[1],await rawBody(req,THUMB_MAX)));
-    }
-    match=idRoute('projects','/scenes').exec(p);
-    if (method==='POST'&&match) {
-      const project=expect(get('SELECT id FROM projects WHERE id=?',match[1]),'Project');
-      const b=await jsonBody(req), id=randomUUID(), now=Date.now();
-      tx(()=>{
-        run('INSERT INTO scenes VALUES (?,?,?,?,?)',id,project.id,required(b.title,100,'scene title'),null,now);
-        run('UPDATE projects SET updated=? WHERE id=?',now,project.id);
-      });
-      publish(); return reply(res,201,{id});
-    }
-    match=idRoute('scenes','/import').exec(p);
-    if (method==='POST'&&match) return receive(req,res,match[1],url);
-    match=idRoute('projects','/asset-list/sync').exec(p);
-    if(method==='POST'&&match)return reply(res,200,requirements.sync(match[1]));
-    match=idRoute('projects','/style-impact').exec(p);
-    if(method==='GET'&&match){
-      const impact=requirements.styleImpact(match[1],url.searchParams.get('style'));
-      // Names and downstream approvals are added only when something is affected.
-      const details=impact.references||impact.shotPictures?{referenceNames:requirements.styleAffectedNames(match[1],impact.style),...sequences.approvedPictureImpact(match[1])}:null;
-      return reply(res,200,details?{...impact,details}:impact);
-    }
-    match=idRoute('projects','/asset-list').exec(p);
-    if(method==='POST'&&match)return reply(res,201,requirements.add(match[1],await jsonBody(req)));
-    // Phase 2: an externally made reference image becomes a candidate of the asset; the copied prompt is deterministic.
-    match=idRoute('asset-list','/upload').exec(p);
-    if(method==='POST'&&match){
-      try{
-        let name;
-        try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
-        return reply(res,201,await referenceUpload.upload(match[1],{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req}));
-      }catch(error){req.resume();throw error;}
-    }
-    match=idRoute('asset-list','/external-prompt').exec(p);
-    if(method==='GET'&&match){
-      const result=imagegen.externalPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId'),url.searchParams.get('profile')??'universal');
-      return reply(res,200,result);
-    }
-    match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
-    if(method==='POST'&&match){
-      const body=await jsonBody(req,16_000);
-      return reply(res,200,match[2]==='update'?requirements.update(match[1],body):match[2]==='delete'?requirements.remove(match[1]):match[2]==='face'?requirements.addFace(match[1]):match[2]==='adopt'?requirements.adopt(match[1],body):await requirements.approve(match[1],body));
-    }
-    if(method==='POST'&&idRoute('imagegen/results','/(edit-cutout|remove-background|refine-cutout)').test(p))
-      throw new Fault(410,'WanderHub no longer makes cutouts. Saved artwork is unchanged.');
-    match=idRoute('imagegen/results','/(use|unuse|discard|restore)').exec(p);
-    if(method==='POST'&&match)return reply(res,200,match[2]==='use'?imagegen.use(match[1]):match[2]==='unuse'?imagegen.unuse(match[1]):match[2]==='restore'?imagegen.restore(match[1]):imagegen.discard(match[1]));
-    match=idRoute('jobs','/sequence-retry').exec(p);
-    if(method==='POST'&&match)return reply(res,202,await sequences.retryJob(match[1],await jsonBody(req,16_000)));
-    match=idRoute('jobs','/creative-retry').exec(p);
-    if(method==='POST'&&match)return reply(res,202,await creative.retry(match[1],await jsonBody(req)));
-    match=idRoute('projects','/creative/response-history').exec(p);
-    if(method==='GET'&&match)return reply(res,200,creative.responseHistory(match[1],{offset:Number(url.searchParams.get('offset')??0)}));
-    match=idRoute('projects','/creative/response-detail').exec(p);
-    if(method==='POST'&&match){const body=await jsonBody(req);return reply(res,200,creative.responseDetail(match[1],body.receipt));}
-    match=idRoute('projects','/creative/response-retention').exec(p);
-    if(method==='POST'&&match)return reply(res,200,creative.responseRetention(match[1],await jsonBody(req)));
-    match=idRoute('jobs','/creative-recover-preview').exec(p);
-    if(method==='POST'&&match)return reply(res,200,creative.previewRejected(match[1],await jsonBody(req,2_500_000)));
-    match=idRoute('jobs','/creative-recover').exec(p);
-    if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
-    match=idRoute('jobs','/cancel').exec(p);
-    if (method==='POST'&&match) {
-      if(audioDiscovery.cancel(match[1])||contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
-      const active=uploads.get(match[1]);
-      if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
-      active.cancelled=true;
-      active.req.destroy();
-      return reply(res,202,{});
-    }
-    if (method==='POST' && p==='/api/notices/read') {
-      const b=await jsonBody(req);
-      if (b.id) run('UPDATE notices SET seen=1 WHERE id=?',b.id);
-      else run('UPDATE notices SET seen=1');
-      creative.mark(b.id);exporter.mark(b.id);replies.mark(b.id);storyDna.mark(b.id);
-      publish(); return reply(res,200,{});
-    }
-    match=idRoute('assets').exec(p);
-    if (['GET','HEAD'].includes(method)&&match) return assetResponse(req,res,match[1]);
+    if(await sequenceRoutes(call,{sequences,publish,receive,autopilot,autoMusic,teaserPick,creative,shotLook,artworkReview})!==next)return;
+    if(await projectRoutes(call,{all,run,tx,sequences,creative,publish,get,gates,publishKits,postWords,rangeResponse,receive,requirements,referenceUpload,imagegen,audioDiscovery,contentTransfers,
+      transfers,replies,storyDna,artwork,sound,exporter,facebook,uploads,getJob,assetResponse})!==next)return;
     if (p.startsWith('/api/') || method!=='GET') throw new Fault(404,'Not found.');
     const dist=join(mainDir,'dist');
     const file=p==='/'?join(dist,'index.html'):resolve(dist,'.'+p);
