@@ -1,3 +1,11 @@
+## 2026-12-29: A complete backup works again for long projects (merged 2026-12-29)
+
+- A complete backup, and the export of a long project, stopped with "Structured record exceeds dependency scan limits". One record could hold 500,000 values; the longest plans hold 1.5 million, mostly numbers of their drawings.
+- The limit in `app/server/transfers/records.mjs` is now 20 million. The size of all records together stays limited (400 MB; 325 MB used here).
+- Checked on a copy of the real data: backup 1.4 GB in 80 s (17 projects, 8,125 records, 1,296 files). Restored into an empty workspace: every media and export file identical, all record tables the same except the rows about the backup and restore themselves.
+- Known: while a backup or restore works, the app does not answer for a few seconds at a time (up to 8 s for a backup, 34 s for a restore). No other work can run at that time.
+- Not in a backup, as before: voice engines and models, the OpenRouter key and Facebook sign-in, and files WanderHub did not make (`workspace/backups`).
+
 ## 2026-12-29: Saved plan versions store each drawing once (merged 2026-12-29)
 
 - Every saved version of a plan kept its own copy of all place drawings: 728 of 782 MB of history here, for 28 MB of different drawings.
