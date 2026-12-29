@@ -1,3 +1,11 @@
+## 2026-12-29: Pause and Info while a video is made (merged 2026-12-29)
+
+- Projects: a running video has "Pause" beside "Cancel". The answer the AI is working on is finished and saved, then nothing new starts. Scene planning and the AI look stop between two scenes. Voice recording and the render stop at once and are done again later.
+- A paused video stays paused after a restart. "Continue" goes on from there and asks to confirm the AI requests, as before. "Cancel" still stops at once, also while pausing.
+- "What it did" is now an "Info" button beside Cancel or Refresh. Its popup shows a progress ring, what is done now and for how long, scenes, video length, characters and AI requests, each step with its results and times, what is still to do, and every AI request and job. It stays current while it is open.
+- The run now tells the names of what it draws and when each thing was done. Notes from before this change have no time.
+- New: `run-info.tsx`, `GET /api/projects/<id>/autopilot/made` (counts of one project), tests `pause-run` and `browser-pause-run` (phone and computer), one more in `two-videos-at-once`. 40 related tests pass. Not tried with a real AI yet.
+
 ## 2026-12-29: Stories with long descriptions, and a larger idea box (merged 2026-12-29)
 
 - A script was thrown away with "Invalid description." when the AI described a place in more than 600 characters. It was never told that limit, and a new try did not say what was wrong.

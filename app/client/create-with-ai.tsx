@@ -1,12 +1,14 @@
 import {useState} from 'react';
-import {Check,Film,Play,RefreshCw,Sparkles,X} from 'lucide-react';
+import {Check,Film,Info,Pause,Play,RefreshCw,Sparkles,X} from 'lucide-react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
 import {AiConfirmDialog} from './ai-confirm.tsx';
+import {RunInfo} from './run-info.tsx';
+import type {Job} from '../shared/model.ts';
 
-export type AutoRun={projectId:string;state:'running'|'completed'|'stopped'|'cancelled';step:string;detail:string;requests:number;budget:number;log:{step:string;text:string}[];exportId:string|null;/** It only exported the finished video. */exportOnly?:boolean;updated:number};
+export type AutoRun={projectId:string;state:'running'|'completed'|'stopped'|'cancelled'|'paused';/** It stops as soon as what it is doing now is saved. */pausing?:boolean;step:string;detail:string;requests:number;budget:number;/** What it is doing now, while it runs. */doing?:string;since?:number|null;log:{step:string;text:string;at?:number}[];exportId:string|null;/** It only exported the finished video. */exportOnly?:boolean;updated:number};
 type Plan={problem:string;route:{provider:string;model:string}|null;scenes:number;/** null: the story sets it. */seconds:number|null;language:string;looks:boolean;likely:number;budget:number;songs:number};
-const steps:[string,string][]=[['script','Story and script'],['characters','Characters'],['shots','Shots'],['references','References'],['voices','Voices'],['trim','Trim silence'],['music','Music'],['captions','Captions'],['check','Check shots'],['look','AI look and fixes'],['teaser','Teaser'],['video','Check video'],['approve','Approve'],['export','Export']];
+export const steps:[string,string][]=[['script','Story and script'],['characters','Characters'],['shots','Shots'],['references','References'],['voices','Voices'],['trim','Trim silence'],['music','Music'],['captions','Captions'],['check','Check shots'],['look','AI look and fixes'],['teaser','Teaser'],['video','Check video'],['approve','Approve'],['export','Export']];
 
 /** The last choice for "stop before the export" is remembered on this computer. */
 const choiceKey='wanderer.autopilot.stopBeforeExport';
@@ -14,8 +16,8 @@ const lastChoice=()=>{try{return localStorage.getItem(choiceKey)==='yes';}catch{
 const keepChoice=(on:boolean)=>{try{localStorage.setItem(choiceKey,on?'yes':'no');}catch{/* only a convenience */}};
 
 /** Makes the whole video from the idea already in the project, and shows how far it is. */
-export function CreateWithAi({projectId,title,run,made,busy,online,refresh,redraw}:{projectId:string;title:string;run?:AutoRun;/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void}){
-  const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[hold,setHold]=useState(false),[fresh,setFresh]=useState('');
+export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void}){
+  const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[hold,setHold]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
@@ -23,17 +25,21 @@ export function CreateWithAi({projectId,title,run,made,busy,online,refresh,redra
   const update=async()=>{setFresh('Refreshing…');setError('');const ok=await refresh();if(ok){redraw();setFresh('Up to date');window.setTimeout(()=>setFresh(''),4000);}else{setFresh('');setError('The newest data could not be loaded. Try again in a moment.');}};
   const ask=(again=false)=>attempt(async()=>{const next=await request<Plan>('/projects/'+projectId+'/autopilot'+(again?'/recreate':''));if(next.problem)setError(next.problem);else{setHold(lastChoice());setPlan({...next,again});}});
   const exportNow=()=>attempt(()=>request('/projects/'+projectId+'/autopilot',{confirm:true,exportOnly:true}));
+  const infoButton=<button type="button" aria-label={'Info about '+title} title="What is going on and what is done" onClick={()=>setInfo(true)}><Info size={14} aria-hidden="true"/> Info</button>;
   return <div className="auto-run" data-state={run?.state??'new'}>
-    {running?<><Progress label={`${steps[at]?.[1]??'Working'}${run.detail?' · '+run.detail:''}`} done={Math.max(0,at)} total={steps.length}/>
-        <div className="auto-run-line"><small className="muted">Step {at+1} of {steps.length}{run.exportOnly?' · no AI requests':` · ${run.requests} of ${run.budget} AI requests`}</small><button type="button" disabled={work} onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/cancel',{}))}><X size={14}/> Cancel</button></div></>
+    {running?<><Progress label={`${steps[at]?.[1]??'Working'}${run.pausing?' · Pausing, this part is finished first':run.detail?' · '+run.detail:''}`} done={Math.max(0,at)} total={steps.length}/>
+        <div className="auto-run-line"><small className="muted">Step {at+1} of {steps.length}{run.exportOnly?' · no AI requests':` · ${run.requests} of ${run.budget} AI requests`}</small><span className="auto-run-buttons"><button type="button" disabled={work||run.pausing} title="The part the AI is working on is finished and saved first. Continue goes on from there." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/pause',{}))}><Pause size={14} aria-hidden="true"/> {run.pausing?'Pausing…':'Pause'}</button>
+          <button type="button" disabled={work} title="Stops at once. The answer the AI is working on is lost." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/cancel',{}))}><X size={14}/> Cancel</button>
+          {infoButton}</span></div></>
       :<>{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
         <div className="auto-run-line">{run?.state==='completed'&&run.exportId&&<a className="button primary" href={'/api/exports/'+run.exportId+'/mp4'} target="_blank" rel="noreferrer"><Play size={14}/> Watch the video</a>}
           <span className="auto-run-buttons"><button type="button" className={run?.state==='completed'&&run.exportId?'':'primary'} disabled={work||busy||!online} title={busy?'Two videos are already being made.':undefined} onClick={()=>void (ready?exportNow():ask())}>{!run?<><Sparkles size={15} aria-hidden="true"/> Create with AI</>:ready?run.exportId?<><Film size={14} aria-hidden="true"/> Export again</>:<><Film size={15} aria-hidden="true"/> Export the video</>:<><Sparkles size={15} aria-hidden="true"/> Continue</>}</button>
           {ready&&run.state!=='completed'&&<button type="button" disabled={work||busy||!online} title="The AI goes through every step again and may change shots." onClick={()=>void ask()}><Sparkles size={14} aria-hidden="true"/> Let the AI fix it</button>}
           <button type="button" disabled={!online||fresh==='Refreshing…'} aria-label={'Refresh '+title} title="Get the newest data of this project and draw its cover again" onClick={()=>void update()}><RefreshCw size={14} aria-hidden="true"/> Refresh</button>
+          {run&&infoButton}
           {made&&<button type="button" disabled={work||busy||!online} aria-label={'Recreate '+title+' with AI'} title={busy?'Two videos are already being made.':'Make a new version from the same brief. This one is kept.'} onClick={()=>void ask(true)}><Sparkles size={14} aria-hidden="true"/> Recreate with AI</button>}</span><small className="muted" role="status">{fresh}</small></div></>}
     {error&&<p role="alert" className="error">{error}</p>}
-    {!!run?.log.length&&<details><summary>What it did</summary><ul>{run.log.map((l,i)=><li key={i}><strong>{steps.find(([id])=>id===l.step)?.[1]??l.step}:</strong> {l.text}</li>)}</ul></details>}
+    {info&&run&&<RunInfo title={title} run={run} projectId={projectId} jobs={jobs} onClose={()=>setInfo(false)}/>}
     {plan?.route&&<AiConfirmDialog confirmLabel="Yes, make it" ask={{title:plan.again?'Make a new version of this video?':'Let the AI make this video?',route:plan.route.provider+' · '+plan.route.model,provider:plan.route.provider,confirm:'Yes, make it',
       lines:[...(plan.again?['It becomes a new project from the same brief, with a new story, new drawings and new voice recordings. The AI gives it its own name.',`“${title}” stays exactly as it is.`]:[]),`${plan.again?'About':`“${title}” · about`} ${plan.scenes} scenes · ${plan.seconds===null?'as long as the story needs':plan.seconds+' seconds'} · ${plan.language}`,`Up to ${plan.budget} AI requests, usually about ${plan.likely}. It stops before going over.`,`It writes, draws, records, adds music${hold?' and checks':', checks and exports'}, and approves every step for you. Every shot must pass Check video first. ${hold?'Then it stops, so you can look at the video before it is exported.':'Watch the video before you post it.'}`,
         plan.songs?`Music: one of your ${plan.songs} marked songs, or a beat the app makes.`:'Music: a beat the app makes. To use your own songs, mark their mood in Assets, Audio.',...(plan.looks?[]:['The chosen AI cannot see pictures, so AI look is skipped.'])]}}

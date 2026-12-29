@@ -57,7 +57,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   run("UPDATE autopilot_runs SET state='stopped',detail=CASE export_only WHEN 1 THEN 'The app was closed. Press Export the video to go on.' ELSE 'The app was closed. Press Continue to go on.' END,updated=? WHERE state='running'",Date.now());
   const read=id=>creative.read(id);
   const videoCheck=createVideoCheck({store,sequences,shotLook}),{kept,keep}=videoCheck;
-  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,updated:r.updated});
+  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title}));
 
@@ -90,19 +90,22 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
 
   const save=(ctx,values)=>{
     Object.assign(ctx,values);if(ctx.byHand){ctx.told?.();return;}
-    run('UPDATE autopilot_runs SET step=?,detail=?,requests=?,log=?,export_id=?,updated=? WHERE project_id=?',ctx.step,ctx.detail,ctx.requests,JSON.stringify(ctx.log.slice(-60)),ctx.exportId??null,Date.now(),ctx.id);publish();
+    run('UPDATE autopilot_runs SET step=?,detail=?,requests=?,log=?,export_id=?,updated=? WHERE project_id=?',ctx.step,ctx.detail,ctx.requests,JSON.stringify(ctx.log.slice(-100)),ctx.exportId??null,Date.now(),ctx.id);publish();
   };
-  const say=(ctx,detail)=>save(ctx,{detail});
-  const note=(ctx,text)=>save(ctx,{log:[...ctx.log,{step:ctx.step,text}]});
+  /** What the run is doing now, and since when. The state of the job it waits for is told beside it, not in its place. */
+  const say=(ctx,detail)=>save(ctx,{detail,doing:detail,since:Date.now()});
+  const note=(ctx,text)=>save(ctx,{log:[...ctx.log,{step:ctx.step,text,at:Date.now()}]});
   const sleep=(ctx,ms=pause)=>new Promise((done,fail)=>{
     const stop=()=>{clearTimeout(timer);fail(new Final('Cancelled.'));},timer=setTimeout(()=>{ctx.signal.removeEventListener('abort',stop);done();},ms);
     if(ctx.signal.aborted)stop();else ctx.signal.addEventListener('abort',stop,{once:true});
   });
   const media=()=>!!get("SELECT 1 AS busy FROM jobs WHERE state='running' UNION ALL SELECT 1 FROM export_jobs WHERE state IN ('running','queued') LIMIT 1");
   const asking=ctx=>!!get("SELECT 1 AS busy FROM creative_jobs WHERE project_id=? AND state='running'",ctx.id)||!!read(ctx.id).designing;
+  /** Pause takes effect here: before anything new is started. */
+  const halt=ctx=>{if(ctx.pausing)throw new Final('Paused.');};
   async function wait(ctx,ready,why){
-    for(let told=false;!ready();told=true){
-      if(!told)say(ctx,why());
+    for(let told=false;halt(ctx),!ready();told=true){
+      if(!told)save(ctx,{detail:why()});
       await sleep(ctx);
     }
     if(ctx.signal.aborted)throw new Final('Cancelled.');
@@ -118,7 +121,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     try{for(;;){
       const row=get(`SELECT * FROM ${table} WHERE id=?`,job);
       if(!row||!['running','queued','paused'].includes(row.state))return row;
-      if(row.stage&&row.stage!==ctx.detail)say(ctx,row.stage);
+      if(row.stage&&row.stage!==ctx.detail)save(ctx,{detail:row.stage});
       await sleep(ctx);
     }}finally{ctx.job=null;}
   }
@@ -183,7 +186,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(const person of read(ctx.id).draft.characters){
       const missing=missingAppearance(person.identity?.fields);if(!missing.length)continue;
       say(ctx,'Describing '+person.name);
-      await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'identity',kind:'character',id:person.identity.id,instruction:`Fill in ${missing.join(', ')} so this person can be drawn. Keep what the story says.`}}));
+      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'identity',kind:'character',id:person.identity.id,instruction:`Fill in ${missing.join(', ')} so this person can be drawn. Keep what the story says.`}}));
+      if(out.ok)note(ctx,'Described '+person.name);
     }
     const bare=read(ctx.id).draft.characters.find(p=>missingAppearance(p.identity?.fields).length);
     if(bare)throw new Stop(`${bare.name} has no complete description. Fill it in under Visual Identity, then press Continue.`);
@@ -210,9 +214,12 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(;;){
       const steps=open(),step=steps.find(s=>(tried.get(JSON.stringify(s))??0)<2);if(!step)break;
       const key=JSON.stringify(step);tried.set(key,(tried.get(key)??0)+1);
-      say(ctx,step.pick?'Looking through your saved designs':`${step.view?'Drawing a place from a corner':only?'Drawing a place':'Drawing a reference'}, ${steps.length} left`);
+      const {draft:story}=read(ctx.id),names=new Map([...story.characters,...story.environments].map(x=>[x.identity?.id,x.name]).concat((story.props??[]).map(x=>[x.id,x.name]))),
+        what=step.ids.map(id=>names.get(id.replace(/^place-/,''))).filter(Boolean).join(', ')||(only?'a place':'a reference'),how=step.view?' from a corner':'';
+      say(ctx,step.pick?'Looking through your saved designs':`Drawing ${what}${how}, ${steps.length} left`);
       const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:step.ids,instruction:'',...(step.view?{view:true}:step.pick?{}:{placed:true})}));
       if(step.pick&&out.ok){const {draft}=read(ctx.id),from=step.ids.filter(id=>draft.stickDesigns?.picks?.[id]?.saved).length;if(from)note(ctx,`${from} of ${step.ids.length} ${step.ids.length===1?'reference comes':'references come'} from your saved designs`);}
+      if(!step.pick)note(ctx,out.ok?`Drew ${what}${how}`:`Could not draw ${what}${how}: ${out.detail}`);
       // Without an answer about the saved designs nothing is drawn in their place.
       if(step.pick&&!out.ok&&tried.get(key)>1)throw new Stop('Your saved designs could not be looked through: '+out.detail);
     }
@@ -233,7 +240,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(let tries=0,todo=left();tries<(silent()?VOICE_TRIES:2)&&todo.length;tries++,todo=left()){
       // A voice service on the internet that is away is usually back in a few minutes. The chosen voice is kept.
       if(silent()){letGo(ctx);say(ctx,'The voice service did not answer. Trying again in a moment');await sleep(ctx,pause*25*2**(tries-1));}
-      say(ctx,`Recording ${todo.length} ${todo.length===1?'line':'lines'}`);row=await lines(ctx,todo,sequenceIds=>sequences.prepareAudio(ctx.id,{sequenceIds}));
+      say(ctx,`Recording ${todo.length} ${todo.length===1?'line':'lines'}`);row=await lines(ctx,todo,sequenceIds=>sequences.prepareAudio(ctx.id,{sequenceIds}));if(row?.state==='completed')note(ctx,`Recorded ${todo.length} ${todo.length===1?'line':'lines'}`);
     }
     if(left().length)throw new Final('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
   }
@@ -510,7 +517,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const go=async()=>{if(localSteps.has(step))await quiet(ctx);await (ctx.exportOnly&&step==='video'?recheck:work[step])(ctx);};
     try{await go();}
     catch(e){
-      if(ctx.signal.aborted||e instanceof Final)throw e;
+      if(ctx.signal.aborted||ctx.pausing||e instanceof Final)throw e;
       if(!(e instanceof Stop)&&!e?.status)console.error('[WanderHub] Create with AI tries a step again:',e);
       note(ctx,'Tried again after an error'+(e instanceof Stop||e?.status?': '+e.message:'.'));await sleep(ctx,pause*5);await go();
     }
@@ -552,10 +559,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
       let state='completed',detail=stopBeforeExport?'Every shot passed Check video. Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
-      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await attempt(ctx,step);}}
+      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);}}
       catch(e){
-        state=controller.signal.aborted?'cancelled':'stopped';
-        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
+        state=controller.signal.aborted?'cancelled':ctx.pausing?'paused':'stopped';
+        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
         if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
       }
       letGo(ctx);if(exportOnly)detail=detail.replace('press Continue','press Export the video').replace('Press Continue','Press Export the video');
@@ -598,13 +605,26 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(meant.length)keep(id,meant);
     return `The video is now ${after} seconds instead of ${before}. ${changed} ${changed===1?'shot is':'shots are'} shorter.${lost?` ${lost} approved ${lost===1?'shot needs':'shots need'} approving again.`:''}`;
   }
+  /** What the project has by now, counted from the project itself. */
+  function made(id){
+    if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');
+    const {draft,staging}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
+    return {scenes:scenes.length,seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length};
+  }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
     const job=task.ctx.job;task.controller.abort();
     if(job)creative.cancel(job)||sequences.cancel(job)||exporter.cancel(job);
     return {cancelled:true};
   }
+  /** Stops at the next safe point. What the AI is working on is finished and saved, because it is already used; work of this computer stops at once and is done again later. */
+  function pauseRun(id){
+    const task=active.get(id);if(!task)return {pausing:false};
+    const {ctx}=task;ctx.pausing=true;
+    if(ctx.job)creative.finishEarly(ctx.job)||sequences.cancel(ctx.job)||exporter.cancel(ctx.job);
+    publish();return {pausing:true};
+  }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,recreate,cancel,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }
