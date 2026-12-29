@@ -1,3 +1,11 @@
+## 2026-12-29: A school in 9:16 and 16:9 (merged 2026-12-29)
+
+- San Isidro Elementary School is in Assets as six places: "Harap ng paaralan" (the gate with its name), "Paaralan: Bakuran at palaruan", "Paaralan: Pasilyo", "Paaralan: Pinto ng silid-aralan", "Paaralan: Silid-aralan, harap" and "Paaralan: Silid-aralan, likod". Each has a drawing for 9:16 and one for 16:9. The user approved all of them.
+- They are drawn as shapes after the user's twelve pictures. The pictures were only looked at and are not stored. The app's code did not change; the places are saved data.
+- In the classrooms the pupils sit on the drawn chairs, seen from behind towards the blackboard and from the front towards the back wall. Nobody can sit on the swings: they are part of the drawing.
+- The light under the trees is drawn as soft patches on the ground. There are no rays.
+- Checked with standing and seated people in Cinematic Cartoon 3D and Storybook Cartoon 3D, and with 45 related tests. No video was exported.
+
 ## 2026-12-29: Every footstep is heard (merged 2026-12-29)
 
 - The app's own footsteps are several different steps in one file. Only the first of them had the right length; the others were given a length below zero. The preview left those out, and the exporter reads such a length as "unknown" and plays on to the end of the file.
