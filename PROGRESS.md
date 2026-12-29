@@ -1,3 +1,13 @@
+## 2026-12-29: Stories with long descriptions, and a larger idea box (merged 2026-12-29)
+
+- A script was thrown away with "Invalid description." when the AI described a place in more than 600 characters. It was never told that limit, and a new try did not say what was wrong.
+- A character, place or prop may now have 1,200 characters. The AI is told the length of every text before it writes a script, missing scenes or cutaways.
+- After a refused script, the next request says why it was refused. The message names the text and its length.
+- Requests that carry a saved story, such as shot planning, may be 60 KB instead of 28 KB. Half of 28 KB was the app's own rules, so a longer story would have failed there next.
+- Five stories that were refused for this now pass the check. On a copy of the data a refused story loaded through "Review saved AI result" without a new AI request. Not tried with a real AI yet.
+- Creative Studio → Project: the idea box is five lines tall, and the title and the idea are under each other at full width on a computer too. Checked at 390, 820, 1366 and 1920 pixels.
+- New test: `long-descriptions`. Related tests pass, except six older ones: four in `api`, one in `planned-motion-repair` and one in `openrouter-connection`.
+
 ## 2026-12-29: A safer last step before the export (merged 2026-12-29)
 
 - From a review by Codex, checked against the code; the second point was found while checking.

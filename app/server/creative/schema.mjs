@@ -6,6 +6,7 @@ import {validateBeforeNormalization} from './validation-rules.mjs';
 import {nativeSequenceMethods} from '../../shared/production-capabilities.ts';
 import {migrateVisualConfig,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
+import {identityDescriptionMax,invalidText} from '../../shared/creative-text.ts';
 import { repairPlanLengths, repairPlanReferences } from './repair.mjs';
 import { referenceError } from './providers.mjs';
 import { wantsSequences } from '../../shared/sequences.ts';
@@ -27,7 +28,7 @@ export const sequencePlanSchema=extendedPlan({title:text,logline:text,storyArc:t
 import { factualKinds, genres, looks, languages, processes, configDefault } from '../../shared/creative.ts';
 export { factualKinds, processes, configDefault };
 function string(v,max,name,empty=false){
-  if(typeof v!=='string'||v.length>max||(!empty&&!v.trim())||v.includes('\x00'))throw bad('Invalid '+name+'.');
+  if(typeof v!=='string'||v.length>max||(!empty&&!v.trim())||v.includes('\x00'))throw bad(invalidText(v,max,name));
   return v.trim();
 }
 function choice(v,values,name){if(!values.includes(v))throw referenceError(name,v,values);return v;}
@@ -80,7 +81,7 @@ export function settingsInput(value){
 function bool(value,name){if(typeof value!=='boolean')throw bad('Invalid '+name+'.');return value;}
 function roster(value,name,workInProgress=false){
   const members=list(value,12,name,x=>{
-    const v=object(x);return {name:string(v.name,70,'name'),description:string(v.description,600,'description',workInProgress)};
+    const v=object(x),called=string(v.name,70,'name');return {name:called,description:string(v.description,identityDescriptionMax,'description of “'+called+'”',workInProgress)};
   });
   if(new Set(members.map(m=>m.name)).size!==members.length)throw bad('Use unique '+name+' names.');
   return members;

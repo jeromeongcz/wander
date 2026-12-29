@@ -1,3 +1,4 @@
+import {identityDescriptionMax} from '../../shared/creative-text.ts';
 import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ImageGenError } from './error.mjs';
@@ -195,7 +196,7 @@ export function createRequirements({store,publish,artwork}){
     if(get('SELECT id FROM asset_requirements WHERE project_id=? AND key=?',projectId,key))throw err(409,'This asset is already in the list.');
     const id=randomUUID(),now=Date.now();
     run('INSERT INTO asset_requirements (id,project_id,key,kind,name,description,required,scenes,source,edited,created,updated) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)',
-      id,projectId,key,body.kind,name,text(body.description??'',600,'Description',{empty:true}),body.required===false?0:1,
+      id,projectId,key,body.kind,name,text(body.description??'',identityDescriptionMax,'Description',{empty:true}),body.required===false?0:1,
       JSON.stringify(cleanScenes(projectId,body.scenes??[])),'manual',now,now);
     publish();return one(id);
   }
@@ -204,7 +205,7 @@ export function createRequirements({store,publish,artwork}){
     if(body.identitySource&&(row.face_of||get('SELECT face_of FROM asset_requirements WHERE id=?',body.identitySource)?.face_of))throw err(409,'A face reference cannot share an identity.');
     const set=(col,v)=>{sets.push(`${col}=?`);vals.push(v);};
     if(body.name!==undefined){const n=text(body.name,80,'Name');set('name',n);set('key',keyOf(row.kind,n));}
-    if(body.description!==undefined){set('description',text(body.description,600,'Description',{empty:true}));set('edited',1);}
+    if(body.description!==undefined){set('description',text(body.description,identityDescriptionMax,'Description',{empty:true}));set('edited',1);}
     if(body.model!==undefined){
       if(body.model!==null&&(typeof body.model!=='string'||body.model.length>240||(!modelIds.includes(body.model)&&(!/^[\w .()\/\\-]+\.safetensors$/i.test(body.model)||body.model.split(/[\\/]/).includes('..')))))throw err(400,'Choose Stable Diffusion XL, Animagine XL or the default.');
       set('model',body.model);
