@@ -58,7 +58,7 @@ export function settingsInput(value){
   const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
-    style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),
+    style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),...(v.autoLength===true?{autoLength:true}:{}),
     language:choice(v.language,languages,'language'),quality:choice(v.quality,['Draft','Cinematic','Premium'],'quality'),
     mode:choice(v.mode,['Automatic','Guided','Manual'],'workflow mode'),
     dialogue:bool(v.dialogue,'dialogue'),captions:bool(v.captions,'captions'),
@@ -74,7 +74,7 @@ export function settingsInput(value){
     }),
   };
   if(new Set(result.sources.map(s=>s.id)).size!==result.sources.length)throw bad('Sources must have unique references.');
-  if(result.sceneCount>result.duration)throw bad('A video cannot have more scenes than seconds. Choose fewer scenes or a longer length.');
+  if(!result.autoLength&&result.sceneCount>result.duration)throw bad('A video cannot have more scenes than seconds. Choose fewer scenes or a longer length.');
   return result;
 }
 function bool(value,name){if(typeof value!=='boolean')throw bad('Invalid '+name+'.');return value;}
@@ -110,8 +110,16 @@ function parsed(raw){
   try{return JSON.parse(raw);}catch{throw bad('Expected one structured JSON result.');}
 }
 export const decodePlan=parsed;
+/** With an automatic length the video is as long as its story: the scenes set the length instead of having to match it. */
+export function storyLength(config,scenes){
+  if(!config?.autoLength||!Array.isArray(scenes)||!scenes.length||scenes.some(s=>!Number.isSafeInteger(s?.seconds)||s.seconds<1))return config;
+  const duration=scenes.reduce((n,s)=>n+s.seconds,0);
+  if(duration>600)throw bad('The story is '+duration+' seconds long; a video can be at most 600. Shorten or remove a scene.');
+  return {...config,duration:Math.max(3,duration)};
+}
 export function validatePlan(raw,config,kind,enforceCount=false,options={}){
   const decoded=object(parsed(raw));
+  config=storyLength(config,decoded.scenes);
   // Strict production approval and AI compilation use the same hierarchy and
   // completeness guard. Work-in-progress saves may retain incomplete drafts.
   if(!options.workInProgress&&(options.ai||options.production))validateBeforeNormalization(decoded,config);

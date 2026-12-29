@@ -89,7 +89,7 @@ export function inspectProduction(input:Inputs){
   if(!concept.trim())add('Info','research','Add a concept in Research & Ideas so the next collaborator understands the brief.');
   if(!draft.logline.trim()||!draft.storyArc.trim())block('story-incomplete','creative','script','Write a hook and story arc.');
   const seconds=draft.scenes.reduce((n,s)=>n+s.seconds,0);
-  if(seconds!==config.duration)block('scene-total','review','scenes','Scene timing totals '+seconds+'s; the brief targets '+config.duration+'s.');
+  if(!config.autoLength&&seconds!==config.duration)block('scene-total','review','scenes','Scene timing totals '+seconds+'s; the brief targets '+config.duration+'s.');
   if(!Object.keys(draft.artDirection?.fields??{}).length)add('Warning','identity','Project art direction is empty. Set a baseline to make the shots visually consistent.');
   const faceless=draft.characters.filter(c=>!['Physical appearance','Hair','Clothing'].some(k=>c.identity?.fields?.[k]?.trim())).map(c=>c.name);
   if(faceless.length)add('Info','identity','No appearance details for '+faceless.join(', ')+'. Age, hair and clothing keep their pictures consistent.');

@@ -48,17 +48,18 @@ type Tab='research'|'script'|'scenes'|'identity'|'timing'|'review';
 const tabs:[Tab,string,typeof Lightbulb][]=[['research','Research & Ideas',Lightbulb],['script','Script Writing',PenLine],['identity','Visual Identity',Palette],['scenes','Scene & Shot Planning',Clapperboard],['timing','Speech & Timing',Clock3],['review','Review & Approval',ClipboardCheck]];
 const empty:Creative={config:configDefault,draft:null,approved:null,version:0};
 const newSource=():Source=>({id:'S'+crypto.randomUUID().slice(0,8),title:'',url:'',excerpt:'',verified:false});
-const lengths:[number,string][]=[[15,'15 seconds'],[30,'30 seconds'],[45,'45 seconds'],[60,'1 minute'],[90,'1.5 minutes'],[120,'2 minutes'],[180,'3 minutes'],[240,'4 minutes'],[300,'5 minutes']];
+const lengths:[number,string][]=[[15,'15 seconds'],[30,'30 seconds'],[45,'45 seconds'],[60,'1 minute'],[90,'1.5 minutes'],[120,'2 minutes'],[180,'3 minutes'],[240,'4 minutes'],[300,'5 minutes'],[360,'6 minutes'],[420,'7 minutes'],[480,'8 minutes'],[540,'9 minutes'],[600,'10 minutes']];
 /** The planned length: one of the usual ones, or any whole number of seconds the server accepts. What is typed counts at once when it is possible. */
-function LengthField({value,scenes,onChange}:{value:number;scenes:number;onChange:(seconds:number)=>void}){
+function LengthField({value,auto,written,scenes,onChange}:{value:number;auto:boolean;/** How long the script is, once there is one. */written?:number;scenes:number;onChange:(seconds:number,auto?:boolean)=>void}){
   const [open,setOpen]=useState(false),[typed,setTyped]=useState<[string,string]|null>(null);
-  const custom=open||!lengths.some(([s])=>s===value),[minutes,seconds]=typed??[String(Math.floor(value/60)),String(value%60)];
+  const custom=!auto&&(open||!lengths.some(([s])=>s===value)),[minutes,seconds]=typed??[String(Math.floor(value/60)),String(value%60)];
   const least=Math.max(3,scenes),total=(q:[string,string])=>Number(q[0])*60+Number(q[1]),fits=(n:number)=>Number.isInteger(n)&&n>=least&&n<=600;
   const type=(next:[string,string])=>{setTyped(next);if(fits(total(next)))onChange(total(next));};
   const wrong=!!typed&&!fits(total(typed)),done=()=>{if(!wrong)setTyped(null);};
   return <>
-    <label>Length<select aria-label="Length" value={custom?'custom':value} onChange={e=>{const pick=e.target.value;setTyped(null);setOpen(pick==='custom');if(pick!=='custom')onChange(Number(pick));}}>
-      {lengths.map(([s,label])=><option key={s} value={s}>{label}</option>)}<option value="custom">Custom length</option></select></label>
+    <label>Length<select aria-label="Length" value={auto?'auto':custom?'custom':value} onChange={e=>{const pick=e.target.value;setTyped(null);setOpen(pick==='custom');onChange(Number(pick)||value,pick==='auto');}}>
+      <option value="auto">Automatic (depends on the story)</option>{lengths.map(([s,label])=><option key={s} value={s}>{label}</option>)}<option value="custom">Custom length</option></select>
+      {auto&&<small className="muted">{written?`The script is ${written} seconds long. A new script can be longer or shorter.`:'The AI chooses the length when it writes the script, up to 10 minutes. A longer story needs more AI requests.'}</small>}</label>
     {custom&&<div className="length-custom" role="group" aria-label="Custom length">
       <label>Minutes<input type="number" inputMode="numeric" min={0} max={10} step={1} value={minutes} aria-invalid={wrong} onChange={e=>type([e.target.value,seconds])} onBlur={done}/></label>
       <label>Seconds<input type="number" inputMode="numeric" min={0} max={59} step={1} value={seconds} aria-invalid={wrong} onChange={e=>type([minutes,e.target.value])} onBlur={done}/></label>
@@ -802,7 +803,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const reuseScene=(id:string)=>saveThenRun('Checking compatible saved scene response','generate',{stage:'scene-shots',sceneId:id,reuseSaved:true},false);
   const planScene=(id:string)=>{const approvedScene=!!staging?.scenes.find(x=>x.id===id)?.approved;confirmAi(scenePlanningRoute,'Generate scenes & shots?',['Plans only the selected narrative scene.','Preserves the script and other saved scene plans.','Locally compiles full-frame sequences, state IDs and motion intentions. No separate technical action request.',...(approvedScene?['This scene is approved. Nothing changes until a valid replacement is saved; the approval stays only if the new plan is identical.']:[])],'Generate Scenes & Shots',()=>saveThenRun('Planning selected scene','generate',{stage:'scene-shots',sceneId:id,force:true,...(approvedScene?{confirmRegenerate:true}:{})},false));};
   const total=draft?.scenes.reduce((n,s)=>n+s.seconds,0)??0;
-  const missingSeconds=config.duration-total;
+  const missingSeconds=config.autoLength?0:config.duration-total;
   const missingSceneCapacity=config.sceneCount?config.sceneCount-(draft?.scenes.length??0):24-(draft?.scenes.length??0);
   const canCompleteScript=!!staging&&missingSeconds>0&&missingSceneCapacity>0&&(!config.sceneCount||missingSceneCapacity<=missingSeconds);
   const [cutawayCount,setCutawayCount]=useState(3);
@@ -974,10 +975,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <div className="brief-settings">
         <fieldset className="brief-card" disabled={disabled||locked||stale}>
           <legend><Clock3 size={15}/> Format</legend>
-          <LengthField value={config.duration} scenes={config.sceneCount??0} onChange={seconds=>patch('duration',seconds)}/>
+          <LengthField value={config.duration} auto={!!config.autoLength} written={draft?.scenes.reduce((n,s)=>n+s.seconds,0)} scenes={config.sceneCount??0} onChange={(seconds,auto)=>setConfig(prev=>({...prev,duration:seconds,autoLength:auto||undefined}))}/>
           <label>Number of scenes<select aria-label="Number of scenes" value={config.sceneCount??0} onChange={e=>patch('sceneCount',Number(e.target.value))}>
-            <option value={0}>AI decides</option>{sceneCounts.map(n=><option key={n} value={n} disabled={n>config.duration}>{n} scene{n===1?'':'s'}</option>)}</select>
-            {!!config.sceneCount&&config.duration>0&&<small className="muted">About {Math.round(config.duration/config.sceneCount*10)/10}s per scene</small>}</label>
+            <option value={0}>AI decides</option>{sceneCounts.map(n=><option key={n} value={n} disabled={!config.autoLength&&n>config.duration}>{n} scene{n===1?'':'s'}</option>)}</select>
+            {!!config.sceneCount&&config.duration>0&&!config.autoLength&&<small className="muted">About {Math.round(config.duration/config.sceneCount*10)/10}s per scene</small>}</label>
           <label>Shots per scene<select aria-label="Shots per scene" value={config.shotsPerScene??0} onChange={e=>patch('shotsPerScene',Number(e.target.value))}>
             <option value={0}>AI decides (usually 2–3)</option>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n} shot{n===1?'':'s'}</option>)}</select>
             <small className="muted">Used when the AI writes the plan. More shots mean more pictures to make.</small></label>
@@ -1312,7 +1313,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {prevTab&&<button type="button" className="plan-bar-back" aria-label={`Back to ${prevTab[1]}`} title={`Back to ${prevTab[1]}`} onClick={()=>setTab(prevTab[0])}><ArrowLeft size={15}/> Back</button>}
       {tab==='script'&&draft&&!locked&&scriptLocked&&<button type="button" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes} onClick={()=>void send('unlock-script','Unlocking script',{version:seenVersion,confirm:true})}>Unlock script for editing</button>}
       {tab==='script'&&!newVideo&&!locked&&!scriptLocked&&generateScriptButton(persisted.draft?'Regenerate Script':'Generate Creative Plan')}
-      {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||total!==config.duration||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>{setNavNotice('');setRememberedTab('identity');})}>Approve Script</button>}</>}
+      {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||(!config.autoLength&&total!==config.duration)||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>{setNavNotice('');setRememberedTab('identity');})}>Approve Script</button>}</>}
       {tab==='scenes'&&draft&&locked&&<button type="button" className="plan-bar-save" disabled={disabled||stale||configDirty||!draftDirty} title="Saves production edits to scenes. The approved narrative, brief and other scenes are checked by the server." onClick={doSaveDraft}><Check size={15}/> Save scene edits</button>}
       {tab==='scenes'&&draft&&!locked&&<>
         {!scriptLocked&&<button type="button" className="plan-bar-refine" title="Open the refine form. Nothing is sent to AI until you confirm." aria-expanded={refineOpen} onClick={()=>setRefineOpen(o=>!o)}>Refine this Scene</button>}
