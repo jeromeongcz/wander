@@ -139,6 +139,12 @@ export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
     c.save();c.transform(view.zoom,0,0,-view.zoom,w/2-view.x*view.zoom,h/2+view.y*view.zoom);
     rowsOnto(c,row,rich,!!behind,seen);
     c.restore();
+  },rows=(c,items,kept,frame)=>{
+    for(const row of rowsOf(items,kept,frame)){
+      if(!row.still){onto(c,row.items);continue;}
+      if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items);}
+      c.drawImage(row.still.canvas,0,0);
+    }
   };
   ctx.save();
   if(view.background){ctx.fillStyle=view.background;ctx.fillRect(0,0,w,h);}
@@ -151,18 +157,18 @@ export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
     runs.filter(r=>!r.f).forEach((run,i)=>{
       const old=laid[i],same=old?.frame===frame&&old.items.length===run.items.length&&run.items.every((o,j)=>alike(o,old.items[j]));run.canvas=old?.canvas??document.createElement('canvas');if(same)return;
       Object.assign(run.canvas,{width:w,height:h});const c=run.canvas.getContext('2d');if(!i&&view.background){c.fillStyle=view.background;c.fillRect(0,0,w,h);}
-      onto(c,run.items);behind.light(c);laid[i]={frame,items:run.items,canvas:run.canvas};
+      // One thing that moves in a room must not cost the whole room: the rest of it is laid down again.
+      const parts=old?.parts??{};rows(c,run.items,parts,frame);behind.light(c);laid[i]={frame,items:run.items,canvas:run.canvas,parts};
     });
     for(const run of runs)if(run.canvas)ctx.drawImage(run.canvas,0,0);else onto(ctx,run.items);
   }
-  else if(kept)for(const row of rowsOf(list,kept,[w,h,view.x,view.y,view.zoom].join())){
-    if(!row.still){onto(ctx,row.items);continue;}
-    if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items);}
-    ctx.drawImage(row.still.canvas,0,0);
-  }else onto(ctx,list);
+  else if(kept)rows(ctx,list,kept,[w,h,view.x,view.y,view.zoom].join());
+  else onto(ctx,list);
   ctx.restore();
 }
-const alike=(a,b)=>a.n===b.n&&a.m.every((v,i)=>v===b.m[i]);
+/** The same shape at the same place. A shadow is made anew for every picture, so plain shapes are the same when their numbers are. */
+const twin=(a,b)=>{const keys=Object.keys(a);return a.kind===b.kind&&keys.length===Object.keys(b).length&&keys.every(k=>a[k]===b[k]);};
+const alike=(a,b)=>(a.n===b.n||twin(a.n,b.n))&&a.m.every((v,i)=>v===b.m[i]);
 /** The shapes from back to front, in rows that either stand still since the last frame or have to be painted. `kept.still` holds the rows already painted, by their first shape. */
 export function rowsOf(list,kept,frame){
   if(kept.frame!==frame)Object.assign(kept,{frame,last:new Map(),still:new Map()});

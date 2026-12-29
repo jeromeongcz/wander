@@ -1,3 +1,12 @@
+## 2026-12-29: Sound and lag of the preview on an iPhone (merged 2026-12-29)
+
+- The user's iPhone showed "No sound is coming through" and lagged in the scene "Pag-uwi". That scene has 28 sounds from 9 files, up to 18 of them open at once, each with a player of its own. This is the likely cause of the silence; it could not be proven without the phone.
+- On an iPhone each sound file is now fetched and decoded once and played from memory on one sound path (`phone-sounds.ts`), handed over up to 8 seconds ahead. The picture follows the clock of that path. It waits, 3 seconds at most, only for the first sounds after Play or a jump. Other browsers play sound as before.
+- What stands still in a room is laid down again instead of painted for every picture, as long as the camera stands still. Before, a shadow made anew cost the whole house. The preview draws at most 30 pictures a second.
+- Measured on a simulated phone, the 28 seconds of "Pag-uwi": 29.0 s instead of 34.6 s when slowed 2 times, 29.5 s instead of 40.9 s when slowed 4 times; all 28 sounds were handed over in time.
+- Known limits: the number of pictures a second did not rise in that simulation (about 5), so movement may still look choppy. On an iPhone, a playback speed other than 1 also changes the pitch.
+- 449 drawing and story tests pass, and so do the Audio Mixing, intro, livelier and Video Production tests in a browser. Three older browser tests (`browser-scene-12s`, two in `browser-scene-navigation`) fail, on the version before this too. Not tried on a real iPhone. No video was exported.
+
 ## 2026-12-29: School shoes and a paper bag among the objects (merged 2026-12-29)
 
 - Assets → Objects has two new ready-made things: "School shoes" (whole, front, back, left, right, and broken with a loose sole tied up with string) and "Paper bag" (front, back, left, right). They are drawn as shapes after the user's two pictures, which were only looked at and are not stored. The user approved both.

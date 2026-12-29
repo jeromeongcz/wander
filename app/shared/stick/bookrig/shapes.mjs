@@ -4,11 +4,17 @@ import {light,dark,blend} from '../paint.mjs';
 export const INK='#1b0f0a',W=5.2,GOLD='#ffc766';
 /** How much thicker the lines of Cinematic Cartoon 3D are: its finish draws them so, and the joints of its people leave room for it. */
 export const BOLD=1.5;
-export const n=v=>+v.toFixed(2),mix=(a,b,t)=>a+(b-a)*t;
+export const n=v=>Math.round(v*100)/100,mix=(a,b,t)=>a+(b-a)*t;
 export const P=(d,f,s,w,o)=>({d,f,s,w,...(o===undefined?{}:{o})}),E=(x,y,a,b,f,s,w,o,r)=>({e:[n(x),n(y),n(a),n(b),r??0],f,s,w,...(o===undefined?{}:{o})});
 export const L=(x1,y1,x2,y2,...c)=>({l:[x1,y1,x2,y2],c}),glow=(x,y,r,c,a)=>E(x,y,r,r,{q:[n(x),n(y),r],c:[[0,c,a],[1,c,0]]});
+const read=new Map();
 /** Moves every point of a path. The path may hold only M, L, C, Q and Z with absolute numbers. */
-export function map(d,f){let x;return d.replace(/-?\d*\.?\d+/g,v=>{if(x===undefined){x=+v;return '@';}const [a,b]=f(x,+v);x=undefined;return `${n(a)} ${n(b)}`;}).replace(/@[\s,]*/g,'');}
+export function map(d,f){
+  // Every picture of a video moves the same paths, so each one is taken apart only once.
+  let parts=read.get(d);if(!parts){parts=[];let end=0;for(const v of d.matchAll(/(-?\d*\.?\d+)[\s,]*(-?\d*\.?\d+)/g)){parts.push(d.slice(end,v.index),+v[1],+v[2]);end=v.index+v[0].length;}parts.push(d.slice(end));if(read.size>3000)read.clear();read.set(d,parts);}
+  let out='';for(let i=0;i<parts.length-1;i+=3){const [a,b]=f(parts[i+1],parts[i+2]);out+=parts[i]+n(a)+' '+n(b);}
+  return out+parts.at(-1);
+}
 export const weave=(c,size=60)=>({p:'fiber',a:dark(c,.24),b:light(c,.2),size});
 const rim=c=>blend(light(c,.35),GOLD,.6),shade=c=>blend(dark(c,.55),'#3a1408',.2);
 const box=d=>{const v=d.match(/-?\d*\.?\d+/g).map(Number),xs=v.filter((_,i)=>i%2===0);return [Math.min(...xs),Math.max(...xs)];};

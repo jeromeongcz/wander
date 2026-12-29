@@ -6,6 +6,9 @@ const probe=new Audio();probe.volume=.5;
 let obeys=probe.volume===.5;
 setTimeout(()=>{obeys&&=probe.volume===.5;},50);
 const audio=()=>context??=new AudioContext();
+/** True on an iPhone: there the preview plays its sounds from memory, on the one sound path of the page. */
+export const playsFromMemory=()=>!obeys;
+export const soundPath=audio;
 /** Call this from the tap that starts playing: an iPhone lets a page make sound only from a tap. `broken` replaces a path that says it works but was not heard. */
 export function wakeAudio(broken=false){
   if(obeys)return;
