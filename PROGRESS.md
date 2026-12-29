@@ -1,3 +1,10 @@
+## 2026-12-30: The checks draw with the graphics chip (merged 2026-12-30)
+
+- The hidden browser that checks shots, looks for framings and draws pictures for the AI look was told to draw with the processor. It now uses the graphics chip where there is one (`app/server/page-checker.mjs`).
+- When the chip fails, also halfway, the same question goes to the processor, which stays for the rest of that check. A chip that stopped working is not counted as a fault of the shot.
+- Compared on a copy of "Ang Bahay sa Kabilang Kanto", all 50 shots: 2.0 minutes instead of 8.8, the same remarks for every shot, and the same new framings for the 6 shots tried (76 seconds instead of 396).
+- The final video is still drawn by the processor. A real failure of the chip was only tried with stand-ins.
+
 ## 2026-12-30: Objects that no saved design fits are drawn (merged 2026-12-30)
 
 - Once a workspace has a saved object, Create with AI first asks whether a saved design fits. The answer "none" was kept for places but thrown away for objects, so the same question was asked again and the object was never drawn. Check video then refused the video.
