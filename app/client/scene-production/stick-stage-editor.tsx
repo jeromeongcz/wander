@@ -17,13 +17,15 @@ import {viewOf,type Match} from '../../shared/stick/views.mjs';
 import {useOf,usable} from '../../shared/stick/furnish.mjs';
 import {ofPlace,thingActions} from '../../shared/stick/seating.mjs';
 import {cinematic} from '../../shared/stick/build.mjs';
+import {isBook} from '../../shared/stick/treatment.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
+const cameraName=(camera:string)=>({push:'Strong move in',reveal:'Pull back'})[camera]??title(camera);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
@@ -50,6 +52,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const things=matched?useOf(matched).things.filter(usable):[],plates=things.filter(t=>t.kind==='plate'),others=(own:string)=>stage.actors.map(a=>a.id).filter(id=>id!==own);
   const takes=(kind:string)=>[...new Set((stage.props??[]).map(p=>p.model))].concat(thingActions.includes(kind)?things.filter(t=>t.moves||kind==='reach').map(t=>t.id):[]);
   const thingName=(id:string)=>things.find(t=>t.id===id)?.name??((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(ofPlace(id)?'A thing that is no longer there':id);
+  // The storybook styles have a lens: somebody can be in focus, and the camera can move in strongly or pull back.
+  const moves=isBook(sheet?.renderingStyle??''),first=stage.actors.find(a=>a.id===stage.focus)?.id??stage.actors[0]?.id??'';
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
   const warnings=world?worldWarnings({stage,world3d:sheet?.world3d} as never,shot.seconds):[];
   let refusal='';
@@ -77,8 +81,13 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
         {select('Floor, for footsteps',stage.floor??floors[0]!,floors,floor=>setStage({...stage,floor}))}
       </div>
       {home?.view&&chips('View of the home',home.view,homeViews,homeView=>setStage({...stage,homeView}))}
-      {matched?<small className="muted">The camera stays where the reference was seen from. Choose how close it is under Reference view.</small>:<>{chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
+      {matched?<>{moves&&chips('Camera',['push','reveal'].includes(stage.camera)?stage.camera:'static',['static','push','reveal'],camera=>setStage({...stage,camera}),cameraName)}<small className="muted">The place stays as the reference shows it. Choose how close it is under Reference view.</small></>:<>{chips('Camera',stage.camera,['static','track','pan','zoom',...(moves?['push','reveal']:[])],camera=>setStage({...stage,camera}),cameraName)}
       {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}</>}
+      {moves&&stage.actors.length>1&&<div className="stage-fields">
+        {select(stage.camera==='reveal'?'Starts close on':'In focus',first,stage.actors.map(a=>a.id),focus=>{const {refocus,...rest}=stage;setStage({...rest,focus,...(refocus&&refocus.to!==focus?{refocus}:{})});},name)}
+        {select('Focus moves to',stage.refocus?.to??'',['',...others(first)],to=>{const {refocus,...rest}=stage;setStage(to?{...rest,focus:first,refocus:{to,start:refocus?.start??Math.round(shot.seconds*2)/4}}:rest);},id=>id?name(id):'Nobody else')}
+        {stage.refocus&&number('Focus moves at (s)',stage.refocus.start,start=>setStage({...stage,refocus:{to:stage.refocus!.to,start:Math.max(0,Math.min(shot.seconds-.3,start))}}))}
+      </div>}
       {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
       {chips('People in the background',!stage.crowd?'automatic':stage.crowd.count===0?'none':stage.crowd.count<=4?'a few':'many',['automatic','none','a few','many'],value=>{const {crowd,...rest}=stage;
         setStage(value==='automatic'?rest:{...rest,crowd:{count:value==='none'?0:value==='a few'?3:8,activity:crowd?.activity??(/stop|terminal|station|church/i.test(places.find(p=>p.id===stage.place)?.name??'')?'stand':'walk')}});})}
@@ -131,7 +140,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
           {(handKinds.includes(a.kind)||a.kind==='give'&&takes('give').length>0)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)||a.kind==='give'?['']:[]),...takes(a.kind)],object=>action(i,{object:object||undefined,onto:undefined,spot:undefined}),id=>id?thingName(id):workKinds.includes(a.kind)?'Part of the place':'Choose a thing')}
           {a.kind==='putdown'&&ofPlace(a.object)&&select('Puts it',a.onto??'',['',...(things.find(t=>t.id===a.object)?.kind==='food'?plates.map(t=>t.id):[])],onto=>action(i,{onto:onto||undefined,spot:undefined}),id=>id?'On '+thingName(id):a.spot?'Where you dragged it':'Back where it was')}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
-          {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
+          {select('Camera',a.camera??'',['','static','track','pan','zoom',...(moves?['push','reveal']:[])],camera=>action(i,{camera:camera||undefined}),camera=>camera?cameraName(camera):sameAsShot(camera))}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}
         </div>
         <button type="button" className="stage-remove" aria-label={'Remove action '+(i+1)} disabled={busy} onClick={()=>setStage({...stage,actions:stage.actions.filter((_,at)=>at!==i)})}><Trash2 size={15} aria-hidden="true"/>Remove action</button>

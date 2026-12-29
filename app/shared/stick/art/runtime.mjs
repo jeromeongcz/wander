@@ -19,7 +19,7 @@ function walk(element,out){
   else if(type==='group'){
     const [x=0,y=0,z=0]=props.position??[],scale=props.scale??1,[sx,sy]=Array.isArray(scale)?scale:[scale,scale],children=[];
     walk(props.children,children);
-    out.push({kind:'group',x,y,z,rot:props.rotation?.[2]??0,scale:sx,sy,children,...(props.ambient?{ambient:props.ambient}:{}),...(props.depth?{depth:props.depth}:{}),...(props.finish?{finish:props.finish}:{})});
+    out.push({kind:'group',x,y,z,rot:props.rotation?.[2]??0,scale:sx,sy,children,...(props.ambient?{ambient:props.ambient}:{}),...(props.depth?{depth:props.depth}:{}),...(props.finish?{finish:props.finish}:{}),...(props.soft!==undefined?{soft:props.soft}:{}),...(props.alive?{alive:true}:{})});
   }else throw new Error('Unknown art element: '+String(type));
 }
 export function resolve(element){

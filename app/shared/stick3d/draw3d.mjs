@@ -24,7 +24,9 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const fog=fogFor(stage.effect),particles=stage.environment==='room'&&['rain','snow','wind','storm','leaves','petals','fireflies'].includes(stage.effect)?null:particlesFor(stage.effect);
   const place=placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
   const key=[look.id,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
-  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(cutouts,cam,w,h),
+  // Out of focus: the place behind, and whoever is not looked at, with what they hold.
+  const {lens}=cam,blurOf=c=>c.id==='crowd'?lens.soft:lens.people[c.of??c.id]??0;
+  renderWorld3d(ctx,w,h,{key,blur:lens?.soft,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(lens?cutouts.map(c=>({...c,blur:blurOf(c)})):cutouts,cam,w,h),
     setup:scene=>{
       buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop,{environment:stage.environment,time:stage.time??'day',look}))});
       if(fog&&scene.fog)Object.assign(scene.fog,fog);
