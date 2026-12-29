@@ -96,16 +96,17 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   // Set when a sound says it plays but does not move on; the picture then stops waiting for it.
   const silent=useRef(false);
   // An iPhone plays only a sound that was itself started or loaded in a tap. The tap on Play readies these empty ones, and every sound that comes due later uses one of them, again and again.
-  // shortcut: 24 at a time, the busiest saved video needs 9; raise it when a shot is laid over with more.
-  const spare=useRef<HTMLAudioElement[]>([]),refused=useRef(new Set<HTMLAudioElement>());
-  const release=(key:string,node:HTMLAudioElement)=>{node.pause();audio.current.delete(key);refused.current.delete(node);node.removeAttribute('src');node.load();if(isStale(node))dropLevel(node);else spare.current.push(node);};
+  // shortcut: 48 at a time, the busiest saved video needs 28; raise it when a shot is laid over with more.
+  const spare=useRef<HTMLAudioElement[]>([]),refused=useRef(new Set<HTMLAudioElement>()),allowed=useRef(new WeakSet<HTMLAudioElement>());
+  const release=(key:string,node:HTMLAudioElement)=>{node.pause();audio.current.delete(key);if(refused.current.delete(node))allowed.current.delete(node);node.removeAttribute('src');node.load();if(isStale(node))dropLevel(node);else spare.current.push(node);};
   const readySounds=()=>{
     for(const [key,node] of audio.current)if(isStale(node)||refused.current.has(node))release(key,node);
     spare.current=spare.current.filter(node=>{if(isStale(node))dropLevel(node);return !isStale(node);});
-    while(spare.current.length+audio.current.size<24)spare.current.push(new Audio());
-    for(const node of spare.current)node.load();
+    while(spare.current.length+audio.current.size<48)spare.current.push(new Audio());
+    // Once is enough for as long as a sound lives; doing it again at every tap delays the first sounds.
+    for(const node of spare.current)if(!allowed.current.has(node)){node.load();allowed.current.add(node);}
     // Those already holding their recording keep it: starting and stopping them at once counts too.
-    for(const node of audio.current.values())if(!node.ended){void node.play().catch(()=>{});node.pause();}
+    for(const node of audio.current.values())if(!allowed.current.has(node)){void node.play().catch(()=>{});node.pause();allowed.current.add(node);}
   };
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
   const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0),[effectsDrawn,setEffectsDrawn]=useState(0);
@@ -284,8 +285,9 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           const offset=track.mediaStart+Math.max(0,t-track.start);sound(used,track.key,track.src,offset,t,track.volume*cueEnvelopeGain(track.fade,offset),on);
         }
         // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late.
-        const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
-        for(const [i,track] of (ahead?.audio??[]).entries())if(track.duration>0&&!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
+        for(const q of data.shots)if(q.playEnd>t&&q.playStart<t+8)for(const [i,track] of q.audio.entries()){
+          const wait=q.playStart+track.start-t;if(track.duration>0&&wait>0&&wait<8&&!used.has(q.id+':'+i))sound(used,q.id+':'+i,media(track.src),track.offset,t,track.gain,false);
+        }
         jumped.current=false;
         for(const [key,node] of activeAudio)if(!used.has(key))release(key,node);
         if(!lastText||now-lastText>70||next>=data.seconds){

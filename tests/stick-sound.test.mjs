@@ -76,6 +76,7 @@ test('the built-in steps follow the floor of the shot, one different step after 
   const played=(floor,choices)=>soundTracks(steps(floor),choices,1,'s').map(t=>[t.src,t.offset]);
   assert.ok(steps().length>=3);
   assert.deepEqual(played('grass',all).slice(0,3),[['grass',0],['grass',.5],['grass',0]]);
+  const walk=steps('wood'),lengths=soundTracks(walk,all,1,'s').map(t=>t.duration);assert.ok(lengths.every(d=>d>0));assert.deepEqual(lengths,walk.map(e=>e.duration),'every step is heard, whichever one of the file it is');
   assert.deepEqual(played(undefined,all).slice(0,2),[['wood',0],['wood',.5]],'wood when a shot names no floor');
   assert.ok(played('grass',own).every(([src,offset])=>src==='own'&&offset===0));
   assert.deepEqual(played('grass',{...all,footstep:{...own.footstep,gain:0}}),[],'muted on every floor');

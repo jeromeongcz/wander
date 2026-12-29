@@ -52,6 +52,6 @@ export function soundTracks(events,choices,level,shotId,before=0){
     // The app's own footsteps come with a file for every floor; a sound the person chose is used on all of them.
     const floor=e.kind==='footstep'&&choices['footstep-'+e.floor],choice=floor||own,variant=floor?steps++%Math.max(1,Math.floor(floor.seconds/STEP_SLOT))*STEP_SLOT:0;
     const steady=['room','outside','rain','engine'].includes(e.kind)&&choice.seconds>=1,length=steady?choice.seconds:e.duration,skip=steady&&e.kind==='rain'?Math.round(before%length*1000)/1000:0;
-    return Array.from({length:steady?Math.ceil((skip+e.duration)/length-1e-6):1},(_,i)=>{const from=Math.max(0,i*length-skip),offset=i?0:skip||variant;return {id:`${shotId}-${e.id}${i?'-'+i:''}`,kind:'sound',subjectId:'',src:choice.assetId,start:e.start+from,duration:Math.min(length-offset,e.duration-from),gain,offset};});
+    return Array.from({length:steady?Math.ceil((skip+e.duration)/length-1e-6):1},(_,i)=>{const from=Math.max(0,i*length-skip),offset=i?0:skip||variant;return {id:`${shotId}-${e.id}${i?'-'+i:''}`,kind:'sound',subjectId:'',src:choice.assetId,start:e.start+from,duration:Math.min(i?length:length-skip,e.duration-from),gain,offset};});
   });
 }
