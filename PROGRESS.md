@@ -1,3 +1,18 @@
+## 2026-12-29: Fixes from the whole-repo audit, part 1 (merged 2026-12-29)
+
+- The studio's state reply leaves out the stick designs of the approved plan the review compares (about 12 MB less for a long project). The server keeps them.
+- The Audio Clone page asks for names only (`/api/project-list`), not the whole state (60 MB for 17 projects).
+- `stick3d-cutout` "animal body" test compared a whole-picture box that the floor and light change. It now compares the figures' outlines. Finding: with a clean measure, an animal's torso is the same size as a person's in the 3D cut-out, so animals are not wider yet.
+- Finding: Edge voice lines failed ("did not answer") because the app itself froze for 5 to 25 seconds at a time, so connecting to the service ran out of time. Repeated freezes in a small test gave the same failure.
+- The freezes: every refresh parsed every long plan several times and walked through all saved versions (hundreds of MB), and a changed project copied the whole plan, drawings included, once for every shot.
+- Now: one plan version is parsed once and shared (`app/server/creative/plan-cache.mjs`, read only), two indexes answer the version lists, drawings are not copied for each shot, and a take that waits for review no longer makes every shot be worked out again.
+- Pages that ask at the same moment share one answer, and it is compressed off the main thread.
+- How loud each recording is, is kept in `workspace/loudness.json`. The first start after this update measures all recordings once (up to 20 seconds).
+- Measured on a copy of the real data, longest freeze: first refresh after a start 81 s before, 7 s now; normal refresh 3.8 to 5 s before, 0.3 to 0.7 s now; after a real change 1.5 s. The project data in the replies is identical. Under heavy page load 8 of 8 real Edge lines were recorded.
+- A failed Edge line now says why (took too long to connect, refused, cut, no internet), without the line's text.
+- Not done: creative history keeps full copies of the drawings (about 780 MB here), and `app/server/sequence/production.mjs` is not split.
+- Pre-existing on main: `tests/api.test.mjs` 4 failures (media replacement, startup restore, project deletion).
+
 ## 2026-12-29: Three camera moves in the two 3D styles (merged 2026-12-29)
 
 - Cinematic Cartoon 3D and Storybook Cartoon 3D only. Other styles, and shots without a move, are drawn exactly as before.

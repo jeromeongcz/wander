@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {loudness} from '../app/server/audio/envelope.mjs';
+import {loudness,warmLoudness} from '../app/server/audio/envelope.mjs';
 import {actorPose} from '../app/shared/stick/motion.mjs';
 
 const actors=[{id:'a',x:0,scale:1,seed:1},{id:'b',x:2,scale:1,seed:2}];
@@ -19,6 +19,18 @@ test('the mouth follows the recording, for the speaker only, from the trimmed st
   assert.equal(talk(cue,.5),0);assert.ok(talk(cue,1.5)>.2);assert.equal(talk(cue,2.5),0);
   assert.equal(talk(cue,1.5,'b'),0);
   assert.ok(loudness(file,{trimStart:1,duration:1})[0]>0);
+});
+test('recordings measured at a start give the same mouth movement, are kept for the next start, and a missing one is still reported',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'wanderer-warm-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const wav=join(dir,'a'),copy=join(dir,'b'),kept=join(dir,'loudness.json'),gone=join(dir,'gone');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=300:sample_rate=48000:duration=1','-f','wav',wav]);await writeFile(copy,await readFile(wav));
+  await warmLoudness([wav,gone].map(path=>({path,trimStart:0,duration:1})),kept,new AbortController().signal);
+  const saved=JSON.parse(await readFile(kept,'utf8'));assert.deepEqual(Object.keys(saved),['a|0|1']);
+  assert.deepEqual(saved['a|0|1'],loudness(copy,{trimStart:0,duration:1}));
+  // The next start uses what was kept and does not measure again.
+  await writeFile(kept,JSON.stringify({'b|0|2':[.5],'gone|0|1':[.5]}));
+  await warmLoudness([copy,gone].map((path,i)=>({path,trimStart:0,duration:2-i})),kept,new AbortController().signal);
+  assert.deepEqual(loudness(copy,{trimStart:0,duration:2}),[.5]);assert.throws(()=>loudness(gone,{trimStart:0,duration:1}),/gone/);
 });
 test('without a recording the mouth moves for the length of the line',()=>{
   assert.ok(talk({speaker:'a',start:1,duration:1},1.5)>0);assert.equal(talk({speaker:'a',start:1,duration:1},2.5),0);

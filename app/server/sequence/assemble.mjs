@@ -25,8 +25,9 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null}={}){
-  const source=structuredClone(draft);
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null,castNotes={}}={}){
+  // The drawings are only read here. They are most of a long plan, and this runs once for every shot, so they are not copied.
+  const {stickDesigns,...plain}=draft,source={...structuredClone(plain),stickDesigns};
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));
   if(!selected.size)fail('Select a valid shot or scene.');
@@ -174,7 +175,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   }
   const timeline=assembleShots(source,prepared,{fps});
   // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
-  const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?peopleOf(style,source.characters):null;
+  const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castNotes.described??=castHints(source.characters),people=drawsPeople(style)?castNotes.people??=peopleOf(style,source.characters):null;
   // The place the shot is really in, by name, and the story's own words about how busy it is.
   const strangersIn=shot=>{const scene=sceneOf.get(shot.id);return strangersFor((all.models??[]).find(m=>m.id===shot.stage.place)?.name??scene?.environment,shot.title,shot.fields?.Objective,scene?.beat);};
   // Every place has a table of its own; the scene's place is meant when a shot names none.
