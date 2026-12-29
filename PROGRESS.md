@@ -1,3 +1,10 @@
+## 2026-12-29: Longer lengths and an automatic length in Creative Studio (merged 2026-12-29)
+
+- Format → Length now lists 6, 7, 8, 9 and 10 minutes too.
+- "Automatic (depends on the story)" lets the AI choose the length while it writes the script, up to 10 minutes. The video is then as long as its scenes add up to, also after a scene is edited or a new script is written (`autoLength`, `storyLength` in `schema.mjs`). A fixed or custom length must still match exactly. New videos still start at 30 seconds.
+- Create with AI says "as long as the story needs" until there is a script. Its number of AI requests is then a guess from about 12 scenes, so a long story can stop and ask for more.
+- New server tests with a stand-in for the AI, the browser test of Length at phone and computer size, and 164 related tests pass. Not tried with a real AI.
+
 ## 2026-12-29: A custom length in Creative Studio (merged 2026-12-29)
 
 - Format → Length has "Custom length" at the end of the list, with a box for minutes and one for seconds. Any whole number of seconds from 3 seconds to 10 minutes can be used, the limit the server already had.

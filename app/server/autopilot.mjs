@@ -82,13 +82,13 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       :!project.premise.trim()&&!c.draft?'Write the idea first: open the project and add it to the brief.'
       :factualKinds.has(project.kind)?'This kind of video states facts, so a person has to check its sources. Create it step by step.'
       :c.draft&&!c.draft.stagedPlanning?'This project was planned in the older way. Create it step by step.':'';
-    const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
+    const scenes=c.draft?.scenes.length||c.config.sceneCount||(c.config.autoLength?12:Math.max(3,Math.min(24,Math.round(c.config.duration/12))));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
     const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
     const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
     const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
-    return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
+    return {problem,route,scenes,seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
   const save=(ctx,values)=>{

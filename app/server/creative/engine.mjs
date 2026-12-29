@@ -33,7 +33,7 @@ import { inspectProduction } from '../../shared/creative-review.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { guardVisual, targetedRefinement, validateProduction } from './production.mjs';
 import { CreativeError, throwValidation, providers, createProviders } from './providers.mjs';
-import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, sourcesSchema, configDefault, factualKinds, planSchema, sequencePlanSchema, processes, sceneSchema, settingsInput, validatePlan, validateScene } from './schema.mjs';
+import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, sourcesSchema, configDefault, factualKinds, planSchema, sequencePlanSchema, processes, sceneSchema, settingsInput, storyLength, validatePlan, validateScene } from './schema.mjs';
 
 // The project as the script AI is told about it. The saved notes never change.
 const scriptProject=(p,leaveOut)=>leaveOut===true?{...p,premise:splitShotNotes(p.premise).rest}:p;
@@ -209,6 +209,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       {config:configDefault,draft:null,approved:null,version:0};
   };
   function persist(id,c){
+    c={...c,config:storyLength(c.config,c.draft?.scenes)};
     run(`INSERT INTO creative_plans VALUES (?,?,?,?,?)
       ON CONFLICT(project_id) DO UPDATE SET config=excluded.config,draft=excluded.draft,approved=excluded.approved,version=excluded.version`,
       id,stringify(c.config),c.draft?stringify(c.draft):null,c.approved,c.version);
@@ -1130,7 +1131,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           const fullPlan=schema===planSchema||schema===sequencePlanSchema;
           const responseSchema=!continued&&(fullPlan||schema===narrativeSchema)
             ?{...schema,properties:{...schema.properties,scenes:{...schema.properties.scenes,
-              ...(c.config.sceneCount>0?{minItems:c.config.sceneCount}:{}),maxItems:c.config.sceneCount||Math.min(24,c.config.duration)}}}:schema;
+              ...(c.config.sceneCount>0?{minItems:c.config.sceneCount}:{}),maxItems:c.config.sceneCount||(c.config.autoLength?24:Math.min(24,c.config.duration))}}}:schema;
           // A staged request already has bounded schema arrays and prompt size. Apply
           // an explicit output cap only to the provider that supports it.
           const outputBudget=stage&&route.provider==='OpenRouter Free'?(stage==='scene-shots'?12000:8000):null;

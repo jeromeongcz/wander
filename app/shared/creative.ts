@@ -7,7 +7,7 @@ export type Route={provider:Provider;model:string;reasoning:string};
 export type Routes={default:Route|null;overrides:Record<string,Route>};
 export type ModelOption={id:string;label:string;reasoning:string[]};
 export type Source={id:string;title:string;url:string;excerpt:string;verified:boolean};
-export type CreativeConfig={genre:string[];style:string;duration:number;language:string;quality:string;
+export type CreativeConfig={genre:string[];style:string;duration:number;/** The scenes of the script set the duration. */autoLength?:boolean;language:string;quality:string;
   visualTheme?:string;renderingStyle?:RenderingStyle;world3d?:string|null;generation?:GenerationPreferences;motionPlanning?:MotionPlanning;mode:string;dialogue:boolean;captions:boolean;sceneCount:number;shotsPerScene?:number;minActionsPerShot?:number;sources:Source[];details?:BriefDetails};
 export type Profile={name:string;description:string;identity?:Identity};
 export type Shot={title:string;seconds:number;beat:string;narration:string;dialogue:{speaker:string;line:string}[];
