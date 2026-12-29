@@ -1,3 +1,4 @@
+import {readVersion} from './saved-versions.mjs';
 // A long plan is over 10 MB of JSON and every refresh of every open page asks for it several times, so each version is parsed once and shared.
 const stores=new WeakMap(),baselines=new WeakMap();
 const mapOf=(maps,store)=>maps.get(store)??maps.set(store,new Map()).get(store);
@@ -22,7 +23,7 @@ export function sharedApproved(store,id,before){
   const kept=mapOf(baselines,store),{size}=store.get('SELECT octet_length(draft) AS size FROM creative_history WHERE project_id=? AND version=?',id,version);
   const key=[version,size].join(':'),known=kept.get(id);
   if(known?.key===key)return known.draft;
-  const draft=JSON.parse(store.get('SELECT draft FROM creative_history WHERE project_id=? AND version=?',id,version).draft);
+  const draft=readVersion(store,id,store.get('SELECT draft FROM creative_history WHERE project_id=? AND version=?',id,version).draft);
   kept.delete(id);kept.set(id,{key,draft});if(kept.size>4)kept.delete(kept.keys().next().value);
   return draft;
 }

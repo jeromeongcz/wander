@@ -1,3 +1,13 @@
+## 2026-12-29: Saved plan versions store each drawing once (merged 2026-12-29)
+
+- Every saved version of a plan kept its own copy of all place drawings: 728 of 782 MB of history here, for 28 MB of different drawings.
+- Now each different drawing is stored once for a project (`creative_history_drawings`), and a version names the ones it uses (`app/server/creative/saved-versions.mjs`). Versions that still hold their drawings read the same.
+- The first start copies the database once to `workspace/db-backups/before-smaller-history.sqlite`, then changes old versions one by one, each only when it reads back exactly the same. On a full disk it is skipped and the app still starts.
+- Measured on a copy of the real data: database 1,039 MB to 345 MB, all 390 versions identical, first start 63 s once, later starts about 1 s. The safety copy (1,039 MB) stays until it is deleted by hand.
+- Restoring a version, project packages (also older ones) and deleting a project handle the drawings.
+- Found, not fixed: a complete backup of this data is refused, on main too. The records were too large (975 MiB, the limit is 400; now 325), and single long plans exceed the 500,000 value scan limit in `transfers/records.mjs`. That second limit still stops it, and also the export of a long project.
+- Pre-existing on main (Windows): `tests/retire-generation.test.mjs` 4 failures, a busy file while cleaning up.
+
 ## 2026-12-29: Fixes from the whole-repo audit, part 1 (merged 2026-12-29)
 
 - The studio's state reply leaves out the stick designs of the approved plan the review compares (about 12 MB less for a long project). The server keeps them.

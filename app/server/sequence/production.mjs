@@ -9,6 +9,7 @@ import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {isBook} from '../../shared/stick/treatment.mjs';
+import {readVersion} from '../creative/saved-versions.mjs';
 import {loudness,warmLoudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
@@ -400,8 +401,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // fingerprint; only exact historical recipes are eligible for reuse.
     const currentKeys=new Set(plan.assets.map(a=>a.fingerprint));
     if(plan.assets.some(a=>a.fullFrame&&!a.assetId)&&stored.some(row=>row.approved&&!currentKeys.has(row.fingerprint))){
-      const snapshots=all('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL ORDER BY version DESC LIMIT 30',id).flatMap(row=>{
-        try{return [JSON.parse(row.draft)];}catch{return [];}
+      const seen=new Map(),snapshots=all('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL ORDER BY version DESC LIMIT 30',id).flatMap(row=>{
+        try{return [readVersion(store,id,row.draft,seen)];}catch{return [];}
       });
       const historicalPoses=historicalPoseVariants(snapshots),historicalPositions=historicalStatePositions(snapshots);
       if(historicalPoses.size||historicalPositions.size)plan=planAssets(draft,{...options,historicalPoses,historicalPositions});
