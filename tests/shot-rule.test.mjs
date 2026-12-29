@@ -7,7 +7,7 @@ import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 const project={title:'T',kind:'Folklore',format:'16:9',premise:'p'};
 const ask=extra=>buildPrompt(project,{...configDefault,...extra},null,null,'',null);
 test('AI plans are asked for several shots per scene and full-frame states for meaningful movement',()=>{
-  assert.match(ask(),/normally 2 or 3/);
+  assert.match(ask(),/several shots, as many as the scene needs/);
   assert.match(ask({shotsPerScene:3}),/Give every scene 3 shots/);
   const sequencePrompt=ask({details:{research:'disabled',fields:{'Production plan format':'Sequences'}}});
   assert.match(sequencePrompt,/Use method "static" with one image when the shot has no meaningful visual change/);

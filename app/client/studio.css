@@ -1657,7 +1657,6 @@ button.tool-button{border-radius:var(--radius-control)}
 :is(.creative-planner,.sequence-production-panel) :is(.brief-card,.vi-group,.scene-detail,.review-hero,.scene-assets-gallery,.sequence-scope-card,.seq-frames,details.brief-adv){border-radius:var(--radius-section)}
 :is(.creative-planner,.sequence-production-panel) :is(details.vi-card,details.brief-group,.shot-summary){border-radius:var(--radius-card)}
 :is(.creative-planner,.sequence-production-panel) :is(.vi-group,.scene-detail,.review-hero,.scene-assets-gallery,.sequence-scope-card){padding:16px}
-.brief-readonly{display:grid;gap:4px;font-size:13px}
 
 /* Disclosures: one boxed row with the same chevron everywhere. */
 :where(.creative-planner,.sequence-production-panel) details:is(:not([class]),.soft-details,.form){border:1px solid var(--border);border-radius:var(--radius-card);padding:10px 12px;min-width:0}
