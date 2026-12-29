@@ -3,7 +3,8 @@ import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/capti
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
-import {dropLevel,isStale,setLevel,wakeAudio} from '../audio-level.ts';
+import {dropLevel,isStale,playsFromMemory,setLevel,wakeAudio} from '../audio-level.ts';
+import {createPhoneSounds,type Wanted} from './phone-sounds.ts';
 import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize,Download} from 'lucide-react';
 import './sequence-player.css';
 import {useEffect,useRef,useState} from 'react';
@@ -95,11 +96,13 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const audio=useRef(new Map<string,HTMLAudioElement>());
   // Set when a sound says it plays but does not move on; the picture then stops waiting for it.
   const silent=useRef(false);
-  // An iPhone plays only a sound that was itself started or loaded in a tap. The tap on Play readies these empty ones, and every sound that comes due later uses one of them, again and again.
+  const phone=useRef<ReturnType<typeof createPhoneSounds>>(undefined);phone.current??=createPhoneSounds(message=>setFullscreenError(message));
+  // Such a browser plays only a sound that was itself started or loaded in a tap. The tap on Play readies these empty ones, and every sound that comes due later uses one of them, again and again.
   // shortcut: 48 at a time, the busiest saved video needs 28; raise it when a shot is laid over with more.
   const spare=useRef<HTMLAudioElement[]>([]),refused=useRef(new Set<HTMLAudioElement>()),allowed=useRef(new WeakSet<HTMLAudioElement>());
   const release=(key:string,node:HTMLAudioElement)=>{node.pause();audio.current.delete(key);if(refused.current.delete(node))allowed.current.delete(node);node.removeAttribute('src');node.load();if(isStale(node))dropLevel(node);else spare.current.push(node);};
   const readySounds=()=>{
+    if(playsFromMemory()){phone.current!.retry();return;}
     for(const [key,node] of audio.current)if(isStale(node)||refused.current.has(node))release(key,node);
     spare.current=spare.current.filter(node=>{if(isStale(node))dropLevel(node);return !isStale(node);});
     while(spare.current.length+audio.current.size<48)spare.current.push(new Audio());
@@ -160,9 +163,11 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     // The sounds due now, each with the moment on the timeline where its file would begin.
     let due:{node:HTMLAudioElement;zero:number}[]=[],lead:HTMLAudioElement|undefined,heldSince=0,beat={node:undefined as HTMLAudioElement|undefined,time:0,at:0};
     const placed=new WeakSet<HTMLAudioElement>();
-    const pauseAudio=()=>{due=[];for(const node of activeAudio.values())node.pause();};
+    const own=phone.current!;let wanted:Wanted[]=[];
+    const pauseAudio=()=>{own.stop();due=[];for(const node of activeAudio.values())node.pause();};
     /** Where the picture belongs. Moving a sound while it plays is heard as stutter, so the picture waits for it or catches up with it. */
     const follow=(now:number,expected:number)=>{
+      if(playsFromMemory())return own.follow(now,time.current,expected);
       if(silent.current)return expected;
       const running=due.filter(({node})=>!node.paused&&!node.seeking&&node.readyState>=3&&placed.has(node)&&!startingAudio.has(node));
       const first=running.find(q=>q.node===lead)??running[0];lead=first?.node;
@@ -177,8 +182,9 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       return Math.abs(heard-expected)<=.06?expected:Math.max(time.current,heard);
     };
     /** One sound at its place in the file. `on` false only fetches it and moves it to its first moment, so it starts on time. */
-    const sound=(used:Set<string>,key:string,src:string,offset:number,t:number,volume:number,on=true)=>{
-      used.add(key);let node=activeAudio.get(key);
+    const sound=(used:Set<string>,key:string,src:string,offset:number,t:number,volume:number,seconds:number,on=true,wait=0)=>{
+      used.add(key);if(playsFromMemory()){wanted.push({key,src,start:t+wait,offset,seconds,volume,on});return;}
+      let node=activeAudio.get(key);
       if(!node){node=spare.current.pop()??new Audio();node.preload='auto';node.src=src;placed.delete(node);activeAudio.set(key,node);}
       if(!on)node.pause();
       if(on&&node.ended&&offset>node.duration-.4)return;
@@ -201,6 +207,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     };
     const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};
     const render=(now:number)=>{
+      // The video has 30 pictures a second; drawing more only heats a phone.
+      if(playing.current&&last&&now-last<30){raf=requestAnimationFrame(render);return;}
       const advancing=playing.current&&last&&!waiting;
       const expected=time.current+(advancing?Math.min(.5,(now-last)/1000)*settings.current.speed:0),elapsed=advancing&&!jumped.current?follow(now,expected):expected;
       if(playing.current&&settings.current.loop&&elapsed>=data.seconds)jumped.current=true;
@@ -273,21 +281,22 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           drawCaptionAt(ctx,w,h,shot.cues,shown,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,shown));
           if(shot.teaser){ctx.fillStyle='rgba(0,0,0,'+teaserFade(shot.seconds,local)+')';ctx.fillRect(0,0,w,h);}
         }
-        const used=new Set<string>();due=[];
+        const used=new Set<string>();due=[];wanted=[];
         for(const [i,track] of shot.audio.entries()){
           if(next>=data.seconds||local<track.start||local>=track.start+track.duration)continue;
-          const offset=track.offset+local-track.start;sound(used,shot.id+':'+i,media(track.src),offset,t,track.gain*cueEnvelopeGain(track.fade,offset));
+          const offset=track.offset+local-track.start;sound(used,shot.id+':'+i,media(track.src),offset,t,track.gain*cueEnvelopeGain(track.fade,offset),track.start+track.duration-local);
         }
         // Project sound: scene sound, music, and Audio Mixing placements with the fades the export cuts from the same numbers.
         const master=data.master;
         for(const track of [...(master?.sceneCues??[]).map((q,i)=>({...q,key:'master:scene:'+i,fade:undefined})),...beds.map(bed=>({...bed,volume:bed.volumeAt(t)})),...(master?.mix??[]).map(q=>({...q,key:'mix:'+q.placementId}))]){
           const soon=t<track.start&&track.start-t<8,on=next<data.seconds&&t>=track.start&&t<track.start+track.duration;if(!soon&&!on)continue;
-          const offset=track.mediaStart+Math.max(0,t-track.start);sound(used,track.key,track.src,offset,t,track.volume*cueEnvelopeGain(track.fade,offset),on);
+          const offset=track.mediaStart+Math.max(0,t-track.start);sound(used,track.key,track.src,offset,t,track.volume*cueEnvelopeGain(track.fade,offset),track.start+track.duration-Math.max(t,track.start),on,Math.max(0,track.start-t));
         }
         // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late.
         for(const q of data.shots)if(q.playEnd>t&&q.playStart<t+8)for(const [i,track] of q.audio.entries()){
-          const wait=q.playStart+track.start-t;if(track.duration>0&&wait>0&&wait<8&&!used.has(q.id+':'+i))sound(used,q.id+':'+i,media(track.src),track.offset,t,track.gain,false);
+          const wait=q.playStart+track.start-t;if(track.duration>0&&wait>0&&wait<8&&!used.has(q.id+':'+i))sound(used,q.id+':'+i,media(track.src),track.offset,t,track.gain*cueEnvelopeGain(track.fade,track.offset),track.duration,false,wait);
         }
+        if(playsFromMemory())own.play(wanted,t,settings.current.speed,playing.current,jumped.current);
         jumped.current=false;
         for(const [key,node] of activeAudio)if(!used.has(key))release(key,node);
         if(!lastText||now-lastText>70||next>=data.seconds){
@@ -324,7 +333,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>:<input className="sequence-preview-seek" type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current){wakeAudio(silent.current);silent.current=false;setFullscreenError('');readySounds();}if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current){wakeAudio(silent.current||phone.current!.isSilent());silent.current=false;setFullscreenError('');readySounds();}if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}

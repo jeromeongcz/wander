@@ -24,6 +24,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
     // It also plays a sound only when that very sound was started or loaded inside a tap.
     const P=HTMLMediaElement.prototype,free=new WeakSet(),tap=el=>{if(window.event?.type==='click')free.add(el);return free.has(el);};
     for(const name of ['play','load']){const own=P[name];P[name]=function(){return tap(this)||name==='load'?own.call(this):Promise.reject(new DOMException('not in a tap','NotAllowedError'));};}
+    const begin=AudioBufferSourceNode.prototype.start;window.__starts=0;AudioBufferSourceNode.prototype.start=function(...a){window.__starts++;return begin.apply(this,a);};
     window.__loud=()=>window.__levels.map(({gain,meter,ctx})=>{const d=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(d);return {gain:+gain.gain.value.toFixed(3),heard:Math.sqrt(d.reduce((n,v)=>n+v*v,0)/d.length),state:ctx.state};});
   });
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
@@ -74,20 +75,23 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   await card.getByRole('button',{name:'Add / upload music'}).scrollIntoViewIfNeeded();
   await card.getByRole('button',{name:'Preview the mix'}).click();await page.locator('[aria-label="Sequence preview"]').waitFor();
   await page.waitForFunction(()=>!document.querySelector('[aria-label="Sequence preview"] button[aria-label="Play"]')?.disabled,null,{timeout:30_000});
+  // An iPhone plays them from memory, on one sound path; elsewhere each has a player of its own.
+  const fourPlay=()=>page.waitForFunction(iphone=>(iphone?window.__loud().filter(p=>p.heard>.0005):window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1)).length>=4,iphone,{timeout:20_000});
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
-  await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
+  await fourPlay();
   if(!iphone)assert.ok(await page.evaluate(()=>window.__made.some(a=>!a.paused&&a.volume===.25)),'the changed volume is used');
   else{
   await page.waitForFunction(()=>window.__loud().filter(p=>p.heard>.0005).length>=4,null,{timeout:5_000}).catch(()=>{});
   const loud=await page.evaluate(()=>window.__loud());assert.ok(loud.filter(p=>p.heard>.0005).length>=4,'all four are heard together: '+JSON.stringify(loud));assert.ok(loud.every(p=>p.state==='running'));
-  const quarter=loud.find(p=>p.gain===.25);assert.ok(quarter,'the changed volume is used on an iPhone too: '+JSON.stringify(loud));assert.ok(quarter.heard<.6*.25,'and it is really quieter');
+  assert.equal(await page.evaluate(()=>window.__made.filter(a=>/api\/assets/.test(a.src)&&!a.paused).length),0,'no separate players on an iPhone');assert.equal(await page.evaluate(()=>window.__starts),20,'the four and sixteen footsteps, each started once');
+  const quarter=loud.find(p=>Math.abs(p.gain-.25)<.002);assert.ok(quarter,'the changed volume is used on an iPhone too: '+JSON.stringify(loud));assert.ok(quarter.heard<.6*.25,'and it is really quieter');
   }
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
 
   // Play at the end starts over: every sound is then made after the tap.
   await page.getByLabel('Preview position').evaluate(e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,e.max);e.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForTimeout(500);
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
-  await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
+  await fourPlay();
   assert.equal(await page.getByText(/could not play/).count(),0);await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
 
   // A slow phone draws only four pictures a second. The picture follows the sound; the sound is never pulled back to it, which is heard as stutter.
