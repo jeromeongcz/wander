@@ -1,6 +1,6 @@
 import './helpers/native-render-diagnostics.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';import {join} from 'node:path';import {DatabaseSync} from 'node:sqlite';
-import {transferAppHarness} from './helpers/transfers-app.mjs';import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';import {until,job} from './helpers/app-fixtures.mjs';
+import {transferAppHarness} from './helpers/transfers-app.mjs';import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';import {until,job} from './helpers/app-fixtures.mjs';import {passVideoCheck} from './helpers/pass-video-check.mjs';
 async function complete(f,id){await until(async()=>{const row=await job(f,id);if(row?.state==='failed')assert.fail(row.detail);return row?.state==='completed';},'transfer',10000);return (await f.get('/transfers/'+id+'/result')).body.result;}
 test('an approved production project retains creative and frame approval fingerprints after portable import', {timeout:process.env.WANDERHUB_TRANSFER_NATIVE_ACCEPTANCE==='1'?180000:30000},async t=>{
  const app=await transferAppHarness(t),from=await app(),to=await app(),fixture=await sequenceControlFixture(from,{fullFrame:true,distinct:true});
@@ -25,6 +25,9 @@ test('an approved production project retains creative and frame approval fingerp
  const restored=await to.get(scope);assert.equal(restored.status,200);assert.deepEqual(restored.body.approvals, (await from.get(scope)).body.approvals);
  const continued=await to.post(scope+'/preview',{all:true,fps:30});assert.equal(continued.status,200,JSON.stringify(continued.body));assert.deepEqual(continued.body.reviewVersions,preview.body.reviewVersions,'same reviewed versions after import');
  if(process.env.WANDERHUB_TRANSFER_NATIVE_ACCEPTANCE==='1'){
+  // Another computer has not seen this video yet, so it is checked there first.
+  const early=await to.post('/projects/'+fixture.id+'/export',{resolution:'720p',fps:30,quality:'draft',captions:'off',transition:'Cut',sceneId:null});assert.equal(early.status,409);assert.match(early.body.error,/not passed Check video/);
+  await passVideoCheck((path,body)=>body?to.post(path,body):to.get(path),fixture.id);
   const render=await to.post('/projects/'+fixture.id+'/export',{resolution:'720p',fps:30,quality:'draft',captions:'off',transition:'Cut',sceneId:null});assert.equal(render.status,202,JSON.stringify(render.body));await until(async()=>{const row=await job(to,render.body.id);if(row?.state==='failed')assert.fail(row.detail);return row?.state==='completed';},'native restored render',120000);const stat=await import('node:fs/promises').then(fs=>fs.stat(join(to.dir,'exports',render.body.id+'.mp4')));assert.ok(stat.size>0);const {execFile}=await import('node:child_process');const {promisify}=await import('node:util');const file=join(to.dir,'exports',render.body.id+'.mp4');const checked=JSON.parse((await promisify(execFile)('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file])).stdout);assert.ok(checked.streams.some(s=>s.codec_type==='video'&&s.width===1280&&s.height===720));assert.ok(Number(checked.format.duration)>0);if(process.env.TRANSFER_NATIVE_OUTPUT){await mkdir(process.env.TRANSFER_NATIVE_OUTPUT,{recursive:true});await copyFile(file,join(process.env.TRANSFER_NATIVE_OUTPUT,'restored-project.mp4'));await writeFile(join(process.env.TRANSFER_NATIVE_OUTPUT,'probe.json'),JSON.stringify(checked,null,2));}
  }
 });

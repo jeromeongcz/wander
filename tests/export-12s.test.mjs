@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {join} from 'node:path';
 import {app,until,job} from './helpers/app-fixtures.mjs';
+import {passVideoCheck} from './helpers/pass-video-check.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {probe} from '../app/server/export/native.mjs';
 
@@ -19,6 +20,7 @@ test('the 12-second scene exports natively with the preview timing, history and 
   assert.equal(shots.status,200,JSON.stringify(shots.body).slice(0,300));
   const composed=await f.post(`/projects/${setup.id}/compose/approve`,{fps});
   assert.equal(composed.status,200,JSON.stringify(composed.body).slice(0,300));
+  await passVideoCheck((path,body)=>body?f.post(path,body):f.get(path),setup.id);
   const started=await f.post(`/projects/${setup.id}/export`,{sceneId:null,resolution:'720p',fps,quality:'draft',captions:'off',transition:'Cut'});
   assert.equal(started.status,202,JSON.stringify(started.body).slice(0,300));
   await until(async()=>{const j=await job(f,started.body.id);if(j&&['failed','interrupted','cancelled'].includes(j.state))assert.fail(JSON.stringify(j));return j?.state==='completed';},'Native 12-second export',240000);

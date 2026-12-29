@@ -127,6 +127,29 @@ test('nothing is exported while Check video does not pass; what a person keeps i
   assert.match(first.run.detail,/Not exported: 1 thing needs you. “First”: The pot is bigger than the house. Open Check video in Video Production/);assert.equal(first.store.get('SELECT step FROM projects').step,2,'the project opens where it can be fixed');
   // Stopping before the export is no way around it.
   assert.equal((await first.go({stopBeforeExport:true})).run.state,'stopped');
-  assert.throws(()=>first.auto.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.keep('nobody',[]),/not found/);
-  first.auto.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
+  assert.throws(()=>first.auto.videoCheck.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.videoCheck.keep('nobody',[]),/not found/);
+  first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
+});
+test('what somebody kept is asked about again after the shot changed, and choices saved before still count',async t=>{
+  const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},p=await project(t,{watched:()=>[big]}),check=p.auto.videoCheck;
+  p.store.run('INSERT OR REPLACE INTO video_check_kept VALUES(?,?)','p',JSON.stringify(['q '+big.text]));assert.deepEqual(check.kept('p'),['q '+big.text]);
+  const before=p.stages.q;p.stages.q={environment:'sea',props:[{model:'other',scale:9}]};assert.deepEqual(check.kept('p'),[]);
+  const changed=await p.go({});assert.equal(changed.run.state,'stopped');assert.match(changed.run.detail,/pot is bigger/);assert.equal(changed.seen.renders,0);
+  if(before)p.stages.q=before;else delete p.stages.q;assert.deepEqual(check.kept('p'),['q '+big.text],'the shot as it was is still meant');
+});
+test('the AI leaves alone what somebody kept',async t=>{
+  let on=false;const look=()=>({route:{provider:'Codex'},scenes:on?[{sceneId:'s',shotIds:['q'],current:true,shots:[{problems:[{check:'action',what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]:[]});
+  const p=await project(t,{look,choice:{stopBeforeExport:true}});p.auto.videoCheck.keep('p',['q Mira stands still. Try: Make Mira walk.']);on=true;
+  const next=await p.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.asked.length,0);
+});
+test('Export the video only exports: it asks no AI, changes nothing, and looks again only when something changed',async t=>{
+  const p=await project(t,{choice:{stopBeforeExport:true}}),music=p.seen.music,looked=p.seen.page.length,shot=JSON.stringify(p.stages);
+  const out=await p.go({exportOnly:true,budget:undefined});assert.equal(out.run.state,'completed',out.run.detail);assert.ok(out.run.exportId&&out.run.exportOnly);assert.equal(out.seen.renders,1);
+  assert.deepEqual([out.seen.asked.length,out.seen.music-music,out.seen.page.length-looked,JSON.stringify(out.stages)===shot],[0,0,0,true]);assert.match(out.said,/Nothing changed since Check video passed/);
+  p.stages.q={environment:'sea'};const again=await p.go({exportOnly:true});assert.equal(again.run.state,'completed',again.run.detail);assert.ok(again.seen.page.length>looked,'a changed video is looked at first');
+});
+test('an export that finds something stops and says so, without putting it right by itself',async t=>{
+  let wrong=[];const p=await project(t,{watched:()=>wrong,choice:{stopBeforeExport:true}});wrong=[{line:'size',shotId:'q',text:'The pot is bigger than the house.'}];p.stages.q={environment:'sea'};
+  const out=await p.go({exportOnly:true});assert.equal(out.run.state,'stopped');assert.match(out.run.detail,/Not exported: 1 thing needs you.*press Export the video/s);assert.deepEqual([out.seen.renders,out.seen.asked.length,out.run.exportOnly],[0,0,true]);assert.deepEqual(p.stages.q,{environment:'sea'});
+  assert.throws(()=>p.auto.start('p',{exportOnly:true}),/Confirm/);assert.throws(()=>p.auto.start('p',{confirm:true,exportOnly:'yes'}),/Choose whether/);
 });

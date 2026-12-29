@@ -1,3 +1,12 @@
+## 2026-12-29: A safer last step before the export (merged 2026-12-29)
+
+- From a review by Codex, checked against the code; the second point was found while checking.
+- Projects → "Export the video" and "Export again" only export. They ask no AI and change nothing. When the video changed since Check video passed, it is checked first; what is wrong is said and nothing is exported. "Let the AI fix it" starts the full run. Before, the button ran every step again and could change the reviewed video.
+- Create with AI and "Trim silent time" leave alone what somebody marked "Keep as it is".
+- "Keep as it is" belongs to the shot's picture and length. A change by hand or by the AI asks again; the app's own small fixes carry the choice along. Choices saved before count for the shot as it is now.
+- The server remembers which version passed Check video (`video-check.mjs`, table `video_check_passed`) and refuses the export of a whole video without it. One scene can still be exported. Every finished project needs one new check before its next export.
+- New tests: `video-check-gate`, `browser-export-only` with a stand-in renderer, and four in `autopilot-repairs`. Related tests pass. Three older tests fail, before this too: one in `facebook`, `timeline`, and "a face the picture never shows" in `browser-autopilot`. Six slow tests that render real videos were updated and not run. No video was exported and no real AI was used.
+
 ## 2026-12-29: Less text in Format and Workflow (merged 2026-12-29)
 
 - Shots per scene: the first choice says "AI decides" only. "Usually 2-3" was out of date; the older plan instruction that still said "normally 2 or 3" now says "as many as the scene needs".

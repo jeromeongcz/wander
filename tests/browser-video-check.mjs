@@ -4,6 +4,7 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {synthAmbience} from '../app/server/audio/engine.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
+import {shotSigns} from '../app/shared/video-check.ts';
 
 for(const [where,viewport] of [['phone',{width:390,height:844}],['computer',{width:1366,height:850}]])test('the video is checked shot by shot and put right, on a '+where,{timeout:120_000},async t=>{
   const good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'good',details:'good',problems:[]};let looks=0,n=0;
@@ -13,7 +14,7 @@ for(const [where,viewport] of [['phone',{width:390,height:844}],['computer',{wid
   const record=async(sequenceId,seconds)=>{const known=new Set((await f.ok('/state')).assets.map(a=>a.id));await send('/scenes/'+local+'/sound/import/effect','audio/wav','take'+n,synthAmbience(seconds+(n++)*.001));
     const sourceId=(await f.ok('/state')).assets.find(a=>!known.has(a.id)&&a.mime==='audio/wav').id,{id}=await f.ok(base+'/audio',{sourceId,sequenceId},202);for(let i=0;i<400&&(await f.ok('/state')).jobs.find(j=>j.id===id)?.state==='running';i++)await new Promise(r=>setTimeout(r,25));};
   for(const a of (await f.ok(base)).audio)if(!a.hasAudio)await record(a.id,2);
-  await f.compose();const before=await stages();assert.equal(await laughs(),0);
+  await f.compose();await f.ok(`/projects/${f.id}/video-check`,{kept:[]});const before=await stages();assert.equal(await laughs(),0);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15_000);const shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:`${process.env.ACCEPT_OUT}/video-check-${where}-${name}.png`});};
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Video Production/}).click();
@@ -43,6 +44,8 @@ for(const [where,viewport] of [['phone',{width:390,height:844}],['computer',{wid
   // One thing is still open, so Publish & Export stays closed until it is fixed or kept. After that it opens, and next time it opens at once.
   assert.ok(await go.isDisabled());await shot('locked');if(!await rows.nth(1).evaluate(e=>e.open))await rows.nth(1).locator('summary').click();await line(1,'Things are the right size: Look again').getByRole('button',{name:'Keep as it is'}).click();await box.getByRole('button',{name:'Show what I kept (3)'}).waitFor();await go.click();
   const steps=page.getByRole('navigation',{name:'Production steps'}),at=name=>page.waitForFunction(name=>document.querySelector('.stepper button[aria-current=step]')?.textContent?.includes(name),name);await at('Publish & Export');await box.waitFor({state:'detached'});
+  // The server knows it too, so the export is not refused for the check.
+  const {passed}=await f.ok(`/projects/${f.id}/video-check`,{passed:[...shotSigns(await f.ok(base)).values()].join()});assert.equal(passed,true);
   await steps.getByRole('button',{name:/Video Production/}).click();await at('Video Production');await steps.getByRole('button',{name:/Publish & Export/}).click();await at('Publish & Export');assert.equal(looks,1);
   
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'nothing runs off the screen');assert.deepEqual(errors,[]);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {join} from 'node:path';
 import {app,until,job} from './helpers/app-fixtures.mjs';
+import {passVideoCheck} from './helpers/pass-video-check.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {multiSpeakerRecording} from './helpers/synthetic-recording.mjs';
 import {analyseFile} from '../app/server/audio/source-analysis.mjs';
@@ -46,6 +47,7 @@ test('an aligned recording plays at the planned times in the export, captions ge
   assert.ok(master.every(c=>!c.src.includes(sourceId)));
   assert.equal((await f.post(`/projects/${setup.id}/sequences/approve-shots`,{expectedVersions:review.body.reviewVersions,fps})).status,200);
   assert.equal((await f.post(`/projects/${setup.id}/compose/approve`,{fps})).status,200);
+  await passVideoCheck((path,body)=>body?f.post(path,body):f.get(path),setup.id);
   const started=await f.post(`/projects/${setup.id}/export`,{sceneId:null,resolution:'720p',fps,quality:'draft',captions:'off',transition:'Cut'});
   assert.equal(started.status,202,JSON.stringify(started.body).slice(0,300));
   await until(async()=>{const j=await job(f,started.body.id);if(j&&['failed','interrupted','cancelled'].includes(j.state))assert.fail(JSON.stringify(j));return j?.state==='completed';},'export',240000);

@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
+import {passVideoCheck} from './helpers/pass-video-check.mjs';
 
 test('the AI picks a teaser, it plays before the story, and it can be changed or turned off',{timeout:300_000},async t=>{
   const asked=[];let answer={shot:99,reason:'x'};
@@ -34,6 +35,7 @@ test('the AI picks a teaser, it plays before the story, and it can be changed or
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 
   await f.ok(`/projects/${f.id}/compose/approve`,{fps:30});
+  await passVideoCheck(f.call,f.id);
   const made=async()=>{const {id}=await f.ok(`/projects/${f.id}/export`,{resolution:'720p',fps:30,quality:'draft',captions:'embedded',transition:'Cut',sceneId:null},202);
     for(let i=0;i<600;i++){const e=(await f.ok('/state')).exports.find(x=>x.id===id);if(e?.state==='completed')return {id,seconds:e.result.seconds};assert.ok(!['failed','cancelled'].includes(e?.state),JSON.stringify(e));await new Promise(r=>setTimeout(r,300));}assert.fail('the export did not finish');};
   const first=await made();assert.equal(first.seconds,10);
