@@ -1,3 +1,9 @@
+## 2026-12-29: A custom length in Creative Studio (merged 2026-12-29)
+
+- Format → Length has "Custom length" at the end of the list, with a box for minutes and one for seconds. Any whole number of seconds from 3 seconds to 10 minutes can be used, the limit the server already had.
+- A length that cannot be used, or that has fewer seconds than scenes, is explained there and the last good length stays. Projects that already had an unusual length show it in the two boxes.
+- A new browser test types, checks, saves and reloads a custom length at phone and computer size. Two older browser tests (`browser-studio-defaults`, `browser-world3d-selectors`) fail, on the version before this too. No AI plan was made with a custom length.
+
 ## 2026-12-29: Sound and lag of the preview on an iPhone (merged 2026-12-29)
 
 - The user's iPhone showed "No sound is coming through" and lagged in the scene "Pag-uwi". That scene has 28 sounds from 9 files, up to 18 of them open at once, each with a player of its own. This is the likely cause of the silence; it could not be proven without the phone.
