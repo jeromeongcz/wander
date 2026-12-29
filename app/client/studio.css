@@ -497,8 +497,7 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .project-card-group .project-title-field label>span{font-size:13px}
 .project-card-group .project-title-field input,.project-card-group .story-notes textarea{width:100%}
 .project-card-group .story-notes{align-content:start}
-.concept-input-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-@media(max-width:720px){.concept-input-row{grid-template-columns:minmax(0,1fr)}}
+.concept-input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .brief-settings{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .project-title-field{padding:14px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--bg) 55%,transparent)}
 @media(max-width:720px){.brief-groups{grid-template-columns:minmax(0,1fr)}}

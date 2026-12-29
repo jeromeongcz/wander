@@ -2,7 +2,7 @@ import {validateStage} from '../../shared/stick/stage.mjs';
 import {cleanDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
-import {creativeTextSafetyMax} from '../../shared/creative-text.ts';
+import {creativeTextSafetyMax,identityDescriptionMax,invalidText} from '../../shared/creative-text.ts';
 import {hasConfirmedStill} from '../../shared/motion-coverage.ts';
 import {validateMotionIntents} from './motion-intent.mjs';
 import {visualStateDescription,visualStateId,stateDirectionAt,staticVisualState} from '../../shared/sequences.ts';
@@ -17,7 +17,7 @@ import { artFields, assetKinds, briefGroups, cameraMoves, identityFields, motion
 
 const bad=message=>{throw new CreativeError(400,message,'validation');};
 const obj=(raw,label)=>{if(!raw||typeof raw!=='object'||Array.isArray(raw))bad('Invalid '+label+'.');return raw;};
-const text=(value,max,label,required=false)=>{if(typeof value!=='string'||value.length>max||value.includes('\0')||(required&&!value.trim()))bad('Invalid '+label+'.');return value.trim();};
+const text=(value,max,label,required=false)=>{if(typeof value!=='string'||value.length>max||value.includes('\0')||(required&&!value.trim()))bad(invalidText(value,max,label));return value.trim();};
 const list=(value,max,label,fn,min=0)=>{if(!Array.isArray(value)||value.length<min||value.length>max)bad('Invalid '+label+'.');return value.map(fn);};
 const pick=(value,choices,label)=>{if(!choices.includes(value))bad('Invalid '+label+'.');return value;};
 const num=(value,min,max,label)=>{if(!Number.isFinite(value)||value<min||value>max)bad('Invalid '+label+'.');return value;};
@@ -104,7 +104,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   if(requireV2&&raw.schemaVersion!==2)bad('The provider did not return a V2 production plan.');
   const upgrade=(profiles,source,kind)=>profiles.map((p,i)=>({...p,identity:source[i]?.identity?identity(source[i].identity,kind,ai):freshIdentity(kind,p.name,namespace)}));
   const characters=upgrade(plan.characters,raw.characters,'character').map(c=>ai&&!baseline?.characters?.some(b=>b.name===c.name||b.identity?.id===c.identity.id)?{...c,identity:{...c.identity,ownGender:true}}:c),environments=upgrade(plan.environments,raw.environments,'environment');
-  const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,600,'prop appearance')}));
+  const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,identityDescriptionMax,'prop appearance')}));
   distinct([...characters.map(x=>x.identity.id),...environments.map(x=>x.identity.id),...props.map(x=>x.id)],'identity');
   const subjectAliases={character:identityAliases(characters,true),object:identityAliases(props,true),environment:identityAliases(environments,true)};
   // An AI answer never replaces the project's designs.

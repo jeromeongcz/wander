@@ -6,6 +6,7 @@ import { artFields, emptyVisual, identityFields, newIdentity, referenceUses } fr
 import { missingAppearance } from '../shared/artwork-planning.ts';
 import type { IdentityKind, PlanHistory, Prop, VisualSpec } from '../shared/creative-v2.ts';
 import type { LibraryEntry } from '../shared/model.ts';
+import { identityDescriptionMax } from '../shared/creative-text.ts';
 import { Fields, ReusePicker, Selection } from './creative-story-v2.tsx';
 import type { RefineTarget } from './creative-story-v2.tsx';
 
@@ -93,7 +94,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
             <div className="vi-body">
             <fieldset className="form" disabled={spec.locked}><legend>{kind} identity</legend>
               <label>Name<input maxLength={70} value={item.name} onChange={e=>update(kind,i,p=>({...p,name:e.target.value}))}/></label>
-              <label>Appearance or description<textarea rows={3} maxLength={600} value={item.description} onChange={e=>update(kind,i,p=>({...p,description:e.target.value}))}/></label>
+              <label>Appearance or description<textarea rows={3} maxLength={identityDescriptionMax} value={item.description} onChange={e=>update(kind,i,p=>({...p,description:e.target.value}))}/></label>
               <VisualFields spec={spec} keys={identityFields[kind]} library={library} change={editSpec}/>
               <details className="soft-details"><summary>Future reference conditioning</summary><Selection label="Planning metadata only" options={referenceUses.map(id=>({id,name:id}))} value={spec.referenceUses} onChange={uses=>update(kind,i,p=>'id' in p?{...p,referenceUses:uses}:{...p,identity:{...spec,referenceUses:uses}})}/></details>
             </fieldset>

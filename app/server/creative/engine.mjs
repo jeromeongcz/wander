@@ -1070,9 +1070,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const continuity=seriesContext(p);
     const work=design&&designWork(c.draft,design,{style:visual.renderingStyle,format:p.format,language:c.config.language});
     const prompt=work?work.prompt:stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
-    // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
+    // The reason the answer before this one was refused, so the AI does not make the same mistake. Not part of the saved request: a retry still matches it.
+    const last=['script','script-missing','script-cutaways'].includes(stage)?get(`SELECT j.state,j.detail,i.spec,r.job AS rejected FROM creative_jobs j JOIN creative_job_inputs i ON i.job_id=j.id
+      LEFT JOIN creative_rejected r ON r.job=j.id WHERE j.project_id=? AND j.process='plan' ORDER BY j.created DESC,j.rowid DESC LIMIT 1`,id):null,lastSpec=parse(last?.spec);
+    const refused=last?.state==='failed'&&last.rejected&&lastSpec?.stage===stage&&lastSpec.version===c.version?'Your previous answer could not be used: '+last.detail+' Write it again so that this does not happen. ':'';
+    // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. So does a request that carries a saved story: half of 28 KB is already the app's own rules. Other prompts keep 28 KB.
     // A change to a full shop shows the AI the whole drawing.
-    if(Buffer.byteLength(prompt)>(repair||stage==='stick-design'?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
+    if(Buffer.byteLength(prompt)>(repair||stage&&stage!=='script'?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
     const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
     // Answers saved before the style directive existed are still reusable, with no new AI request.
@@ -1167,7 +1171,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             if(!selected)throw conflict();
             activeSceneTitle=selected.title;
             const input=scenePlanningPrompt(current.draft,selected,project,current.config);
-            if(Buffer.byteLength(input)>28_000)throw error(400,'Selected scene context is too long. Shorten its production brief.');
+            if(Buffer.byteLength(input)>repairPromptLimit)throw error(400,'Selected scene context is too long. Shorten its production brief.');
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
             run('UPDATE creative_job_inputs SET spec=?,fingerprint=? WHERE job_id=?',stringify({version:current.version,context:hash(projectContext(project,seriesContext(project))),stage:'scene-shots',sceneId,sceneHash:hash(selected.production)}),fingerprint,job);
             update('Planning scene '+(index+1)+' of '+batchIds.length+' · '+selected.title);
@@ -1222,7 +1226,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
             draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(refused+prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
