@@ -1,3 +1,10 @@
+## 2026-12-29: A compact Info popup with toggles (merged 2026-12-29)
+
+- Projects → Info: the ring is smaller, and scenes, video length, characters and AI requests are one row in the same card.
+- Every step with details is a toggle. Done steps are closed; the step it works on, or stopped at, is open. A step stays the way the user left it and closes by itself when it is done.
+- The same note from a run that was continued is shown once.
+- `browser-pause-run` checks the toggles on a phone and a computer. Live after the next restart.
+
 ## 2026-12-29: Pause and Info while a video is made (merged 2026-12-29)
 
 - Projects: a running video has "Pause" beside "Cancel". The answer the AI is working on is finished and saved, then nothing new starts. Scene planning and the AI look stop between two scenes. Voice recording and the render stop at once and are done again later.
