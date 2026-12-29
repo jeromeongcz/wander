@@ -1,3 +1,11 @@
+## 2026-12-29: School shoes and a paper bag among the objects (merged 2026-12-29)
+
+- Assets → Objects has two new ready-made things: "School shoes" (whole, front, back, left, right, and broken with a loose sole tied up with string) and "Paper bag" (front, back, left, right). They are drawn as shapes after the user's two pictures, which were only looked at and are not stored. The user approved both.
+- In a shot, the list "is seen from" chooses the side of a small thing, or Broken. The AI planner is told when to use these sides; this was not tried with a real AI request.
+- A paper bag now stands on a table. It was laid flat like a sheet of paper because of its name. Shoes now stay on the floor indoors instead of on a table. Both hold for all projects.
+- Known limit: when a shot also has something on the large front table, shoes on the floor show in front of the tablecloth.
+- Checked in Cinematic Cartoon 3D and Storybook Cartoon 3D: held, on the floor, on a table and outside. The tests of ready-made things, phone sides, designs and placement pass, and so do the Objects page and the new list in a browser. In a wider run 9 of 746 tests failed; the same 9 fail on main without this change.
+
 ## 2026-12-29: A construction site in 9:16 and 16:9 (merged 2026-12-29)
 
 - An unfinished two-storey building is in Assets as three places: "Harap ng construction site" (the open gate from the road), "Construction site: Bakuran" (the yard) and "Construction site: Loob ng gusali" (inside, with a work table). Each has a drawing for 9:16 and one for 16:9. The user approved all of them.

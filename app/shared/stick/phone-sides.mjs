@@ -2,7 +2,9 @@
 import {boxOf} from './dressing.mjs';
 /** What can be on the screen of a phone that has a picture of its own for it. Any other phone shows its front then. */
 export const phoneScreens={messages:'Messages',video:'Video call',voice:'Voice call',dialer:'Dialer'};
-export const phoneSides=['front','off','back','ear',...Object.keys(phoneScreens)];
+/** From where a small thing with a drawing for it can be seen; `broken` is how it looks then. Without one it shows as it was drawn. */
+export const thingSides={front:'The front',back:'The back',left:'Its left side',right:'Its right side',broken:'Broken'};
+export const phoneSides=['front','off','back','ear','left','right','broken',...Object.keys(phoneScreens)];
 const area=([x1,y1,x2,y2])=>(x2-x1)*(y2-y1);
 /** The body and the screen of an upright thing with a screen, or null. */
 function partsOf(shapes=[]){
@@ -41,9 +43,10 @@ export function onVideo(prop,actors=[],cast=[],actions=[]){
 }
 const made=new WeakMap();
 export function phoneSide(model,side){
-  if(!model||side!=='off'&&side!=='back'&&!phoneScreens[side])return model;
+  if(!model||side!=='off'&&side!=='back'&&!phoneScreens[side]&&!model.sides?.[side])return model;
   const known=made.get(model)??{};if(known[side])return known[side];
-  const own=model.sides?.[side];
+  // The wheels of a vehicle are drawn on their own, so its sides are only for the vehicle itself.
+  const own=model.sides?.[side];if(own?.parts)return model;
   if(own||phoneScreens[side]){const seen=own?{...model,id:model.id+'-'+side,shapes:own.shapes}:model;made.set(model,{...known,[side]:seen});return seen;}
   const parts=partsOf(model.shapes);if(!parts)return model;
   const {boxes,body,screen}=parts,[x1,y1,x2,y2]=boxes[side==='back'?body:screen],w=x2-x1,h=y2-y1;

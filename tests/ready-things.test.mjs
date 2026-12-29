@@ -4,6 +4,9 @@ import test from 'node:test';
 import {readyThings} from '../app/shared/stick/ready-things.mjs';
 import {cleanModels} from '../app/shared/stick/models.mjs';
 import {objectPose,parked,saddle,seatPoint,sideOf} from '../app/shared/stick/objects.mjs';
+import {phoneSide} from '../app/shared/stick/phone-sides.mjs';
+import {atFrontTable,setDown} from '../app/shared/stick/placement.mjs';
+import {gripOf} from '../app/shared/stick/grips.mjs';
 import {standard} from '../app/shared/stick/rig.mjs';
 import {cutoutsFor} from '../app/shared/stick3d/world.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
@@ -20,7 +23,7 @@ test('every ready thing is a whole drawing that stands on the ground and loses n
   assert.ok(chicken.words.test('Isang pirasong pritong manok')&&chicken.words.test('Fried Chicken')&&!chicken.words.test('Kanin'));
 });
 test('an AI that names the ready drawing gets it, under the name of the story; any other answer is drawn as it came',()=>{
-  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney','Cellphone','Wooden table','Wooden chair']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
+  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney','Cellphone','Wooden table','Wooden chair','School shoes','Paper bag']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
   assert.match(stickDesignPrompt(draft,{ids:['c1'],instruction:'1pc fried chicken'}),/ready names a drawing the app already has/);
   const notes=[],[model]=compileStickDesigns(answer({ready:'Fried chicken'}),draft,['c1'],notes,{instruction:'1pc fried chicken',fresh:true}).stickDesigns.models;
   assert.deepEqual([model.id,model.name,model.size,model.category,model.shapes.length],['c1','Pirasong pritong manok','table','object',chicken.shapes.length]);assert.deepEqual(notes,[]);
@@ -69,6 +72,20 @@ test('the wooden table and chair stand beside a grown-up at their real size, and
   assert.ok(top(table)>2.4&&top(table)<2.9&&top(chair)>2.4&&top(chair)<3,top(table)+' '+top(chair));
   for(const face of [1,-1]){const object={id:'v',x:2,y:0,scale:1,face,riders:[{actor:'a',seat:0}]},s=saddle(object,chair,objectPose(object,chair,[],0),0,1,standard);assert.equal(s.side,false);assert.ok(s.hip>1.1&&s.hip<1.5&&s.feet[0][1]<.3);}
   assert.ok(readyThings.find(x=>x.name==='Wooden chair').words.test('Silyang kahoy')&&!readyThings.some(x=>x.words.test('Mesa')),'a plain table still opens on the saved ones');
+});
+test('the shoes and the paper bag show the side a shot asks for, held or not, and the shoes can be broken',()=>{
+  const models=['School shoes','Paper bag'].map((name,i)=>cleanModels([{id:'x'+i,...readyThings.find(x=>x.name===name)}])[0]),[shoes,bag]=models;
+  assert.deepEqual(Object.keys(shoes.sides).sort(),['back','broken','front','left','right']);assert.deepEqual(Object.keys(bag.sides).sort(),['back','left','right']);
+  for(const model of models)for(const side of Object.keys(model.sides))assert.equal(phoneSide(model,side).shapes,model.sides[side].shapes);
+  assert.equal(phoneSide(bag,'broken'),bag,'without such a drawing it stays as it is');assert.equal(phoneSide(shoes,undefined),shoes);
+  const wheels={...shoes,sides:{front:{...shoes.sides.front,parts:[{}]}}};assert.equal(phoneSide(wheels,'front'),wheels,'a vehicle keeps its wheels');
+  const kept=validateStage({environment:'room',effect:'none',camera:'static',actors:[],actions:[],objects:[],props:['broken','right','top'].map(side=>({model:'x0',x:0,y:0,scale:1,front:true,side}))},{characterIds:[],seconds:3,title:'T'}).props;
+  assert.deepEqual(kept.map(p=>p.side),['broken','right',undefined]);
+});
+test('indoors the paper bag stands on the table as tall as it is, and shoes stay on the floor',()=>{
+  const models=['School shoes','Paper bag'].map((name,i)=>cleanModels([{id:'x'+i,...readyThings.find(x=>x.name===name)}])[0]),at=(model,x)=>({model,x,y:0,scale:1,front:true});
+  const {props,tables}=setDown([at('x0',0),at('x1',2)],models,'room');assert.equal(props[0].y,0);assert.ok(props[1].y>.9);assert.equal(tables.length,1);
+  assert.equal(atFrontTable(props,models,props[1].y)[1].flat,undefined);assert.ok(gripOf(models[1]).kind==='handle');
 });
 test('people on the benches of the jeepney look at us and the driver ahead; the 3D picture holds it from end to end',()=>{
   const [model]=cleanModels([{id:'m',...jeepney}]),object={id:'v',model:'m',x:0,y:0,scale:1,face:1,riders:[{actor:'a',seat:0},{actor:'b',seat:1}]},pose=objectPose(object,model,[],0);
