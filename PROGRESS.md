@@ -1,4 +1,13 @@
-## 2026-12-29: The preview no longer stops on an iPhone when a sound starts later (on fix/preview-phone-audio)
+## 2026-12-29: Every footstep is heard (merged 2026-12-29)
+
+- The app's own footsteps are several different steps in one file. Only the first of them had the right length; the others were given a length below zero. The preview left those out, and the exporter reads such a length as "unknown" and plays on to the end of the file.
+- Every step now has its own short length. Rain and the other sounds are unchanged.
+- In the saved projects only Bago ang Lunes V2 has such steps: 95 of its 117 sounds, in 12 shots. Of these one was approved ("Dumating si Mara") and has to be approved again. All other projects keep every approval, checked on a copy with the recordings.
+- The player readied only the sounds of the next shot. A later sound of the shot already playing was opened at the moment it was due, began at the wrong place of its file and then jumped. Now everything due in the next 8 seconds is ready, so each step starts on time. This also ends the now and then failure of browser-audio-mixing ("no sound is moved while it plays").
+- The tap on Play on an iPhone now readies 48 sounds instead of 24, because the busiest scene needs 28 at a time now that all steps play. Each is readied once, not at every tap.
+- Checked in Chrome made to follow the iPhone's rule for sounds: "Tanghalian" and "Pag-uwi" play to the end with no sound refused. Not checked by ear, on a real iPhone or in an exported video.
+
+## 2026-12-29: The preview no longer stops on an iPhone when a sound starts later (merged 2026-12-29)
 
 - An iPhone plays a sound only when that very sound was started or loaded in a tap. The player made a new one for each voice, footstep and piece of music while it played, so the first that came due too long after the tap was refused, and the whole preview stopped with "Preview audio could not play".
 - The tap on Play now readies 24 empty sounds, and everything that comes due later uses one of them, again and again. The busiest saved video needs 9 at a time.
