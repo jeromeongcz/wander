@@ -1,3 +1,10 @@
+## 2026-12-29: A cemetery in 9:16 and 16:9 (merged 2026-12-29)
+
+- Libingan ng San Roque is in Assets as three places: "Harap ng sementeryo" (the gate with its name), "Sementeryo: Daanan" (the walkway between the tombs) and "Sementeryo: Mga nitso" (close to the blue tomb). Each has a drawing for 9:16 and one for 16:9. The user approved all of them.
+- They are drawn as shapes after the user's six pictures. The pictures were only looked at and are not stored. The app's code did not change; the places are saved data.
+- The simple front drawing of a place, used when a shot has no matching view, must stay below about 2,000 shapes. With more, the last ones are drawn over the people. The three have at most 1,202.
+- Checked with standing people in Cinematic Cartoon 3D and Storybook Cartoon 3D, and with 18 related tests. Not tried in a project. No video was exported.
+
 ## 2026-12-29: A school in 9:16 and 16:9 (merged 2026-12-29)
 
 - San Isidro Elementary School is in Assets as six places: "Harap ng paaralan" (the gate with its name), "Paaralan: Bakuran at palaruan", "Paaralan: Pasilyo", "Paaralan: Pinto ng silid-aralan", "Paaralan: Silid-aralan, harap" and "Paaralan: Silid-aralan, likod". Each has a drawing for 9:16 and one for 16:9. The user approved all of them.
