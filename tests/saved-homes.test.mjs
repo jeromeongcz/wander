@@ -76,3 +76,9 @@ test('nothing is asked about saved designs when there are none of that kind',()=
   assert.equal(canPick([],['place-e0']),false);assert.equal(canPick(library,['mesa']),false);assert.equal(canPick(library,['place-e0']),true);
   assert.deepEqual(pickSchema(targets,library).properties.homes.items.properties.house.enum,['Asul na bahay','Lumang bahay','none']);
 });
+test('an object that no saved design fits is drawn next, not asked about again',()=>{
+  const things=[{id:'silya',name:'Silya',use:'object'},{id:'hagdan',name:'Hagdan',use:'object'}],shelf=[{kind:'object',name:'Silyang kahoy',design:{views:[],shapes:[]}}];
+  const d=compilePick({homes:[],places:[],objects:[{id:'silya',saved:'none'}]},{environments:[],props:things},things,shelf).stickDesigns;
+  // The second one was left out of the answer, which means the same.
+  for(const t of things){assert.deepEqual(d.picks?.[t.id],{saved:''},t.name);assert.equal(placeStep(d,t.id),'draw');}
+});

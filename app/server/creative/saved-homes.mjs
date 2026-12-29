@@ -82,7 +82,7 @@ export function compilePick(raw,draft,targets,library,notes=[]){
   }
   for(const t of targets){
     const row=[...(Array.isArray(answer.places)?answer.places:[]),...(Array.isArray(answer.objects)?answer.objects:[])].find(p=>p?.id===t.id);
-    if(t.use!=='place'){const item=library.find(i=>i.kind==='object'&&i.name===row?.saved);if(item){picks[t.id]={saved:item.name};copies.push({...item.design,id:t.id,name:t.name});}continue;}
+    if(t.use!=='place'){const item=library.find(i=>i.kind==='object'&&i.name===row?.saved);picks[t.id]={saved:item?.name??''};if(item)copies.push({...item.design,id:t.id,name:t.name});continue;}
     const own=known.get(row?.home?.trim()),item=places(library).find(i=>i.name===row?.saved),room=homes.find(h=>h.rooms.some(r=>r.saved===item?.name));
     // A room of a house is only for a home that has that house; a home without one is drawn new, in its own colours.
     let fits=!!item&&(own?!!room&&own.house===room:!room||item.name===room.house),home=own?row.home.trim().slice(0,100):'',key=keyOf(home,item?.name),first=fits?rooms.get(key):undefined;
