@@ -49,7 +49,23 @@ const tabs:[Tab,string,typeof Lightbulb][]=[['research','Research & Ideas',Light
 const empty:Creative={config:configDefault,draft:null,approved:null,version:0};
 const newSource=():Source=>({id:'S'+crypto.randomUUID().slice(0,8),title:'',url:'',excerpt:'',verified:false});
 const lengths:[number,string][]=[[15,'15 seconds'],[30,'30 seconds'],[45,'45 seconds'],[60,'1 minute'],[90,'1.5 minutes'],[120,'2 minutes'],[180,'3 minutes'],[240,'4 minutes'],[300,'5 minutes']];
-const lengthLabel=(s:number)=>s%60===0?`${s/60} minute${s===60?'':'s'}`:`${s} seconds`;
+/** The planned length: one of the usual ones, or any whole number of seconds the server accepts. What is typed counts at once when it is possible. */
+function LengthField({value,scenes,onChange}:{value:number;scenes:number;onChange:(seconds:number)=>void}){
+  const [open,setOpen]=useState(false),[typed,setTyped]=useState<[string,string]|null>(null);
+  const custom=open||!lengths.some(([s])=>s===value),[minutes,seconds]=typed??[String(Math.floor(value/60)),String(value%60)];
+  const least=Math.max(3,scenes),total=(q:[string,string])=>Number(q[0])*60+Number(q[1]),fits=(n:number)=>Number.isInteger(n)&&n>=least&&n<=600;
+  const type=(next:[string,string])=>{setTyped(next);if(fits(total(next)))onChange(total(next));};
+  const wrong=!!typed&&!fits(total(typed)),done=()=>{if(!wrong)setTyped(null);};
+  return <>
+    <label>Length<select aria-label="Length" value={custom?'custom':value} onChange={e=>{const pick=e.target.value;setTyped(null);setOpen(pick==='custom');if(pick!=='custom')onChange(Number(pick));}}>
+      {lengths.map(([s,label])=><option key={s} value={s}>{label}</option>)}<option value="custom">Custom length</option></select></label>
+    {custom&&<div className="length-custom" role="group" aria-label="Custom length">
+      <label>Minutes<input type="number" inputMode="numeric" min={0} max={10} step={1} value={minutes} aria-invalid={wrong} onChange={e=>type([e.target.value,seconds])} onBlur={done}/></label>
+      <label>Seconds<input type="number" inputMode="numeric" min={0} max={59} step={1} value={seconds} aria-invalid={wrong} onChange={e=>type([minutes,e.target.value])} onBlur={done}/></label>
+      {wrong?<small role="alert" className="error">{scenes>3?`${scenes} scenes need ${scenes} seconds or more, up to 10 minutes.`:'Use 3 seconds to 10 minutes, in whole seconds.'} The length stays {value} seconds until then.</small>:<small className="muted">From {least} seconds to 10 minutes.</small>}
+    </div>}
+  </>;
+}
 const select=(values:readonly string[])=>values.map(x=><option key={x}>{x}</option>);
 type ScenePlanConfirmation={confirmed:{sceneId:string;title:string}[];needsAttention:{sceneId:string;title:string;reason:string}[]};
 function scenePlanConfirmationNote(result?:ScenePlanConfirmation){
@@ -958,9 +974,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <div className="brief-settings">
         <fieldset className="brief-card" disabled={disabled||locked||stale}>
           <legend><Clock3 size={15}/> Format</legend>
-          <label>Length<select value={config.duration} onChange={e=>patch('duration',Number(e.target.value))}>
-            {!lengths.some(([s])=>s===config.duration)&&<option value={config.duration}>{lengthLabel(config.duration)} (custom)</option>}
-            {lengths.map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>
+          <LengthField value={config.duration} scenes={config.sceneCount??0} onChange={seconds=>patch('duration',seconds)}/>
           <label>Number of scenes<select aria-label="Number of scenes" value={config.sceneCount??0} onChange={e=>patch('sceneCount',Number(e.target.value))}>
             <option value={0}>AI decides</option>{sceneCounts.map(n=><option key={n} value={n} disabled={n>config.duration}>{n} scene{n===1?'':'s'}</option>)}</select>
             {!!config.sceneCount&&config.duration>0&&<small className="muted">About {Math.round(config.duration/config.sceneCount*10)/10}s per scene</small>}</label>
