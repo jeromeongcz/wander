@@ -980,7 +980,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <option value={0}>AI decides</option>{sceneCounts.map(n=><option key={n} value={n} disabled={!config.autoLength&&n>config.duration}>{n} scene{n===1?'':'s'}</option>)}</select>
             {!!config.sceneCount&&config.duration>0&&!config.autoLength&&<small className="muted">About {Math.round(config.duration/config.sceneCount*10)/10}s per scene</small>}</label>
           <label>Shots per scene<select aria-label="Shots per scene" value={config.shotsPerScene??0} onChange={e=>patch('shotsPerScene',Number(e.target.value))}>
-            <option value={0}>AI decides (usually 2–3)</option>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n} shot{n===1?'':'s'}</option>)}</select>
+            <option value={0}>AI decides</option>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n} shot{n===1?'':'s'}</option>)}</select>
             <small className="muted">Used when the AI writes the plan. More shots mean more pictures to make.</small></label>
           <label>Language<select value={config.language} onChange={e=>patch('language',e.target.value)}>{select(languages)}</select></label>
           <label>Production quality target<select value={config.quality} onChange={e=>patch('quality',e.target.value)}>{select(['Draft','Cinematic','Premium'])}</select>
@@ -998,8 +998,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <label className={'chip-toggle'+(config.dialogue?' on':'')}><input type="checkbox" checked={config.dialogue} onChange={e=>patch('dialogue',e.target.checked)}/> Dialogue</label>
             <label className={'chip-toggle'+(config.captions?' on':'')}><input type="checkbox" checked={config.captions} onChange={e=>patch('captions',e.target.checked)}/> Captions</label>
           </div>
-          <div className="brief-readonly"><strong>Production model</strong><span>Full-frame shots</span>
-            <small className="muted">Still shots use one complete image. Animated shots use ordered complete images when movement calls for them.</small></div>
           <label>Research mode<select value={config.details?.research??'automatic'} onChange={e=>patchDetails({research:e.target.value as BriefDetails['research']})}>
             <option value="automatic">AI suggests sources (you confirm)</option><option value="manual">Manual sources</option><option value="disabled">Disabled</option></select>
             {fact&&<small className="muted">Factual plans always need reviewed sources before approval.</small>}</label>

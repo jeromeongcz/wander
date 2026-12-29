@@ -9,6 +9,8 @@ for(const [name,viewport] of [['a phone',{width:390,height:844}],['a computer',{
   const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
   await page.goto(f.url()+'/#create-video',{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'New video',exact:true}).waitFor();
   const length=page.getByLabel('Length',{exact:true}),own=page.getByRole('group',{name:'Custom length'}),minutes=own.getByLabel('Minutes'),seconds=own.getByLabel('Seconds');
+  // How many shots is the AI's own choice, and the fixed production model is not shown.
+  assert.equal(await page.getByLabel('Shots per scene').locator('option').first().textContent(),'AI decides');assert.equal(await page.getByText('Production model').count(),0);
   // Whole minutes go up to the longest video the server accepts.
   assert.deepEqual((await length.locator('option').allTextContents()).slice(-7),['5 minutes','6 minutes','7 minutes','8 minutes','9 minutes','10 minutes','Custom length']);await length.selectOption('600');assert.equal(await own.count(),0);
   await length.selectOption('60');assert.equal(await own.count(),0,'a usual length needs no more');

@@ -88,7 +88,6 @@ try {
     await styleSelector.getByRole('button',{name:'Show suggested styles'}).click();
   }
   assert.equal(providerRequests,0,'style selection does not call an AI provider');
-  await page.getByText('Full-frame shots',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Actions per shot',{exact:true}).count(),0,'retired action quota is not shown');
   assert.equal(await page.getByLabel('Production plan format').count(),0,'new projects cannot select the retired production mode');
   await page.getByLabel('Project title').fill('Forest at Dusk');
@@ -275,7 +274,6 @@ try {
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await mobile.goto(url+'#create-video');
   await mobile.getByRole('heading',{name:'New video',exact:true}).waitFor();
-  await mobile.getByText('Full-frame shots',{exact:true}).waitFor();
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390);
   // Exercise the real repair UI on a phone viewport without generating a plan or images.
   const request=async(path,body)=>{

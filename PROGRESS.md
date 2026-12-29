@@ -1,3 +1,9 @@
+## 2026-12-29: Less text in Format and Workflow (merged 2026-12-29)
+
+- Shots per scene: the first choice says "AI decides" only. "Usually 2-3" was out of date; the older plan instruction that still said "normally 2 or 3" now says "as many as the scene needs".
+- Workflow no longer shows "Production model: Full-frame shots". It was a fixed label that controlled nothing.
+- The Length and Format browser test at phone and computer size and 108 related tests pass. Two lines of `tests/browser.mjs` that looked for the label were taken out; that long test was not run. No plan was made with a real AI.
+
 ## 2026-12-29: Longer lengths and an automatic length in Creative Studio (merged 2026-12-29)
 
 - Format → Length now lists 6, 7, 8, 9 and 10 minutes too.
