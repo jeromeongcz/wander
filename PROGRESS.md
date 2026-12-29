@@ -1,3 +1,10 @@
+## 2026-12-30: Create with AI checks only the changed scenes again (merged 2026-12-30)
+
+- After moving captions off faces or changing a camera, the shot check looked at every scene and listened to every recording again. Now it looks again only at the scenes that were touched and keeps what it found in the others.
+- The first check still covers everything. So do the check before an export by itself, and Check video before the final video.
+- Compared in the real browser on a copy of "Ang Bahay sa Kabilang Kanto": two scenes and the recordings, captions of one scene moved. Kept results plus that one scene are the same as checking all of it again (caption remarks 8 before, 5 after).
+- Its real run moved captions in 3 of 10 scenes, so a repeat check now draws 3 scenes instead of 10. A whole Create with AI run was not timed.
+
 ## 2026-12-29: Sign in to Claude from the AI Provider page, also on a phone (merged 2026-12-29)
 
 - When Claude Code is signed out, its card shows Sign in: open the Claude page on the device you are using, approve, paste the code it shows, Finish sign-in. The computer itself is not needed.
