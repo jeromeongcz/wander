@@ -37,7 +37,9 @@ const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{
 const objectTurns={Front:{face:1,view:'front'},'Left side':{face:-1},Back:{face:1,view:'back'},'Right side':{face:1}} satisfies Record<Side,object>;
 // A phone is seen from its front and back, and with each thing that can be on its screen.
 const phoneTurns={Front:{face:1},Back:{face:1,view:'back'},...Object.fromEntries(Object.entries(phoneScreens).map(([view,label])=>[label,{face:1,view}]))};
-const turnsOf=({sides}:{sides?:Record<string,object>}):Record<string,{face:number;view?:string}>|null=>!sides?null:sides.video?phoneTurns:objectTurns;
+// A small thing is drawn as it usually lies, then from each side, and broken where there is a drawing of that.
+const thingTurns=(sides:Record<string,object>)=>({[sides.front?'Whole':'Front']:{face:1},...Object.fromEntries(Object.entries({front:'Front',back:'Back',left:'Left side',right:'Right side',broken:'Broken'}).filter(([view])=>sides[view]).map(([view,label])=>[label,{face:1,view}]))});
+const turnsOf=({sides}:{sides?:Record<string,object>}):Record<string,{face:number;view?:string}>|null=>!sides?null:sides.video?phoneTurns:sides.right?thingTurns(sides):objectTurns;
 // Who is on its video call while no project is chosen.
 const callOf=(them:string,me:string)=>{const pick=Object.entries({them,me}).map(([id,name])=>({id,at:readyLooks.findIndex(l=>l.name===name)}));return {cast:['them','me'],looks:Object.fromEntries(pick.map(p=>[p.id,firstReady+p.at])),people:Object.fromEntries(pick.map(p=>[p.id,{...storyLook({name:p.id}),...readyLooks[p.at]!.look}]))};};
 const bookCall=callOf('Storybook grandfather','Little girl'),sampleCall=callOf('Father','Mother');
@@ -162,7 +164,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const savedPicture=(item:LibraryItem,{id,name,kind}=item)=><Enlarge name={name}>{large=><WhenNear id={id} name={name} full={fullOf(item)} load={load} format={ratio} now={large}>{full=><StickPreview kind={kind==='location'?'place':'object'} designs={savedDesigns(full)} id={full.design.id} style={artStyle} label={name} width={large?wide:half} format={ratio} fit={large}/>}</WhenNear>}</Enlarge>;
   const savedCard=(item:LibraryItem)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}{remove(item)}</section>;
   const objectCard=(item:LibraryItem)=>{
-    const {name}=item,whole=fullOf(item),turns=turnsOf((whole?.design??{}) as {sides?:Record<string,object>}),side=turned[item.id]??(turns===phoneTurns?'Front':'Right side'),shown=!whole?empty:turns===phoneTurns?{...callers,...savedDesigns(whole),characters:(callers as {characters?:never[]}).characters??[]}:savedDesigns(whole);
+    const {name}=item,whole=fullOf(item),turns=turnsOf((whole?.design??{}) as {sides?:Record<string,object>}),side=turned[item.id]??(turns===objectTurns?'Right side':Object.keys(turns??{})[0]!),shown=!whole?empty:turns===phoneTurns?{...callers,...savedDesigns(whole),characters:(callers as {characters?:never[]}).characters??[]}:savedDesigns(whole);
     const pick=turns&&<div className="media-views" role="group" aria-label={'Sides of '+name}>{Object.keys(turns).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setTurned({...turned,[item.id]:s})}>{s}</button>)}</div>;
     return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><WhenNear id={item.id} name={name} full={whole} load={load} format="16:9" now={large}>{({design})=><StickPreview kind="object" designs={shown} id={design.id} style={artStyle} label={turns?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={turns?.[side]}/>}</WhenNear>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}{remove(item)}</section>;
   };

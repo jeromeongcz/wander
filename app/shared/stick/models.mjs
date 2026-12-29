@@ -58,8 +58,8 @@ const cleanParts=input=>list(input,8).flatMap(p=>{const moving=cleanShapes(p?.sh
 const cleanSeats=input=>list(input,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
 /** For a vehicle one sits on, not in: where the feet and the hands of each rider are, one row for each seat. Without hands they rest on the lap; `toward` turns somebody on a bench along the side to us. */
 const cleanRide=(input,seats)=>{const at=p=>cleanSeats([p])[0],rows=list(input,6).flatMap(r=>{const feet=at(r?.feet),hands=at(r?.hands);return feet?[{feet,...(hands?{hands}:{}),...(r.toward===true?{toward:true}:{}),...order(r)}]:[];});return rows.length&&rows.length===seats.length?rows:[];};
-/** A vehicle is drawn from its right side. These are the other sides it can be seen from; its left side is what shows when it faces left. A phone has its back and what can be on its screen. */
-const objectSides=['left','front','back',...Object.keys(phoneScreens)];
+/** A vehicle is drawn from its right side. These are the other sides it can be seen from; its left side is what shows when it faces left. A phone has its back and what can be on its screen; a small thing can have every side, and be broken. */
+const objectSides=['left','front','back','right','broken',...Object.keys(phoneScreens)];
 export function cleanModels(input){
  const seen=new Set();
  return list(input,40).flatMap(m=>{

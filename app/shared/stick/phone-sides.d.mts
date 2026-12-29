@@ -1,4 +1,5 @@
 export const phoneScreens:Record<string,string>;
+export const thingSides:Record<string,string>;
 export const phoneSides:string[];
 export const onScreen:string[];
 export function onVideo(prop:{model:string;holder?:string;caller?:string},actors?:{id:string}[],cast?:(string|undefined)[],actions?:{kind:string;subject:string;object?:string}[]):{them?:string;me?:string};

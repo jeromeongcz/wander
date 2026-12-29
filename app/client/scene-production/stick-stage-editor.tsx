@@ -4,7 +4,7 @@ import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/s
 import {dayTimeName,dayTimes,floors} from '../../shared/stick/kinds.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
-import {hasScreen,isPhone,callerOf,onScreen,onVideo,phoneScreens} from '../../shared/stick/phone-sides.mjs';
+import {hasScreen,isPhone,callerOf,onScreen,onVideo,phoneScreens,thingSides} from '../../shared/stick/phone-sides.mjs';
 import {spaced} from '../../shared/stick/placement.mjs';
 import {homeViews,readyPlaceOf,readyPlaces} from '../../shared/stick/ready-places.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
@@ -99,6 +99,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       {(stage.props??[]).map((p,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string;sides?:Record<string,object>}[]).find(m=>m.id===p.model);
         const holder=(p as {holder?:string}).holder,calling=!!callerOf({...p,holder},stage.actions),sides=[...(hasScreen(model)?calling?['front','off']:['front','off','back']:['front']),...Object.keys(phoneScreens).filter(s=>model?.sides?.[s]),...(holder?['ear']:[])];
+        const seen=Object.keys(thingSides).filter(s=>model?.sides?.[s]);
+        if(!isPhone(model)&&seen.length)return <div className="stage-fields" key={i}>{select((model!.name??'Object')+' is seen from',p.side??'',['',...seen],side=>setStage({...stage,props:stage.props!.map((q,j)=>{const {side:_side,...rest}=q;return j!==i?q:side?{...rest,side}:rest;})}),side=>(thingSides as Record<string,string>)[side]??'As it is usually seen')}</div>;
         return isPhone(model)&&sides.length>1&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',calling?'ear':sides.includes(p.side??'')?p.side!:'front',sides,side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side,caller:side==='video'?onVideo({...q,holder},stage.actors,people,stage.actions).them:undefined}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back',ear:'Held to the ear on a call',...phoneScreens})[side]??side)}
           {p.side==='video'&&!!model?.sides?.video&&select('On the video call',onVideo({...p,holder},stage.actors,people,stage.actions).them??'',people.filter(id=>id!==holder),caller=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,caller}:q)}),id=>id?name(id):'Nobody else in the story')}</div>;})}
     </section>

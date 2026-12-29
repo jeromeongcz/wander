@@ -48,8 +48,8 @@ export function spaced(stage){
   return {...stage,actors:actors.map(({riding,...a})=>a),actions:(stage.actions??[]).map(a=>ends.has(a)?{...a,targetX:ends.get(a)}:a)};
 }
 
-// What lies flat on a table, in the languages the stories are written in.
-const papers=/receipt|notice|slip|statement|schedule|bills?\b|\bforms?\b|envelope|document|\breports?\b|\bulat\b|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan/i;
+// What lies flat on a table, in the languages the stories are written in. A bag made of paper stands.
+const papers=/^(?!.*(\bbags?\b|\bsupot)).*(receipt|notice|slip|statement|schedule|bills?\b|\bforms?\b|envelope|document|\breports?\b|\bulat\b|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan)/i;
 // The widest and tallest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
 const sizes=[[/helmet|\bhats?\b|salakot/i,1.3,1.3],[/match(es|box)|lighter/i,.6,.6],[/candle/i,.6,1],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6,1.6],[/kawali|palayok|kaldero|kaserola|\bwok\b/i,1.6,1.3],[/drawer|cash ?box|\btill\b|register/i,1.8,1.8],[papers,.7,.95],[/phone|telepono/i,.45,.75],[/\beggs?\b|\bcups?\b|mug|\bkeys?\b|coin|money|note\b|\btasa|^(mga )?barya|\bkendi/i,.75,.9],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|\bbags?\b|handbag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05,1.3]];
 // Never set on a table, only kept from being drawn as big as a person.
@@ -63,7 +63,9 @@ const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 const named=(p,model)=>p.alone?undefined:sizes.find(([words])=>words.test(model?.name??'')&&!(words===papers&&['arms','big'].includes(model.size)));
 /** Beside people the app draws these at their real size, however large they were designed. */
 export const realSized=model=>!!(named({},model)||real[model?.size]);
-const goesOnTable=(p,model)=>!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model));
+// Shoes stand on the floor.
+const footwear=/\bshoes?\b|sapatos|slippers?\b|tsinelas|\bboots?\b|\bbota\b|sandals?\b|sandalyas/i;
+const goesOnTable=(p,model)=>!footwear.test(model?.name??'')&&(!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model)));
 const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
 /** Whether something planned to be sat on is under a person here, so they need no chair of their own. */
 export const onSeat=(x,things,models)=>!!seatUnder(x,things,models);
@@ -110,7 +112,7 @@ export function layTable(props,models,height=top){
       if(!all.some(m=>m.id===id))all.push({...model,id,name:'table setting',shapes:laid});
       return {...p,model:id,scale:Math.min(p.scale,.82),y:height-.02-low*Math.min(p.scale,.82),front:true,laid:true};
     }
-    return p.y>.1&&p.y<2&&p.motion!=='move'&&goesOnTable(p,model)?{...p,y:0}:p;
+    return p.y>.1&&p.y<2&&p.motion!=='move'&&(goesOnTable(p,model)||footwear.test(model?.name??''))?{...p,y:0}:p;
   });
   return {props:out,models:all,laid:out.some(p=>p?.laid)};
 }
