@@ -52,6 +52,15 @@ test('a complete backup may hold more than 128 MiB of records, and restores',{ti
   assert.equal(job.state,'completed',job.detail);
   assert.equal(db(b,d=>d.prepare('SELECT count(*) n FROM creative_history').get().n),28);
 });
+test('a project whose drawings hold more than a million values is backed up and exported',{timeout:120_000},async t=>{
+  const app=await transferAppHarness(t),a=await app(),id=await project(a,'Village');
+  const draft=JSON.stringify({title:'Village',stickDesigns:{models:[{id:'home',points:Array.from({length:500_000},(_,i)=>[i%900,7.5])}]}});
+  db(a,d=>d.prepare('INSERT INTO creative_history VALUES (?,1,?,NULL,1)').run(id,draft));
+  for(const body of [everything,{kind:'projects',selection:'specific',ids:[id]}]){
+    const b=await app(),job=await imported(b,await exported(a,body),body===everything?{...body,confirmReplace:true}:body);
+    assert.equal(job.state,'completed',job.detail);assert.equal(db(b,d=>d.prepare('SELECT draft FROM creative_history').get().draft),draft);
+  }
+});
 test('no transfer starts while Create with AI is making a video',async t=>{
   const app=await transferAppHarness(t),a=await app(),id=await project(a,'Village');
   db(a,d=>d.prepare('INSERT INTO autopilot_runs(project_id,state,step,detail,requests,budget,log,export_id,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id,'running','music','Choosing music',0,1,'[]',null,1,1));
