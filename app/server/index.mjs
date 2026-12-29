@@ -56,6 +56,7 @@ import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
+import {shrinkHistory} from './creative/saved-versions.mjs';
 import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
 import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
@@ -1434,6 +1435,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     storyDna.recover();
     if(!contentTransfers.recoveryRequired())await exporter.recover();
     facebook.recover();
+    if(!contentTransfers.recoveryRequired())await shrinkHistory(store,dir);
     if(!contentTransfers.recoveryRequired())await sequences.warm(join(dir,'loudness.json'));
     ready=true;
   } catch (err) {

@@ -33,6 +33,7 @@ import { inspectProduction } from '../../shared/creative-review.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { guardVisual, targetedRefinement, validateProduction } from './production.mjs';
 import { CreativeError, throwValidation, providers, createProviders } from './providers.mjs';
+import {dropOldVersions,readVersion,savedVersionTables,saveVersion} from './saved-versions.mjs';
 import { sharedDraft, sharedApproved, forgetDraft, planVersion } from './plan-cache.mjs';
 import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, sourcesSchema, configDefault, factualKinds, planSchema, sequencePlanSchema, processes, sceneSchema, settingsInput, storyLength, validatePlan, validateScene } from './schema.mjs';
 
@@ -83,6 +84,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     );
     -- These columns come after a draft of many megabytes, which the database would otherwise walk through to reach them.
     CREATE INDEX IF NOT EXISTS creative_plans_state ON creative_plans(project_id,version,approved);
+    ${savedVersionTables}
     CREATE INDEX IF NOT EXISTS creative_history_list ON creative_history(project_id,version,approved,created);
     CREATE TABLE IF NOT EXISTS creative_routes (id INTEGER PRIMARY KEY CHECK(id=1), prefs TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS creative_limits (provider TEXT PRIMARY KEY, created INTEGER NOT NULL);
@@ -216,7 +218,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Retired preference and removed styles: read past historical values without rewriting saved drafts or receipts.
     if(config){delete config.minActionsPerShot;withKnownStyle(config);}
     const baseline=row&&!shared?get('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL AND version<? ORDER BY version DESC LIMIT 1',id,row.version):null;
-    const previousApproved=shared?sharedApproved(store,id,row.version):parse(baseline?.draft);
+    const previousApproved=shared?sharedApproved(store,id,row.version):baseline?readVersion(store,id,baseline.draft):null;
     if(previousApproved?.schemaVersion)assertReadablePlan(previousApproved);
     const existingSceneAssets=Object.fromEntries(all('SELECT k.plan_id FROM creative_scene_keys k JOIN scenes s ON s.id=k.scene_id WHERE k.project_id=? AND s.asset_id IS NOT NULL',id).map(x=>[x.plan_id,true]));
     const lastTiming=row?get('SELECT title,detail,created FROM timing_notices WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 1',id)??null:null;
@@ -231,8 +233,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       ON CONFLICT(project_id) DO UPDATE SET config=excluded.config,draft=excluded.draft,approved=excluded.approved,version=excluded.version`,
       id,stringify(c.config),c.draft?stringify(c.draft):null,c.approved,c.version);
     if(c.draft){
-      run('INSERT OR IGNORE INTO creative_history VALUES (?,?,?,?,?)',id,c.version,stringify(c.draft),c.approved,now());
-      run('DELETE FROM creative_history WHERE project_id=? AND version NOT IN (SELECT version FROM creative_history WHERE project_id=? ORDER BY version DESC LIMIT 30) AND version IS NOT (SELECT MAX(version) FROM creative_history WHERE project_id=? AND approved IS NOT NULL)',id,id,id);
+      saveVersion(store,id,c,now());dropOldVersions(store,id);
     }
     // A project whose title the user never typed is named by its creative plan.
     const planTitle=typeof c.draft?.title==='string'?c.draft.title.trim().slice(0,100):'';
@@ -498,8 +499,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const stale=c.staging?.scenes.filter(s=>!s.planned)??[];
     if(c.approved||!c.draft||!stale.length)return {available:false,reason:'Every scene plan is current.'};
     if(!c.staging.scriptApproved)return {available:false,reason:'Approve the script first, so the new scene lengths are accepted.'};
-    const earlier=all('SELECT version,draft FROM creative_history WHERE project_id=? ORDER BY version DESC LIMIT 30',id)
-      .map(r=>({version:r.version,draft:parse(r.draft)})).find(r=>r.draft&&onlyTimingChanged(r.draft,c.draft,p,c.config));
+    const seen=new Map(),earlier=all('SELECT version,draft FROM creative_history WHERE project_id=? ORDER BY version DESC LIMIT 30',id)
+      .map(r=>({version:r.version,draft:readVersion(store,id,r.draft,seen)})).find(r=>r.draft&&onlyTimingChanged(r.draft,c.draft,p,c.config));
     if(!earlier)return {available:false,reason:'Something other than timing changed, so these scenes need planning again.'};
     const renewal=renewPlanningReceipts(earlier.draft,c.draft,p,c.config,{sourceRevision:earlier.version,validation:'only timing changed'});
     const draft={...c.draft,stagedPlanning:{...c.draft.stagedPlanning,planned:renewal.stagedPlanning.planned,renewals:renewal.stagedPlanning.renewals}};
@@ -747,7 +748,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!Number.isSafeInteger(body.restoreVersion))throw error(400,'Select a saved version.');
     const row=get('SELECT draft FROM creative_history WHERE project_id=? AND version=?',id,body.restoreVersion);
     if(!row)throw error(404,'Saved plan version not found.');
-    const prior=parse(row.draft);
+    const prior=readVersion(store,id,row.draft);
     const scope=body.scope;
     if(!scope)return saveDraft(id,{version:body.version,draft:prior});
     if(!c.draft||!['characters','environments','props','artDirection'].includes(scope.key))throw error(400,'Choose a visual specification.');
@@ -863,7 +864,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function unlock(id,body){
     projectBy(id);
     const c=read(id);requireVersion(body,c);
-    if(c.approved){tx(()=>{seedSceneKeys(id,c);run('INSERT OR IGNORE INTO creative_history VALUES (?,?,?,?,?)',id,c.version,stringify(c.draft),c.approved,now());persist(id,{...c,approved:null,version:c.version+1});});publish();}
+    if(c.approved){tx(()=>{seedSceneKeys(id,c);saveVersion(store,id,c,now());persist(id,{...c,approved:null,version:c.version+1});});publish();}
     return read(id);
   }
   function retry(job,body){

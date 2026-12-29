@@ -12,10 +12,11 @@ const SETTINGS_TABLES=new Set(['creative_routes','audio_production_settings']);
 const CORE_TABLES=['projects','scenes','assets','jobs'];
 const NEWER='This package was made by a newer version of WanderHub. Update WanderHub, then try again.';
 import {TransferError,portablePath} from './package.mjs';
+import {sameVersion} from '../creative/saved-versions.mjs';
 import {copyChecked} from './archive.mjs';
 export async function digestFile(path){const h=await open(path,'r');try{const hash=createHash('sha256'),b=Buffer.alloc(1024**2);for(;;){const r=await h.read(b,0,b.length,null);if(!r.bytesRead)break;hash.update(b.subarray(0,r.bytesRead));}return hash.digest('hex');}finally{await h.close();}}
 /** Columns the app parses as JSON when it reads a row back. `object` columns must also hold an object. */
-const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_history:{draft:'object'},creative_routes:{prefs:'object'},creative_jobs:{route:'json',result_meta:'json'},creative_job_inputs:{spec:'json'},
+const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_history:{draft:'object'},creative_history_drawings:{drawing:'object'},creative_routes:{prefs:'object'},creative_jobs:{route:'json',result_meta:'json'},creative_job_inputs:{spec:'json'},
  library_entries:{tags:'json'},asset_requirements:{scenes:'json'},imagegen_reference_versions:{metadata:'json'},imagegen_results:{meta:'json'},sequence_job_requests:{scope:'json'},sequence_visual_reviews:{review:'json'},sequence_frame_versions:{geometry:'json'},sequence_visual_effects:{motion_options:'object'},
  sequence_audio:{metadata:'json'},sequence_audio_history:{metadata:'json'},artwork_reviews:{reasons:'json',route:'json',detail:'json'},shot_looks:{result:'json',route:'json'},reference_photos:{data:'object'},autopilot_runs:{log:'json'},shot_fixes:{items:'json'},music_tags:{moods:'json'},audio_library:{tags:'json'},audio_found:{data:'object'},audio_searches:{ids:'json'},audio_ideas:{sounds:'json'},media_candidates:{provenance:'json',coverage:'json',receipt:'json'},
  discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
@@ -144,7 +145,9 @@ export function conflicts(store,data){const found=[];
     const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(!existing)continue;
     // Compare what the package knows about. Columns added by a later update are not differences.
     if(reattachable(node.table,node.row,existing))continue;
-    const keys=Object.keys(node.row).filter(k=>!localColumns(node.table).includes(k)),of=row=>stable(keys.map(k=>row[k]));
+    // A version from an older package holds its drawings itself.
+    const alike=node.table==='creative_history'&&sameVersion(existing.draft,node.row.draft)?['draft']:[];
+    const keys=Object.keys(node.row).filter(k=>!localColumns(node.table).includes(k)&&!alike.includes(k)),of=row=>stable(keys.map(k=>row[k]));
     if(of(existing)!==of(node.row)&&of(existing)!==of(importedRow(node.table,node.row)))found.push(node.key);}
   return found;
 }
