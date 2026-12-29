@@ -1,3 +1,9 @@
+## 2026-12-30: Objects that no saved design fits are drawn (merged 2026-12-30)
+
+- Once a workspace has a saved object, Create with AI first asks whether a saved design fits. The answer "none" was kept for places but thrown away for objects, so the same question was asked again and the object was never drawn. Check video then refused the video.
+- "None fits" is now kept for objects too, and the object is drawn next (`app/server/creative/saved-homes.mjs`).
+- Checked with the real last answers of "Ang Bahay sa Kabilang Kanto" (9 objects) and "Ang Tatay sa Gate" (8): all go on to be drawn, and earlier drawings stay as they are. No new AI request was sent and no whole run was made with the fix.
+
 ## 2026-12-30: Create with AI checks only the changed scenes again (merged 2026-12-30)
 
 - After moving captions off faces or changing a camera, the shot check looked at every scene and listened to every recording again. Now it looks again only at the scenes that were touched and keeps what it found in the others.
