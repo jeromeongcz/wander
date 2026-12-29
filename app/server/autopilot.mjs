@@ -299,11 +299,12 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
 
   const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
   // One scene, one shot or the recordings per question: the hidden browser gives up on an answer after three minutes, and a 3D shot takes seconds to draw.
-  const inspectShots=(ctx,only)=>withPage(ctx.signal,async ask=>{
-    const scenes=scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),findings=[];
-    for(const [i,scene] of scenes.entries()){say(ctx,`Checking scene ${i+1} of ${scenes.length}`);findings.push(...(await ask('check',{...page(ctx),scenes:[scene],pictures:true})).findings);}
-    if(!only){say(ctx,'Listening to the recordings');findings.push(...(await ask('check',{...page(ctx),scenes:[]})).findings);}
-    return {findings};
+  /** Looks at every scene and listens to every recording. With `only` just those scenes; `before` is an earlier result that keeps the rest. */
+  const inspectShots=(ctx,only,before)=>withPage(ctx.signal,async ask=>{
+    const scenes=scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),found=new Map(before?.found);
+    for(const [i,scene] of scenes.entries()){say(ctx,`Checking scene ${i+1} of ${scenes.length}${before?' that changed':''}`);found.set(scene.id,(await ask('check',{...page(ctx),scenes:[scene],pictures:true})).findings);}
+    if(!only){say(ctx,'Listening to the recordings');found.set('sound',(await ask('check',{...page(ctx),scenes:[]})).findings);}
+    return {found,findings:[...found.values()].flat()};
   });
   /** Another framing for each of these shots that shows the main face, found on this computer. */
   async function framings(ctx,shotIds){
@@ -313,19 +314,21 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function check(ctx){
     const meant=new Set(kept(ctx.id)),bad=f=>!meant.has(findingKey(f));
     await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
+    // Another framing or caption place changes only the scene it is in, and no recording.
+    const again=async shotIds=>{const own=new Set(shotIds);result=await inspectShots(ctx,[...new Set(sheetOf(ctx).shots.filter(q=>own.has(q.id)).map(q=>q.sceneId))],result);};
     // A face out of the picture or behind something needs another framing, not another AI request.
     const unseen=()=>[...new Set(result.findings.filter(f=>['framed','covered'].includes(f.line)&&f.tab!=='Captions'&&bad(f)).map(f=>f.shotId))];
     if(unseen().length){
       say(ctx,'Bringing faces into view');
       const found=await framings(ctx,unseen());for(const q of found)sequences.setStickStage(ctx.id,q);
-      if(found.length){result=await inspectShots(ctx);note(ctx,`Reframed ${found.length} ${found.length===1?'shot':'shots'} so the face can be seen`);}
+      if(found.length){await again(found.map(q=>q.shotId));note(ctx,`Reframed ${found.length} ${found.length===1?'shot':'shots'} so the face can be seen`);}
     }
     const over=()=>[...new Set(result.findings.filter(f=>f.line==='covered'&&f.tab==='Captions'&&bad(f)).map(f=>f.shotId))];
     // Captions over a face are moved out of the way: to the bottom first, then to the top.
     for(const position of ['bottom','top']){
       const shots=over();if(!shots.length)break;
       const sheet=sheetOf(ctx);for(const id of shots)styleCaptions(ctx,sheet,'shot',id,{position});
-      result=await inspectShots(ctx);const moved=shots.length-over().length;if(moved>0)note(ctx,`Moved captions off faces in ${moved} ${moved===1?'shot':'shots'}`);
+      await again(shots);const moved=shots.length-over().length;if(moved>0)note(ctx,`Moved captions off faces in ${moved} ${moved===1?'shot':'shots'}`);
     }
     ctx.drawn=result;return result;
   }

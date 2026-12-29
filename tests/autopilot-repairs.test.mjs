@@ -28,7 +28,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
       read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
-    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},fitAudio:()=>job('jobs','completed','No line was changed.'),
+    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
   const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
@@ -120,6 +120,14 @@ test('the hidden browser gets one scene, one shot or the recordings at a time, s
   const asked=kind=>seen.page.filter(p=>p[0]===kind).map(p=>p[1]);assert.ok(run);
   assert.deepEqual(asked('check').slice(0,3).map(q=>[q.scenes.map(s=>s.id).join(),!!q.pictures]),[['s',true],['s2',true],['',false]]);
   assert.deepEqual(asked('framing').map(q=>q.shotIds),[['q'],['r']]);assert.deepEqual(asked('pictures').map(q=>q.wanted),[['s'],['s2']]);
+});
+test('after captions move, only their scene is checked again, and what was found elsewhere still counts',async t=>{
+  const more=draft=>draft.scenes.push({title:'Two',seconds:0,narration:'',dialogue:[],production:{id:'s2',shots:[]}});
+  const {run,seen,said}=await project(t,{more,findings:s=>s.page.at(-1)[1].scenes[0].id==='s2'?[{line:'plays',sceneId:'s2',tab:'Motion & Animation',text:'Scene two could not be played.'}]
+    :s.moved?.length>1?[]:[{line:'covered',shotId:'q',sceneId:'s',tab:'Captions',text:'The captions cover a face.'}]});
+  assert.deepEqual(seen.moved,[['q','bottom'],['q','top']]);assert.match(said,/Moved captions off faces in 1 shot/);
+  assert.deepEqual(seen.page.filter(([kind])=>kind==='check').map(([,q])=>q.scenes.map(s=>s.id).join()),['s','s2','','s','s']);
+  assert.equal(run.state,'stopped');assert.match(run.detail,/Scene two could not be played\./);
 });
 test('nothing is exported while Check video does not pass; what a person keeps is not asked about again',async t=>{
   const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},first=await project(t,{watched:()=>[big]});
