@@ -1,3 +1,9 @@
+## 2026-12-30: A child stands in front of the grown-up who gives them something (merged 2026-12-30)
+
+- "Bawal Umutang" was not exported because Aling Nena hid the face of Jun (boy) in "Gabi-gabi": while the pandesal is handed over the two stand close together, and the grown-up stood nearer to us.
+- In a reference view a child who gets something from a grown-up, gives them something or holds their hand now stands just in front of them. Places set by hand stay.
+- Measured with the check of Check video on that shot: 86% of the face was covered at the opening, now nothing, and 7% at most. No AI request, no video exported.
+
 ## 2026-12-30: A synopsis on every project card (merged 2026-12-30)
 
 - A card in Projects has a "Synopsis" that folds open: the hook and the story arc of the plan, ending included. It follows the plan and is changed there, in Creative Studio. A project without a plan has none.

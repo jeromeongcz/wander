@@ -36,6 +36,15 @@ test('places the plan chose, one behind the other, are moved apart; places chose
   // Also while one of them walks up.
   assert.deepEqual(hidden({...planned,actions:[{subject:'b',kind:'walk',start:0,duration:1,targetX:1.4}]},d),[]);
 });
+test('a child stands in front of the grown-up who gives them something or holds their hand, unless they were placed by hand',()=>{
+  const spots=[{id:'l',name:'Left',x:-.4,y:1.7},{id:'r',name:'Right',x:.6,y:1.6}],d=drawn(view({spots})),people=[actor('boy',-1,{scale:.75}),actor('nena',1)];
+  const at=(boy,kind,o={})=>stage(people,{actions:[{subject:'nena',kind,with:'boy',start:.4,duration:2}],matchView:{view:'v',at:{boy,nena:{x:.6,y:1.6}}},...o}),y=s=>{const q=standsOf(s,viewOf(s,d),4);return [q.get('boy').y,q.get('nena').y];};
+  for(const kind of ['give','holdhands']){const [boy,nena]=y(at({x:-.4,y:1.7},kind));assert.ok(boy<nena,`${kind}: ${boy} ${nena}`);assert.equal(nena,1.6);}
+  const line=y(at(undefined,'give',{matchView:{view:'v',follow:true}}));assert.ok(line[0]<line[1],line.join());
+  assert.deepEqual(y(at({x:-.4,y:1.72},'give')),[1.72,1.6]);
+  assert.deepEqual(y(at({x:-.4,y:1.7},'look')),[1.7,1.6]);
+  const grown=at({x:-.4,y:1.7},'give');grown.actors=[actor('boy',-1),actor('nena',1)];assert.deepEqual(y(grown),[1.7,1.6]);
+});
 test('somebody behind a gate or a tree of the place steps aside until their face is seen',()=>{
   const gate={id:'gate',name:'Gate',kind:'furniture',on:'floor',base:1,shapes:[rect('#1f6a5a',[-1.2,.8,-.5,6])]},v=view({spots:[{id:'one',name:'Inside',x:-.8,y:1.8}]});
   const at=items=>see(stage([actor('a',0),actor('b',3)],{matchView:{view:'v',at:{a:{x:-.8,y:1.8}}}}),drawn({...v,items:[...v.items,...items]}),undefined).stands.find(p=>p.id==='a').x;
