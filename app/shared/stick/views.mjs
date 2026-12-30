@@ -105,6 +105,20 @@ export function worktop(view){
 }
 /** Who works with a thing on a table while they stand. */
 const worksAt=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&handKinds.includes(a.kind)&&(stage.props??[]).some(p=>p.model===a.object&&!p.holder));
+/** Who cleans something of the place itself. shortcut: a short wipe in a shot where somebody cries or is sad dries tears; give the action its own target when a story needs both. */
+const cleans=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&a.kind==='wipe'&&!a.object&&!(a.duration<3&&stage.actions.some(q=>['cry','sad'].includes(q.kind))));
+/** Where somebody stands who wipes a table of the room, and the part of its top the cloth goes over. They stay behind a counter they are behind already; else they stand in front of the nearer end, turned to it, so that the hand on the top is seen. */
+function wiping(view,own,others){
+  const at=i=>own.y>i.base&&own.x>i.top[0]-.5&&own.x<i.top[1]+.5;
+  for(const item of view.items.filter(i=>i.top).sort((a,b)=>at(b)-at(a)||a.base-b.base)){
+    const [lo,hi,top]=item.top,half=5*view.aspect,behind=at(item),y=behind?own.y:item.base-.05,k=sizeAt(view,y),high=(top-y)/k;
+    if(hi-lo<.6*k||high<.8||high>2.25||Math.abs(floorAt(view,y).y-y)>.01||view.spots.length&&k>1.1*Math.max(...view.spots.map(s=>sizeAt(view,s.y))))continue;
+    if(behind){const far=Math.max(top,...(useOf(view).tables.find(t=>t.item===item.id)?.surface??[]).map(p=>p[1]));return {x:own.x,y,wipes:{lo,hi,y:far+.08*k}};}
+    const ends=[lo-.45*k,hi+.45*k].filter(x=>Math.abs(x)<=half-.5*k).sort((a,b)=>Math.abs(a-own.x)-Math.abs(b-own.x)),x=ends.find(x=>others.every(o=>Math.abs(o.x-x)>=.5*(k+sizeAt(view,o.y))))??ends[0];
+    if(x!==undefined)return {x,y,wipes:{lo,hi,y:top}};
+  }
+  return null;
+}
 export const around=item=>{const b=item.shapes.map(boxOf);return [0,1,2,3].map(i=>Math[i<2?'min':'max'](...b.map(x=>x[i])));};
 
 /** How large one stage unit is for somebody whose feet are at this height of the picture. */
@@ -176,6 +190,10 @@ export function standsOf(stage,view,seconds=0){
     // Too close together, they share the length of the table.
     if(to.some((q,i)=>i&&q.x-to[i-1].x<1.05*k))to.forEach((q,i)=>{q.x=table.lo+(table.hi-table.lo)*(to.length>1?i/(to.length-1):.5);});
     beside.forEach((p,i)=>out.set(p.id,to[i]));
+  }
+  for(const p of people)if(cleans(stage,p.id)&&!out.get(p.id).seated&&!out.get(p.id).works){
+    const own=out.get(p.id);if(saved[p.id]&&!view.spots.some(s=>Math.hypot(s.x-own.x,s.y-own.y)<1e-6))continue;
+    Object.assign(own,wiping(view,own,[...out].filter(([id])=>id!==p.id).map(([,s])=>s)));
   }
   // Whoever ends up on the ground lies in front of the feet of the others, not behind them.
   for(const p of people)if(out.size>1&&!saved[p.id]&&grounded(p)){const y=Math.min(...[...out].filter(([id])=>id!==p.id).map(([,s])=>s.y)),own=out.get(p.id);if(own.y>=y)own.y=Math.max(Math.min(.2,y)-.02,y-.3*sizeAt(view,y));}
