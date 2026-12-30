@@ -1,3 +1,7 @@
+## 2026-12-30: One table in a room that has its own (merged 2026-12-30)
+
+- A kitchen or dining room with its own table no longer gets a second one from the app.
+
 ## 2026-12-30: Something held by a seated person stays at their seat (merged 2026-12-30)
 
 - A cane held by somebody sitting was drawn far from them, as if they stood. It is now drawn at their seat.
