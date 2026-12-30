@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {filterProjects,noFilter,projectStage} from '../app/client/project-filter.ts';
+import {filterProjects,noFilter,projectStage,synopsisOf} from '../app/client/project-filter.ts';
 
 const at=(d,h=12)=>new Date(2026,11,d,h).getTime();
 const gate=visuals=>({plan:true,visuals,compose:visuals,max:visuals?3:1});
@@ -32,4 +32,14 @@ test('name and date filters narrow the chosen tab',()=>{
   assert.deepEqual(ids('review',{name:'ang',from:'2026-12-25'}),[]);
   const edges=[at(24,0),at(24,24)-1,at(24,24)].map((updated,i)=>({id:i,title:'',updated}));
   assert.deepEqual(filterProjects(edges,'all',{...noFilter,from:'2026-12-24',to:'2026-12-24'},work).map(p=>p.id),[0,1],'the whole last day counts, in local time');
+});
+
+test('a card tells the synopsis of the notes first, then that of the plan',()=>{
+  const plan={logline:'One day.',storyArc:'They go home.'};
+  assert.deepEqual(synopsisOf('(Our Neighbour)\r\n\r\nSynopsis: Gabi lang\r\nlumalabas siya.\r\n\r\nCharacters: Migo',plan),['Gabi lang\nlumalabas siya.']);
+  assert.deepEqual(synopsisOf('synopsis:\nAt the end',null),['At the end']);
+  assert.deepEqual(synopsisOf('Synopsis:\n\nCharacters: Migo',plan),['One day.','They go home.']);
+  assert.deepEqual(synopsisOf('My synopsis: is not one',plan),['One day.','They go home.']);
+  assert.deepEqual(synopsisOf('',{logline:'Same',storyArc:'Same'}),['Same']);
+  assert.deepEqual(synopsisOf('',null),[]);
 });

@@ -1,3 +1,8 @@
+## 2026-12-30: The synopsis of the notes on a project card (on `feature/synopsis-from-notes`, not merged)
+
+- A paragraph that begins with "Synopsis:" in the notes of a project is what its card shows, also before there is a plan. Without one the card shows the hook and the story arc of the plan, as before.
+- Looked at with the real projects, without changing them: 18 of 20 have one; the other two have neither a plan nor a synopsis in their notes.
+
 ## 2026-12-30: A synopsis on every project card (merged 2026-12-30)
 
 - A card in Projects has a "Synopsis" that folds open: the hook and the story arc of the plan, ending included. It follows the plan and is changed there, in Creative Studio. A project without a plan has none.

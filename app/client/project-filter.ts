@@ -30,3 +30,10 @@ export function filterProjects<P extends {id:string;title:string;updated:number}
   return projects.filter(p=>(tab==='all'||projectStage(p.id,work)===tab)&&p.title.toLowerCase().includes(wanted)
     &&(!from||day(p.updated)>=from)&&(!to||day(p.updated)<=to));
 }
+
+type Told={logline?:string;storyArc?:string}|null|undefined;
+/** What a project card tells about the story: the synopsis somebody wrote in the notes, or else the hook and the story arc of the plan. */
+export function synopsisOf(notes:string,plan:Told):string[]{
+  const own=/^\s*synopsis\s*:[^\S\n]*\n?[^\S\n]*(\S[\s\S]*?)\s*(?:\n\s*\n|(?![\s\S]))/im.exec(notes.replace(/\r/g,''))?.[1];
+  return own?[own]:[...new Set([plan?.logline,plan?.storyArc])].filter((text):text is string=>!!text?.trim());
+}
