@@ -1,5 +1,6 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
 import {stepOf,actorPose,ease} from './motion.mjs';
+import {withCarried} from './carried.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide,onePhone,callerOf,isPhone,onVideo,onScreen} from './phone-sides.mjs';
@@ -15,7 +16,7 @@ import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
-import {CinemaPerson,StorybookPerson,bookBody,graspOf,cinematicLook,storybookLook} from './art/storybook.mjs';
+import {BABY,CinemaPerson,StorybookPerson,bookBody,graspOf,cinematicLook,storybookLook} from './art/storybook.mjs';
 import {cinema3d,cinemaView} from './cinema-look.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
@@ -51,14 +52,16 @@ export const storytime='Storytime Stickman',cinematic='Cinematic Cartoon',storyb
 export const isPainted=style=>paintedStyles.includes(style);
 // In the order of `readyPlaces`.
 const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest,...publicPlaces];
+/** Where the camera finds a face: that of a baby or a toddler is a good deal lower than the size of the drawing says. */
+const faceOf=(cast,look)=>look.baby||look.toddler?{...cast.frame,head:cast.body(look).head-.15}:cast.frame;
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home,tiles)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home,tiles})}};
 places[storybook]=places[cinema3d]=places[cinematic];
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75},// Their heads sit higher, a child's with its big hair most of all.
-  [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),grasp:(pose,look)=>graspOf(pose,storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:.75}};
+  [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),grasp:(pose,look)=>graspOf(pose,storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:()=>.75}};
 // The same rig and movements, with people and a finish of its own.
-casts[cinema3d]={...casts[storybook],Person:CinemaPerson,body:look=>bookBody(cinematicLook(look)),grasp:(pose,look)=>graspOf(pose,cinematicLook(look))};
+casts[cinema3d]={...casts[storybook],child:look=>look.baby?BABY:look.toddler?.6:.75,Person:CinemaPerson,body:look=>bookBody(cinematicLook(look)),grasp:(pose,look)=>graspOf(pose,cinematicLook(look))};
 export const drawsPeople=style=>!!casts[style];
 // shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
@@ -91,6 +94,7 @@ function storyPerson(designs,id,design){
   return look;
 }
 const settings={village:Bold.Village,room:Bold.Room,forest:Bold.Forest,school:Bold.School,stage:PlainStage};
+const hats=['cap','strawhat','beanie'];
 // Where each body type carries its head, and its height above the ground.
 const heads={quadruped:[1.05,1.75],bird:[.45,1.4],fish:[.8,1.6],legless:[1.3,.5]};
 // The nearer character in an over-the-shoulder shot: the back of a head and a shoulder at the frame's edge.
@@ -150,6 +154,7 @@ function withPeople(model,prop,stage,designs,style,t,seconds,cues){
  * `match` is the same for a shot drawn from its reference view, in the light of the flat picture. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
   if(!figures&&viewOf(stage,designs)){
+    ({stage,designs}=withCarried(stage,designs,cues,style===cinema3d));
     const kind=isPainted(style)?placeKind(stage,designs.models):null;
     return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,artTreatment(style,'environment'),kind==='lit');
   }
@@ -163,7 +168,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const rides=new Map(objects.flatMap(({object,model})=>(object.riders??[]).map(r=>[r.actor,at=>seatPoint(object,model,objectPose(object,model,actions,at),r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,// A child stays a child, also where the plan or a look chosen by hand would make it as tall as a grown-up.
-    ...(cast?.child&&lookOf(actor.id)?.child?{scale:cast.child}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})}));
+    ...(cast?.child&&lookOf(actor.id)?.child?{scale:cast.child(lookOf(actor.id))}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:faceOf(cast,lookOf(actor.id))}:{})}));
   // How everybody here is built, for whoever works out where their hands can get to.
   if(checking==='bodies')return new Map(actors.map(a=>{const look=lookOf(a.id);return [a.id,{scale:a.scale??1,body:look?cast.body(look):standard,child:!!look?.child}];}));
   // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
@@ -320,7 +325,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=liftOf(pose);
-    const story=lookOf(pose.actor.id);
+    // Nobody goes to bed with a hat on: lying down, it would cover the face.
+    const own=lookOf(pose.actor.id),bare=own&&pose.actor.bed&&hats.includes(own.cut)?{...own,cut:own.fem?'bob':'crew'}:own,
+      // A wide skirt would stick out from under the blanket.
+      story=bare&&pose.actor.bed&&pose.lying>.5&&['dress','skirt'].includes(bare.lower)?{...bare,lower:'trousers',...(bare.top==='dress'?{top:'tee',lowerColor:bare.topColor}:{})}:bare;
     const z=layer(pose,story||!design?.7+i*(painted?.09:.04):.8+i*.01),figure=story?jsx(cast.Person,{poseState:z<1.25&&low(pose)&&beds.length?{...pose,tucked:true}:pose,look:story,z}):design?jsx(GeneratedPerson,{poseState:pose,design,z})
       :jsx(Bold.StickPerson,{poseState:pose,z});
     // The phone is between the head and the hand, and moves with them, also when they lie down.
@@ -360,7 +368,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const deep=p=>p?.front&&p.y>.5&&tables.length?undefined:stage.props?.[i]?.depth;
     const sitters=actors.filter(a=>{const sit=actions.findLast(q=>q.subject===a.id&&q.kind==='sit');return sit&&!a.riding&&seatUnder(actorPose(a,scene,sit.start+sit.duration,designs.movements).x,[prop],things.models);}).map(a=>a.id);
     const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
-    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,bottom:prop.y,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:used.has(prop.asked)||!!passing[prop.asked],
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,bottom:prop.y,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:used.has(prop.asked)||!!passing[prop.asked],high:()=>{const m=things.models.find(m=>m.id===prop.model);return m?.shapes.length?boxAll(m)[3]*prop.scale:0;},
       key:JSON.stringify([prop.model,modelKey(things.models.find(m=>m.id===prop.model)),prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?{...holderPose,x:0}:0],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
       nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx,...(prop.rest?{rest:{...prop.rest,x:prop.rest.x-cx}}:{})}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
   }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,half:reach(object,model).half,aboard:ridersOf(object,model).length>0,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,

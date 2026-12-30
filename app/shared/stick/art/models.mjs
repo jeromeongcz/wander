@@ -79,8 +79,8 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
   return props.map((p, n) => {
     const model = models.find((m) => m.id === p.model);
     if (!model) return null;
-    const own = fine && ownThing(model);
-    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale * (at.fit ?? 1), p.scale * (at.flat ?? p.flat ?? 1) * (at.fit ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
+    const own = model.art ?? (fine && ownThing(model));
+    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, finish: model.finish, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale * (at.fit ?? 1), p.scale * (at.flat ?? p.flat ?? 1) * (at.fit ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
       const z = i * 7e-4;
       const element = s.glow && fine ? jsx(Fragment, { key: i }, jsx("node", { node: { kind: "art", z, items: halo(s, at.glow) } }), jsx(ArtworkTreatmentContext.Provider, { value: defaultTreatment }, jsx(Shape, { shape: s, z: z + 3e-4 }))) : s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Fragment, { key: i }, jsx(Edge, { shape: s, z }), jsx(Shape, { shape: s, z: z + 35e-5 }));
       return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;

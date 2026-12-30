@@ -67,7 +67,7 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
 });
 test('the hair sheets give a man, a woman and a boy their styles, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',18],['Storybook women',17],['Storybook boys',8],['Storybook characters',13],['Cinematic characters',8]]);
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',18],['Storybook women',17],['Storybook boys',8],['Storybook characters',13],['Cinematic characters',10]]);
   const used=new Set([...sheets['Storybook characters'],...sheets['Cinematic characters']].map(l=>l.look.book).filter(b=>wigs[b]));delete sheets['Storybook characters'];delete sheets['Cinematic characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);

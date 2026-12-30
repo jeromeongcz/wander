@@ -24,6 +24,7 @@ import {captionsOfStyle,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {attachEngineWords,cueWords} from '../../shared/caption-words.ts';
 import {cloneVersionOf,bindMouth,mixTracks,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
+import {sisterRoom} from './sister-room.mjs';
 import {edgeFits,isEdgeVoice} from '../audio/edge-voice.mjs';
 import {join} from 'node:path';
 import {defaultSound} from '../../shared/sound.ts';
@@ -445,7 +446,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(loaded.draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!scope.shotId||q.id===scope.shotId)&&(!scope.sceneId||s.production.id===scope.sceneId))))throw new CreativeError(409,regenerate);
     const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,world3d:loaded.config.world3d??null,
       // How each person looks is the same for every shot of one loaded plan.
-      castNotes:loaded.castNotes??={}});
+      castNotes:loaded.castNotes??={},roomOf:saved=>{const rooms=loaded.rooms??=new Map();if(!rooms.has(saved))rooms.set(saved,sisterRoom(store,saved));return rooms.get(saved);}});
     const audio=audioRows(id,loaded,scope);
     const styles=captionStyles(id),kindLevels=levelsOf(id),sounds=stickChoices(id);
     const built=shots.map(shot=>{

@@ -2,7 +2,7 @@
 import {jsx,Fragment,Poly,Capsule,Oval,ArtworkTreatmentContext,resolve} from './art/runtime.mjs';
 import {Props} from './art/models.mjs';
 import {ambientNodes} from './ambient.mjs';
-import {Blanket} from './bed.mjs';
+import {Blanket,FootBlanket} from './bed.mjs';
 import {comicElements} from './comic.mjs';
 import {atHour} from './hours.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
@@ -11,10 +11,11 @@ import {PALM,armsOn,embraces,gripOf,handsAt,ofPlace,poseOf,sitOf,touches,unsuppo
 import {frontOf,shapesOf,useOf} from './furnish.mjs';
 import {arrange} from './compose.mjs';
 import {partOf} from './paint.mjs';
+import {shade} from './dressing.mjs';
+import {standard} from './rig.mjs';
 import {lensOf,pulled,pushIn,surge} from './camera.mjs';
 import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf,worktop} from './views.mjs';
 
-const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by))).toString(16).padStart(2,'0')).join('');
 /** How far the fingers of a resting hand reach past the wrist, by the length of the forearm. */
 const TIP=.62;
 const FAR=16;
@@ -154,7 +155,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const personAt=(id,x)=>{const own=sitters.get(id);if(own)return {x:own.place.x+(x-stands.get(id).from)*own.U/own.s,y:own.place.floor,k:own.U/own.s};const ride=riding.get(id);if(ride)return {x:ride.x+(x-ride.from)*ride.k,y:ride.y,k:ride.k};return standAt(stands.get(id)??ground(x),view,depths,id,x,t);};
   // In a bed of the place the stage is laid along that bed, with the head on its pillow; before they lie down they stand beside it.
   const down=new Map();
-  const layIn=(id,lying,snug)=>{const b=beds.get(id),s=sizeOf(id),blend=(p,q)=>p+(q-p)*lying,[u,v]=[1.34*b.face*s*b.k,-1.65*s*b.k],k=blend(sizeAt(view,b.from[1]),b.k),turn=b.turn*lying;
+  const layIn=(id,lying,snug)=>{const b=beds.get(id),s=sizeOf(id),blend=(p,q)=>p+(q-p)*lying,/* The head of whoever is shorter lies on the pillow as well. */[u,v]=[(1.34+(bodies.get(id)?.body.head??standard.head)-standard.head)*b.face*s*b.k,-1.65*s*b.k],k=blend(sizeAt(view,b.from[1]),b.k),turn=b.turn*lying;
     down.set(id,{x:blend(b.from[0],b.x+u*Math.cos(b.turn)-v*Math.sin(b.turn)),y:blend(b.from[1],b.y+u*Math.sin(b.turn)+v*Math.cos(b.turn)),k,turn,base:b.base-.11,pull:Math.max(0,lying*2-1),snug});};
   const sizeOf=id=>calm.actors.find(a=>a.id===id).scale||1,inBed=(id,nodes)=>{const bed=down.get(id);return {...bed,content:()=>jsx('group',{rotation:[0,0,bed.turn]},raw(nodes()))};};
   const first=beds.size?part(false).figures:[];for(const f of first)if(beds.has(f.id))layIn(f.id,f.lying,!f.busy);
@@ -214,7 +215,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const alone=new Map();let parts=null;
   for(const f of figures){
     whose=f.id;
-    if(beds.has(f.id)){const p=inBed(f.id,f.nodes);alone.set(f.id,p);put(p.base,p.x,p.y,p.k,p.content,1);const {head,feet,top,cover,stripe}=beds.get(f.id);put(p.base-.01,0,0,1,()=>lit(jsx(Blanket,{head,feet,top,size:beds.get(f.id).k*sizeOf(f.id),pull:p.pull,snug:p.snug,drop:.95,color:cover,stripe})),1);continue;}
+    if(beds.has(f.id)){const p=inBed(f.id,beds.get(f.id).short&&f.lying>.5?()=>['body','arms','grip'].flatMap(part=>partOf(f.nodes(),part)):f.nodes);alone.set(f.id,p);put(p.base,p.x,p.y,p.k,p.content,1);const {head,feet,top,cover,stripe}=beds.get(f.id);put(p.base-.01,0,0,1,()=>lit(jsx(beds.get(f.id).short?FootBlanket:Blanket,{head,feet,top,size:beds.get(f.id).k*sizeOf(f.id),pull:p.pull,snug:p.snug,drop:.95,color:cover,stripe})),1);continue;}
     const s=sitters.get(f.id);
     if(s&&f.sitting>.3){
       const {place,U,item}=s,seat=byId(place.own.item),k=U/s.s,layer=(base,part,order)=>put(base,place.x,place.floor,k,()=>raw(partOf(f.nodes(),part)),order);
@@ -244,7 +245,8 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   if(checking==='parts'||checking===true){
     const boards=use.tables.filter(q=>q.kind==='table'&&q.state!=='rejected').map(q=>byId(q.item)?.base??9),board=Math.min(9,...boards);
     parts={faces:heads.flatMap(f=>{const p=alone.get(f.id),s=sitters.get(f.id);return p?[{...f,face:1,look:moved(f.id).way||({left:-1,right:1}[s?.face]??0),back:!moved(f.id).way&&(s?s.face==='back'&&s.turns:(stage.actors??[]).find(a=>a.id===f.id)?.view==='back'),over:s&&figures.find(q=>q.id===f.id).sitting>.3?!s.behind:f.foot<board,nodes:()=>resolve(jsx('group',{position:[p.x,p.y,0],scale:p.k},p.content())).nodes}]:[];}),
-      things:use.things.filter(x=>x.state!=='rejected'&&!play.things.get(x.id)?.by).map(x=>{const q=play.things.get(x.id),dx=q?q.at[0]-x.base[0]:0,dy=q?q.at[1]-x.base[1]:0,own=byId(x.item);return {id:x.id,name:x.name,kind:x.kind,on:x.on,box:[x.box[0]+dx,x.box[1]+dy,x.box[2]+dx,x.box[3]+dy],nodes:()=>resolve(jsx('group',{position:[dx,dy,0]},still(['alone',view.items.indexOf(own),x.id].join(),()=>jsx(Props,{models:[{id:own.id,shapes:x.shapes.map(n=>own.shapes[n])}],props:[{model:own.id,x:0,y:0,scale:1}]}))())).nodes};}),sitters};
+      things:use.things.filter(x=>x.state!=='rejected'&&!play.things.get(x.id)?.by).map(x=>{const q=play.things.get(x.id),dx=q?q.at[0]-x.base[0]:0,dy=q?q.at[1]-x.base[1]:0,own=byId(x.item);return {id:x.id,name:x.name,kind:x.kind,on:x.on,box:[x.box[0]+dx,x.box[1]+dy,x.box[2]+dx,x.box[3]+dy],nodes:()=>resolve(jsx('group',{position:[dx,dy,0]},still(['alone',view.items.indexOf(own),x.id].join(),()=>jsx(Props,{models:[{id:own.id,shapes:x.shapes.map(n=>own.shapes[n])}],props:[{model:own.id,x:0,y:0,scale:1}]}))())).nodes};}),sitters,
+      front:view.items.filter(i=>i.on==='floor').map(item=>({item,base:item.base,nodes:()=>resolve(raw(stillOf(view,look,['alone',item.id].join(),()=>jsx(Props,{models:[{id:item.id,shapes:item.shapes}],props:[{model:item.id,x:0,y:0,scale:1}]})))).nodes}))};
     if(checking==='parts')return parts;
   }
   const shown=stage.props??[],doer=thing=>{const model=shown[Number(thing.id.slice(4))]?.model;return (stage.actions??[]).find(a=>a.object===model)?.subject;},top=view.items.filter(i=>i.top).sort((a,b)=>a.base-b.base)[0];
@@ -255,6 +257,8 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const own=worktop(view)?.item,atOwn=id=>{const s=stands.get(id);if(!own||!s?.seated)return !!s?.works;const k=sizeAt(view,s.y),[x1,,x2]=around(own);return s.x>x1-1.2*k&&s.x<x2+1.2*k&&Math.abs(s.y-own.base)<1.5*k;},bench=things.some(q=>q.handled&&atOwn(doer(q)))&&own,busy=bench?[...[...stands.values()].filter(s=>s.works).map(s=>s.x),...use.things.filter(x=>x.item===bench.id).map(x=>(x.box[0]+x.box[2])/2)]:[];
   // Where it smokes in a room: over what is cooked in, else over the stove.
   const steam=[],cooks=(q,x,y,k)=>{if(cookware.test(designs.models?.find(m=>m.id===(shown[Number(q.id.slice(4))]?.model??q.model))?.name??''))steam.push({x,y:y+.5*k,k});};
+  // What is as high as a person, such as a ladder, stands behind everybody: also behind whoever works at it.
+  const last=Math.max(-9,...figures.filter(f=>!beds.has(f.id)).map(f=>personAt(f.id,f.x).y))+.05;
   for(const q of things){
     if(picture&&q.id==='prop0'){put(view.eye,picture.x-picture.cx*picture.k,picture.y-(q.bottom+picture.cy)*picture.k,picture.k,()=>raw(q.nodes()));continue;}
     if(board&&(q.id.startsWith('table')||lies.includes(q))){
@@ -268,6 +272,9 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(q.holder){whose=q.holder;beside(q.holder,-.03);whose=null;continue;}
     const model=shown[Number(q.id.slice(4))]?.model??q.model,stood=(x,y)=>{if(!places.has(model))places.set(model,{x,y});};
     if(at[model]){const p=at[model],k=sizeAt(view,p.y);stood(p.x,p.y);put(p.y,p.x,p.y-(q.bottom>.5?q.bottom*k:0),k,()=>raw(q.nodes()),1);continue;}
+    if(!q.sitters?.length&&!q.holder&&q.high?.()>3.4){
+      const own=q.handled&&stands.get(doer(q)),p=own?standAt(own,view,depths,doer(q),q.x,t):ground(q.x,q.depth),y=floorAt(view,Math.max(last,p.y)).y;stood(p.x,y);put(Math.max(last,p.y),p.x,y,sizeAt(view,y),()=>raw(q.nodes()),1);continue;
+    }
     if(q.handled&&doer(q)){beside(doer(q),bench&&atOwn(doer(q))?bench.base-.01-stands.get(doer(q)).y:-.03);continue;}
     if(q.sitters?.length){beside(q.sitters[0],.02);continue;}
     // The table that hands work on stands in front of the room's own, so everything lies on that one.

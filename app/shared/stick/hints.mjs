@@ -2,6 +2,7 @@ import {isBook} from './treatment.mjs';
 import {characterGender,aboutSelf} from '../gender.mjs';
 import {inEnglish} from '../filipino.mjs';
 import {kindOf,people as drawn} from './bookrig/people.mjs';
+import {dark} from './paint.mjs';
 /** What a character's description says about the stock figure drawn until they have a design of their own: hair, hair colour and trousers. */
 const hairColors=[[/\bdark brown\b/,'#3b271d'],[/\b(gr[ae]y|silver)/,'#8a8790'],[/\bwhite\b/,'#d8d5da'],[/\bblond/,'#d9b45f'],[/\b(red|auburn|ginger|copper)/,'#8a4a24'],[/\bbrown\b/,'#5a3b2a'],[/\bblack\b/,'#1d1a22']];
 const styles=[[/\bbuns?\b|\bchignon/,'bun'],[/ponytail|pigtail|\bbraid/,'ponytail'],[/\blong\b|shoulder|waist/,'long'],[/\bshort\b|\bbald|cropped|crew cut|buzz/,'short']];
@@ -80,6 +81,14 @@ function cinematicPeople(characters){
 // What a part of a sentence calls its person, after a few words at most: "Ana's little cousin", "she owns the sari-sari store". Somebody who only visits one is not.
 const calls=words=>new RegExp('^(?:[^ ]+ (?:is|ay) )?(?:(?:si|ang|isang|an?|the|his|her|their|my|\\S+[\u2019\']s) (?:(?!whose |with |of |to |visit|has |her |his )[\\p{L}-]+ ){0,2}?)?(?:(?:young|younger|little|older|old|batang) )?(?:'+words+')(?![\\u2019\'][\\p{L}])','iu');
 const cousin=calls('cousin\\b|pinsan\\b'),shop='(?:sari[- ]sari )?(?:store|shop|tindahan)\\b',keeper=calls('tindera\\b|(?:sari[- ]sari )?(?:store|shop)[- ]?(?:owner|keeper)|(?:owner|may-ari) (?:of|ng) (?:(?:the|a|an|isang) )?(?:\\p{L}+ ){0,2}?'+shop+'|(?:(?:she|who) )?(?:owns|runs) (?:the|a|her) (?:\\p{L}+ ){0,2}?'+shop);
+const dyeOf=text=>first(text,dyes),infant=calls('(?:newborn|infant|baby|sanggol)\\b'),small=calls('(?:toddler|paslit)\\b'),jumper=/overalls?|dungarees?|jumpsuit|romper/,wrap=/blanket|swaddl|wrapp|kumot|lampin/;
+/** Whether somebody is a baby (not one year old) or a toddler (up to three), by their age or by what the story calls them. */
+function littleOne(age,said){
+  const months=/\b(\d+)[- ]*(?:months?|weeks?|days?|buwan|linggo|araw)\b/.exec(age),years=/\b(\d+)\b/.exec(age);
+  if(months)return !/month|buwan/.test(months[0])||+months[1]<12?'baby':+months[1]<48?'toddler':null;
+  if(years)return +years[1]<1?'baby':+years[1]<4?'toddler':null;
+  return /newborn|infant|\bbaby\b|sanggol/.test(age)||said.some(v=>infant.test(v))?'baby':/toddler|paslit/.test(age)||said.some(v=>small.test(v))?'toddler':null;
+}
 /** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. Teenagers, grandparents, little girls, cousins and the owner of a store have a drawing of their own: its hair and clothes are used where the story does not say, its colours for the first of each. */
 function storybookPeople(characters,cinema=false){
   const people=cinematicPeople(characters),met=new Set();
@@ -92,13 +101,25 @@ function storybookPeople(characters,cinema=false){
     if(!look.old&&!look.child&&!look.teen&&/\b(?:tit[oa]|tiy[oa]|tiyuhin|tiyahin|uncle|aunt(?:ie|y)?)\b/i.test([c.name,c.description].filter(v=>typeof v==='string').map(aboutSelf).join(' '))&&!/\b(?:2\d|3[0-4])s?\b|twent/i.test(f.Age??''))look.mid=true;
     const said=[c.name,c.description].filter(v=>typeof v==='string').flatMap(v=>aboutSelf(v).split(/[,.;]| and | at /)).map(v=>v.trim());
     if(look.child&&said.some(v=>cousin.test(v)))look.cousin=true;
+    const little=cinema&&littleOne((f.Age??'').toLowerCase(),aboutSelf(c.description??'').split(/[,.;]| and | at /).map(v=>v.trim()));
+    if(little)Object.assign(look,{child:true,old:false,teen:false,mid:false,shop:false,[little]:true});
     if(look.fem&&!look.old&&!look.child&&!look.teen&&said.some(v=>keeper.test(v)))look.shop=true;
     const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
     const hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
-    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy','cineman','cineboy','cineteenboy'].includes(kind)&&!detailed.test(hair)||(kind==='cousinboy'||kind==='cineteenboy')&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair)||kind==='cineteengirl'&&/shoulder|\bbob\b/.test(hair);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy','cineman','cineboy','cineteenboy','cinebaby','cinetoddler'].includes(kind)&&!detailed.test(hair)||(kind==='cousinboy'||kind==='cineteenboy')&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair)||kind==='cineteengirl'&&/shoulder|\bbob\b/.test(hair);
     // Hair that is getting thin is the grandfather's and the uncle's own; a bald man stays bald.
     if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito'||kind==='cinelolo')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
     if((look.old||cinema)&&!dyed)look.hair=own.hair;
+    if(look.baby){
+      // There is no knitted cap for so small a head; the cap of the others has a peak.
+      if(/hat$|beanie|cap/.test(look.cut))Object.assign(look,{cut:own.cut,book:own.book});
+      const blanket=dyeOf(clause(clothes,wrap));Object.assign(look,{top:own.top,lower:own.lower,long:false,topColor:blanket??own.topColor,lowerColor:blanket?dark(blanket,.25):own.lowerColor});continue;}
+    if(look.toddler){
+      // Dungarees are what the drawing brings; other clothes of the story take their place.
+      const worn=jumper.test(clothes);look.barefoot=!shoes.test(told);look.overalls=worn||!tops.test(clothes)&&!lowers.test(clothes);
+      if(worn)Object.assign(look,{lower:'shorts',lowerColor:dyeOf(clause(clothes,jumper))??own.lowerColor,...(tops.test(clothes)?{}:{topColor:own.topColor})});
+      if(look.overalls&&!tops.test(clothes)){Object.assign(look,{top:own.top,long:false,...(worn?{}:{lower:own.lower,lowerColor:own.lowerColor,topColor:own.topColor})});continue;}
+    }
     if((kind==='lolo'||kind==='cinelolo')&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(told))Object.assign(look,{beard:false,moustache:true});
     if(!tops.test(clothes)){
       const legs=lowers.test(clothes);

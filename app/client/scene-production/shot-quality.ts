@@ -8,7 +8,7 @@ import {faceBox,facesOnScreen} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
 import {cutOff,frameOf,viewOf} from '../../shared/stick/views.mjs';
 import {sayProblems} from '../../shared/stick/seating.mjs';
-import {HIDDEN,blockersOf,mattersOf} from '../../shared/stick/compose.mjs';
+import {HIDDEN,blockersOf,mattersOf,withoutGlow} from '../../shared/stick/compose.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
@@ -76,10 +76,12 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
       if(!inside||face.back||actors.find(a=>a.id===face.id)?.view==='back')continue;
       visible.set(face.id,(visible.get(face.id)??0)+1);
       const x=clamp(cx-rx,w-1),y=clamp(cy-ry,h-1),bw=Math.max(1,clamp(cx+rx,w)-x),bh=Math.max(1,clamp(cy+ry,h)-y);
-      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},built.nodes,rich);}
+      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},withoutGlow(built.nodes),rich);}
       const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},face.nodes(),rich);
       const a=all.getImageData(x,y,bw,bh).data,b=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
-      for(let i=0;i<b.length;i+=4){if(b[i+3]!<220)continue;own++;if(Math.abs(a[i]!-b[i]!)+Math.abs(a[i+1]!-b[i+1]!)+Math.abs(a[i+2]!-b[i+2]!)>60)changed++;}
+      for(let i=0;i<b.length;i+=4){if(b[i+3]!<220)continue;
+        // In the corners around a face are long hair, and the shoulders of somebody in bed; those may be covered.
+        if(((x+i/4%bw-cx)/rx)**2+((y+Math.floor(i/4/bw)-cy)/ry)**2>.8)continue;own++;if(Math.abs(a[i]!-b[i]!)+Math.abs(a[i+1]!-b[i+1]!)+Math.abs(a[i+2]!-b[i+2]!)>60)changed++;}
       const share=own?changed/own:0;most=Math.max(most,share);if(share>HIDDEN.face){hidden.set(face.id,(hidden.get(face.id)??0)+1);if(by?.has(face.id))blocked.set(face.id,by.get(face.id)!);}
       if(talking(face.id,t)){const [n,all]=talks.get(face.id)??[0,0];talks.set(face.id,[n+(share>HIDDEN.face?1:0),all+1]);}
       if(!captions){captions=surface(w,h);drawCaptionAt(captions,w,h,shot.cues as TimedCue[],t,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,t));}
@@ -90,7 +92,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     // The food they share and the things they use have to be seen as well.
     for(const thing of built.things?mattersOf(built,stage as never):[]){
       const [x1,y1,x2,y2]=thing.box,at=(u:number,v:number)=>[w/2+(u-view.x)*view.zoom,h/2-(v-view.y)*view.zoom],[a,b]=at(x1!,y2!),[c,d]=at(x2!,y1!),x=clamp(a!,w-1),y=clamp(b!,h-1),bw=Math.max(1,clamp(c!,w)-x),bh=Math.max(1,clamp(d!,h)-y);
-      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},built.nodes,rich);}
+      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},withoutGlow(built.nodes),rich);}
       const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},thing.nodes(),rich);
       const p=all.getImageData(x,y,bw,bh).data,q=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
       for(let i=0;i<q.length;i+=4){if(q[i+3]!<220)continue;own++;if(Math.abs(p[i]!-q[i]!)+Math.abs(p[i+1]!-q[i+1]!)+Math.abs(p[i+2]!-q[i+2]!)>60)changed++;}

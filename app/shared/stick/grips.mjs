@@ -58,7 +58,8 @@ export function takeHold({holds=[],eat,reach,counter},{left,right,B,at,ahead,asi
     const carried=front=>{
       const {at:held}=points(H,s,false,front);let grip=held;
       if(flat||kind==='sides'){
-        const c=front?front*Math.min(.24+half,.72*arm):two?0:s*.3*neck,y=B.hip+(flat?.2:.16)*rise,x=(x1+x2)/2;
+        const c=front?front*Math.min(.24+half,.72*arm):two?0:s*.3*neck,// What is as high as a blanket is held lower, so that the face looks over it.
+          y=Math.min(B.hip+(flat?.2:.16)*rise,front?Infinity:Math.max(.12,Math.min(B.shoulder,mouth[1]-.35*(B.shoulder/3))-h)),x=(x1+x2)/2;
         if(kind==='sides'&&!front){const g=Math.min(half*.96,neck+.6*arm);grip=[x+s*g,grip[1]];carry.o=[x-s*g,carry.o[1]];}
         return [at(c+grip[0]-x,y+grip[1]-y1),grip];
       }

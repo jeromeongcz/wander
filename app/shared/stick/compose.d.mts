@@ -3,3 +3,4 @@ type Built={faces:object[];things:{id:string;name:string;kind:string;on:string;b
 export const HIDDEN:{face:number;meal:number};
 export function blockersOf(built:object):Map<string,string>;
 export function mattersOf(built:object,stage:object):Built['things'];
+export function withoutGlow<T extends object>(nodes:readonly T[]):T[];

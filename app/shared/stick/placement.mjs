@@ -54,6 +54,8 @@ const papers=/^(?!.*(\bbags?\b|\bsupot)).*(receipt|notice|slip|statement|schedul
 const sizes=[[/helmet|\bhats?\b|salakot/i,1.3,1.3],[/match(es|box)|lighter/i,.6,.6],[/candle/i,.6,1],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6,1.6],[/kawali|palayok|kaldero|kaserola|\bwok\b/i,1.6,1.3],[/drawer|cash ?box|\btill\b|register/i,1.8,1.8],[papers,.7,.95],[/phone|telepono/i,.45,.75],[/\beggs?\b|\bcups?\b|mug|\bkeys?\b|coin|money|note\b|\btasa|^(mga )?barya|\bkendi/i,.75,.9],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|\bbags?\b|handbag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05,1.3]];
 // Never set on a table, only kept from being drawn as big as a person.
 const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
+// Taller than people, but no taller than a roof.
+const climbs=/\bladder|\bhagdan/i,CLIMB=7;
 export const isWorn=model=>caps[0][0].test(model?.name??'');
 // The widest and tallest a design is drawn by the real size it gives. Designs made before sizes were asked for have none and stay as they were.
 const real={palm:[.6,.7],hand:[.75,.95],table:[1.2,1.2],arms:[1.6,1.6]};
@@ -62,7 +64,7 @@ const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 // Paper decorations carried in both arms are not a sheet of paper.
 const named=(p,model)=>p.alone?undefined:sizes.find(([words])=>words.test(model?.name??'')&&!(words===papers&&['arms','big'].includes(model.size)));
 /** Beside people the app draws these at their real size, however large they were designed. */
-export const realSized=model=>!!(named({},model)||real[model?.size]);
+export const realSized=model=>!!(named({},model)||real[model?.size]||climbs.test(model?.name??''));
 // Shoes stand on the floor.
 const footwear=/\bshoes?\b|sapatos|slippers?\b|tsinelas|\bboots?\b|\bbota\b|sandals?\b|sandalyas/i;
 const goesOnTable=(p,model)=>!footwear.test(model?.name??'')&&(!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model)));
@@ -136,6 +138,7 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
     const model=models.find(m=>m.id===p.model),size=named(p,model);
     const cap=!size&&model?.shapes.length&&caps.find(([words])=>words.test(model.name??''));
     if(cap){const b=model.shapes.map(boxOf);return {...p,scale:Math.min(p.scale,cap[1]/(Math.max(...b.map(x=>x[2]))-Math.min(...b.map(x=>x[0]))))};}
+    if(!size&&model?.shapes.length&&climbs.test(model.name??'')){const b=model.shapes.map(boxOf);return {...p,scale:Math.min(p.scale,CLIMB/(Math.max(...b.map(x=>x[3]))-Math.min(...b.map(x=>x[1]))))};}
     // Whatever is held stays clear of the face, even when its design calls it big.
     const asked=real[sizeOf(p,model)],most=size?[1,2].map(i=>Math.min(size[i],asked?.[i-1]??Infinity)):asked??(sizeOf(p,model)&&p.holder?real.arms:null);
     if(!most||!model.shapes.length)return p;
