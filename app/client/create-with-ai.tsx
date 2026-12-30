@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Check,Film,Info,Pause,Play,RefreshCw,Sparkles,X} from 'lucide-react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
@@ -21,7 +21,10 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
-  const attempt=async(job:()=>Promise<unknown>)=>{setWork(true);setError('');try{await job();}catch(e){setError(e instanceof Error?e.message:'That did not work.');}finally{setWork(false);refresh();}};
+  // A browser reports a lost connection as a TypeError. The press may have arrived all the same: once the card shows something else than when it was pressed, it did.
+  const now=`${run?.state} ${!!run?.pausing}`,[lostAt,setLostAt]=useState('');
+  useEffect(()=>{if(lostAt&&lostAt!==now){setLostAt('');setError('');}},[lostAt,now]);
+  const attempt=async(job:()=>Promise<unknown>)=>{setWork(true);setError('');setLostAt('');try{await job();}catch(e){if(e instanceof TypeError){setLostAt(now);setError('The connection to WanderHub was lost for a moment. Look here and in your projects whether it went through before you press again.');}else setError(e instanceof Error?e.message:'That did not work.');}finally{setWork(false);refresh();}};
   const update=async()=>{setFresh('Refreshing…');setError('');const ok=await refresh();if(ok){redraw();setFresh('Up to date');window.setTimeout(()=>setFresh(''),4000);}else{setFresh('');setError('The newest data could not be loaded. Try again in a moment.');}};
   const ask=(again=false)=>attempt(async()=>{const next=await request<Plan>('/projects/'+projectId+'/autopilot'+(again?'/recreate':''));if(next.problem)setError(next.problem);else{setHold(lastChoice());setPlan({...next,again});}});
   const exportNow=()=>attempt(()=>request('/projects/'+projectId+'/autopilot',{confirm:true,exportOnly:true}));
