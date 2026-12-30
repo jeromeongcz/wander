@@ -171,7 +171,8 @@ export function compileChange(raw,draft,m,base,notes=[],{adjust=false,instructio
   const flat=[],items=view.items.flatMap(i=>{
     const next=add.find(a=>a.replaces===i.id);
     // A new design keeps the id of the old thing and its place among the others.
-    if(next){const {replaces:_,...own}=next;return [{...own,id:i.id,keep:i.keep===true,...(own.on==='floor'&&i.base!==undefined?{base:i.base}:{})}];}
+    // Ground or a wall painted behind everybody stays there: standing on the floor it would cover the people. Only furniture says itself where it stands.
+    if(next){const {replaces:_,...own}=next,on=own.kind==='furniture'?own.on:i.on;return [{...own,on,id:i.id,keep:i.keep===true,...(on==='floor'&&i.base!==undefined?{base:i.base}:{})}];}
     if(remove.has(i.id))return [];
     const own=pairs.filter(p=>p.item===i.id);flat.push(...own);
     return [own.length?{...i,shapes:recolour(i.shapes,own)}:i];
