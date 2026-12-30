@@ -22,8 +22,10 @@ export type VideoStage={place?:string;environment?:string;shot?:string;camera?:s
 export type StageFix={do:'frame';focus:string}|{do:'sit';ids:string[]}|{do:'places';x:Record<string,number>}|{do:'props';props:Prop[]}|{do:'time';time:string}|{do:'scale';model:string;scale:number}|{do:'act';actions:Action[]}|{do:'fade'}|{do:'match';view?:string};
 export type VideoFix=StageFix|{do:'captions'}|{do:'lower'}|{do:'trim'};
 export const forStage=(fix?:VideoFix):fix is StageFix=>!!fix&&!['captions','lower','trim'].includes(fix.do);
-export type VideoFinding={line:VideoLine;shotId:string;text:string;fix?:VideoFix;/** The same thing in the words of Check shots, for its tools. */source?:Finding};
+export type VideoFinding={line:VideoLine;shotId:string;text:string;fix?:VideoFix;/** Shown, and can be fixed, but the video goes on: a viewer would hardly notice. */minor?:boolean;/** The same thing in the words of Check shots, for its tools. */source?:Finding};
 
+/** What still has to be fixed or kept before there is a video. */
+export const blocking=(findings:VideoFinding[])=>findings.filter(f=>!f.minor);
 /** What somebody keeps as it is, is remembered by this. */
 export const findingKey=(f:{shotId?:string;text:string})=>f.shotId+' '+f.text;
 /** One for each shot. It changes when something that is seen or heard in the shot changes; approving changes nothing. */
@@ -74,7 +76,8 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
   const out:VideoFinding[]=[];
   shots.forEach((shot,i)=>{
     const stage=shot.stage as VideoStage|undefined;if(!stage)return;
-    const add=(line:VideoLine,text:string,fix?:StageFix)=>out.push({line,shotId:shot.id,text,...(fix?{fix}:{})}),actors=stage.actors??[],actions=stage.actions??[];
+    // Small differences from the plan or the shot before are notes. Another time of day in the same place is not small.
+    const add=(line:VideoLine,text:string,fix?:StageFix,minor=true)=>out.push({line,shotId:shot.id,text,...(fix?{fix}:{}),...(minor?{minor}:{})}),actors=stage.actors??[],actions=stage.actions??[];
     for(const told of (shot.sequences??[]).filter(q=>q.kind==='narration'))for(const [words,kind,counts] of feelings){
       const text=told.description??'',found=words.exec(text);if(!found||denied.test(text.slice(0,found.index))||!actors.length||actions.some(a=>counts.includes(a.kind)))continue;
       const sentence=(text.slice(0,found.index).split(/[.!?]/).at(-1)??'')+text.slice(found.index).split(/[.!?]/)[0],named=actors.filter(a=>names.person(a.id).split(/\s+/)[0]!.length>1&&new RegExp('(^|[^\\p{L}])'+names.person(a.id).split(/\s+/)[0]!.replace(/[^\p{L}\p{N}]/gu,'.')+'(?![\\p{L}])','iu').test(sentence));
@@ -89,7 +92,7 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
       return;
     }
     if(!samePlace)return;
-    if((was.time??'day')!==(stage.time??'day'))add('follows',`It is ${stage.time??'day'} here, but ${was.time??'day'} in the shot before.`,{do:'time',time:was.time??'day'});
+    if((was.time??'day')!==(stage.time??'day'))add('follows',`It is ${stage.time??'day'} here, but ${was.time??'day'} in the shot before.`,{do:'time',time:was.time??'day'},false);
     const both=actors.filter(a=>was.actors?.some(b=>b.id===a.id)),end=endOf(before),moves=(id:string)=>actions.some(a=>a.subject===id&&moving.includes(a.kind));
     const stood=both.filter(a=>end.seated(a.id)&&!moves(a.id));
     if(stood.length)add('follows',`${list(stood.map(a=>names.person(a.id)))} sat in the shot before, but ${stood.length===1?'stands':'stand'} here.`,{do:'sit',ids:stood.map(a=>a.id)});
@@ -111,7 +114,7 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
 export function viewFindings(sheet:VideoSheet):VideoFinding[]{
   return sheet.shots.flatMap((shot):VideoFinding[]=>{
     const stage=shot.stage as VideoStage|undefined,name=modelsOf(sheet).find(m=>m.id===stage?.place)?.name??'this place',views=approvedViews(sheet.stickDesigns as object|undefined,stage?.place),own=ofShape(views,sheet.format)[0],fix=own?{fix:{do:'match',...(own===views[0]?{}:{view:own.id})} as const}:{};
-    if(stage?.viewAsked)return [{line:'place',shotId:shot.id,text:`This shot asks for a side of ${name} that its reference does not show: ${stage.viewAsked} Add another reference view, or match the one there is.`,...fix}];
+    if(stage?.viewAsked)return [{line:'place',shotId:shot.id,text:`This shot asks for a side of ${name} that its reference does not show: ${stage.viewAsked} Add another reference view, or match the one there is.`,minor:true,...fix}];
     if(stage?.matchView&&!viewOf(stage,sheet.stickDesigns as object|undefined))return [{line:'place',shotId:shot.id,text:`This shot matches a reference view of ${name} that is no longer there.`,...fix}];
     return [];
   });
@@ -131,11 +134,11 @@ const lineOf:Partial<Record<Finding['line'],VideoLine>>={visible:'clear',covered
 export function fromShotCheck(f:Finding,shotId=f.shotId):VideoFinding[]{
   const line=f.tab==='Captions'?'captions':lineOf[f.line];if(!line||!shotId)return [];
   const fix:VideoFix|undefined=f.line==='readable'?{do:'captions'}:f.line==='quiet'?{do:'trim'}:f.tab==='Captions'&&f.line==='covered'?{do:'lower'}:undefined;
-  return [{line,shotId,text:f.text,...(fix?{fix}:{}),source:f}];
+  return [{line,shotId,text:f.text,...(fix?{fix}:{}),...(f.minor||['moves','quiet'].includes(f.line)?{minor:true}:{}),source:f}];
 }
 
 export type LookId='place'|'subjects'|'action'|'clarity'|'continuity'|'details';
-type LookProblem={check:LookId;about?:'shot'|'place';what:string;fix:string};
+type LookProblem={check:LookId;about?:'shot'|'place';/** Missing in what an earlier look saved: it stops the video. */level?:'stop'|'note';what:string;fix:string};
 type Looked={scenes:{sceneId:string;current:boolean;shotIds:string[];shots:{problems:LookProblem[]}[]|null}[]};
 type VideoSheet=CheckSheet&{shots:VideoShot[]};
 const modelsOf=(sheet?:CheckSheet|null)=>(sheet?.stickDesigns as {models?:{id:string;name?:string}[]}|undefined)?.models??[];
@@ -157,7 +160,7 @@ export function videoFindings(sheet:VideoSheet,{seen=[],look,kept=[]}:{seen?:Vid
   const scenes=[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:''}])).values()],showing=(id?:string)=>id?sheet.shots.find(q=>JSON.stringify(q.stage??null).includes(id))?.id:undefined;
   const plan=planFindings(sheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??showing(f.designId)));
   const late=((sheet.captions?.cues??[]) as {shotId?:string;late?:boolean}[]).filter(c=>c.late&&c.shotId).map((c):VideoFinding=>({line:'captions',shotId:c.shotId!,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
-  const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:lookText(p),source:remarks[i]!}));
+  const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:lookText(p),...(p.level==='note'?{minor:true}:{}),source:remarks[i]!}));
   return [...stageFindings(sheet.shots,videoNames(sheet)),...viewFindings(sheet),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
 }
 /** The same problem as a request the AI can work on. */

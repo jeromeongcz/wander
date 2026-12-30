@@ -7,7 +7,7 @@ import {Progress} from '../progress.tsx';
 import {useRemembered} from '../remember.ts';
 import {resolveCaptionLook} from '../../shared/caption-look.ts';
 import {fixItems,type Finding,type FixItem} from '../../shared/shot-check.ts';
-import {findingKey,fixedStages,forAi,forStage,lowerCaptions,shotSigns,videoFindings,videoLines,videoNames,type VideoFinding} from '../../shared/video-check.ts';
+import {blocking,findingKey,fixedStages,forAi,forStage,lowerCaptions,shotSigns,videoFindings,videoLines,videoNames,type VideoFinding} from '../../shared/video-check.ts';
 import {ShotFix} from './shot-fix.tsx';
 import {FixAll,FixConfirm,useShotFixes} from './shot-fixes.tsx';
 import {useShotLook} from './shot-look.tsx';
@@ -31,7 +31,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
   const names=useMemo(()=>videoNames(sheet as never),[sheet]);
   const look=useShotLook(production,true,signature),fixes=useShotFixes(project.id,true,()=>void reload());
   const every=useMemo(()=>videoFindings(sheet as never,{look:look.look,seen:sheet.shots.flatMap(q=>saved[q.id]?.sign===signs.get(q.id)?saved[q.id]!.findings:[])}),[sheet,saved,signs,look.look]);
-  const findings=every.filter(f=>!kept?.includes(findingKey(f))),keptHere=every.length-findings.length;
+  const findings=every.filter(f=>!kept?.includes(findingKey(f))),keptHere=every.length-findings.length,must=blocking(findings);
   useEffect(()=>{request<{kept:string[]}>('/projects/'+project.id+'/video-check').then(r=>{if(live.current)setKept(r.kept);},e=>{if(live.current)setError(message(e,'What you kept could not be read. Close this and try again.'));});},[signature]);
   async function keep(next:string[]){
     setError('');
@@ -87,9 +87,9 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
 
   const sceneOf=(id:string)=>sheet.shots.find(q=>q.id===id)!.sceneId,forRequest=(f:VideoFinding)=>forAi(f,sceneOf(f.shotId));
   const moved=resolveCaptionLook([sheet.captions.styles.find(s=>s.scope==='project')?.style]).position===lowerCaptions,usable=(f:VideoFinding)=>!!f.fix&&f.fix.do!=='trim'&&!(f.fix.do==='lower'&&moved);
-  const here=findings.filter(usable),items=fixItems(findings.filter(f=>!f.fix&&f.line!=='sound'&&f.line!=='captions').map(forRequest)),blocked=!!work||busy||fixes.running||look.looking||!!look.sending||!production.online;
-  const ready=sheet.approvals.shots.filter(q=>q.ready),waiting=ready.filter(q=>!q.approved),wrong=new Set(findings.map(f=>f.shotId)),done=!open.length;
-  const passed=done&&!findings.length&&!waiting.length&&ask.allowed&&!blocked&&!!kept&&!!(look.look||look.error);
+  const here=findings.filter(usable),itemsOf=(list:VideoFinding[])=>fixItems(list.filter(f=>!f.fix&&f.line!=='sound'&&f.line!=='captions').map(forRequest)),items=itemsOf(findings),blocked=!!work||busy||fixes.running||look.looking||!!look.sending||!production.online;
+  const ready=sheet.approvals.shots.filter(q=>q.ready),waiting=ready.filter(q=>!q.approved),wrong=new Set(must.map(f=>f.shotId)),done=!open.length;
+  const passed=done&&!must.length&&!waiting.length&&ask.allowed&&!blocked&&!!kept&&!!(look.look||look.error);
   // Straight through when everything passed before and nothing changed since.
   const through=useRef(ask.open==='continue'),[leaving,setLeaving]=useState(false);
   // The server remembers that this video passed: without that it is not exported.
@@ -107,7 +107,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
 
   const problem=(f:VideoFinding,key:number)=>{
     const ai=usable(f)||f.fix?undefined:items.find(i=>i.key===fixItems([forRequest(f)])[0]?.key),byHand=f.source??{line:'moves' as const,tab:'Motion & Animation' as const,shotId:f.shotId,sceneId:sceneOf(f.shotId),text:f.text};
-    return <li key={key}><span>{f.text}</span>
+    return <li key={key}><span>{f.minor?'Note: ':''}{f.text}</span>
       {f.fix?.do==='trim'?<button type="button" className="primary" disabled={blocked} onClick={()=>void trim()}>Trim silent time</button>
       :usable(f)?<button type="button" className="primary" disabled={blocked} onClick={()=>void fix([f],false)}>Fix</button>
       :ai&&<button type="button" className="ai-button" disabled={blocked||!fixes.data} onClick={()=>setAsking([ai])}><AiMark/> Fix with AI</button>}
@@ -136,13 +136,13 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
         {look.look?.job&&!look.looking&&look.look.job.state!=='completed'&&<p role="alert" className="error">{look.look.job.detail}</p>}{look.error&&<p role="alert" className="error">{look.error}</p>}
         {look.sending?<Progress label={look.sending}/>:look.looking?<Progress label={look.look!.job!.stage}/>:<button type="button" className="ai-button" disabled={blocked||!look.targets.length} onClick={look.ask}><AiMark/> {look.seen.length&&!look.stale.length?'Look again':'AI look'} ({count(look.targets.length,'request')})</button>}
       </section>
-      <FixAll fixes={fixes} items={items} blocked={blocked} onAsk={setAsking} base={base} fps={fps} format={project.format} sheet={sheet}/>
+      <FixAll fixes={fixes} items={itemsOf(must)} blocked={blocked} onAsk={setAsking} base={base} fps={fps} format={project.format} sheet={sheet}/>
       {scenes.map((id,n)=>{
         const own=sheet.shots.filter(q=>q.sceneId===id),shown=own.filter(q=>!onlyWrong||wrong.has(q.id));if(!shown.length)return null;
         return <section key={id} aria-label={'Scene '+(n+1)}><h3>Scene {n+1} · {own[0]!.sceneTitle}</h3><ul>{shown.map(q=>{
           const mine=findings.filter(f=>f.shotId===q.id),checked=saved[q.id]?.sign===signs.get(q.id),asked=look.seen.some(s=>s.shotIds.includes(q.id)),picture=shotPictures.get(q.id),title=`Shot ${own.indexOf(q)+1} · ${q.title}`;
           return <li key={q.id}><details className="check-shots video-check-shot"><summary>{picture&&<span className="video-check-thumb"><img src={picture} alt=""/></span>}<span><strong>{title}</strong><small className="muted">{mine.length?mine.map(f=>f.text).join(' '):q.seconds+' seconds'}</small></span>
-            <span className="vi-pill" data-rating={!checked&&!mine.length?undefined:mine.length?'Look again':'Good'}>{mine.length?`${mine.length} to fix`:checked?'Good':'Not checked'}</span></summary>
+            <span className="vi-pill" data-rating={!checked&&!mine.length?undefined:blocking(mine).length?'Look again':'Good'}>{blocking(mine).length?`${blocking(mine).length} to fix`:mine.length?count(mine.length,'note'):checked?'Good':'Not checked'}</span></summary>
             {picture&&<img className="video-check-picture" src={picture} alt={`${title}: near the start, in the middle and near the end`}/>}
             <ul>{videoLines.map(l=>{
               const rows=mine.filter(f=>f.line===l.id),state=rows.length?'warn':l.id==='place'?asked?'pass':'todo':checked?'pass':'todo',Icon=state==='warn'?AlertTriangle:state==='pass'?Check:Circle;
@@ -150,7 +150,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
             <button type="button" disabled={!!work} onClick={()=>setFixing({line:'moves',tab:'Motion & Animation',shotId:q.id,sceneId:q.sceneId,text:'Watch the shot and change what you like.'})}>Watch and change this shot</button>
           </details></li>;})}</ul></section>;})}
     </div>
-    <div className="check-actions"><small className="muted">{passed?sheet.approvals.compose?'':'Everything passed. Continue also approves the composition.':work||!done?'Publish & Export opens when the check has passed.':findings.length?`Publish & Export opens when ${findings.length===1?'the last thing is':`all ${findings.length} things are`} fixed or kept.`:waiting.length?'Publish & Export opens when every shot is approved.':''}</small><button type="button" onClick={onClose}>Close</button><button type="button" className="primary" disabled={!passed||leaving} onClick={()=>void proceed()}>Continue to Publish &amp; Export</button></div>
+    <div className="check-actions"><small className="muted">{passed?sheet.approvals.compose?'':'Everything passed. Continue also approves the composition.':work||!done?'Publish & Export opens when the check has passed.':must.length?`Publish & Export opens when ${must.length===1?'the last thing is':`all ${must.length} things are`} fixed or kept.`:waiting.length?'Publish & Export opens when every shot is approved.':''}</small><button type="button" onClick={onClose}>Close</button><button type="button" className="primary" disabled={!passed||leaving} onClick={()=>void proceed()}>Continue to Publish &amp; Export</button></div>
     {asking&&fixes.data&&<FixConfirm fixes={fixes} items={asking} onClose={()=>setAsking(null)}/>}
     {look.confirm}
   </Popup>;

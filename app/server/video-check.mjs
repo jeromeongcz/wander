@@ -1,7 +1,7 @@
 // What Check video remembers about a project: what somebody wants as it is, and the video that passed. The export asks here, so no way around the page skips the check.
 import {CreativeError} from './creative/providers.mjs';
 import {textHash} from '../shared/shot-check.ts';
-import {findingKey,shotSigns,videoFindings} from '../shared/video-check.ts';
+import {blocking,findingKey,shotSigns,videoFindings} from '../shared/video-check.ts';
 
 const error=(status,message,code)=>new CreativeError(status,message,code);
 export function createVideoCheck({store,sequences,shotLook}){
@@ -25,7 +25,7 @@ export function createVideoCheck({store,sequences,shotLook}){
   }
   const signatureOf=sheet=>[...shotSigns(sheet).values()].join();
   /** What this server can tell by itself. What only shows in the drawn shots was seen by the page that says the video passed. */
-  const open=(id,sheet)=>videoFindings(sheet,{look:shotLook.list(id),kept:keptIn(id,sheet)}).length;
+  const open=(id,sheet)=>blocking(videoFindings(sheet,{look:shotLook.list(id),kept:keptIn(id,sheet)})).length;
   /** The video as it is now passed. `seen` is the signature of the video that was checked. */
   function pass(id,seen){
     const sheet=sequences.inspect(id),signature=signatureOf(sheet);

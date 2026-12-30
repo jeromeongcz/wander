@@ -37,7 +37,7 @@ test('the AI look judges details, and says whether the shot or the place has to 
   const draft={logline:'l',characters:[],environments:[{name:'Bakuran',description:'A yard with a mango tree and pots.'}],scenes:[{title:'One',environment:'Bakuran',beat:'b',narration:'',dialogue:[],characters:[],production:{shots:[{title:'q',seconds:4,fields:{},dialogue:[]}]}}]};
   const prompt=lookPrompt(draft,0,false);assert.match(prompt,/- details: nobody sits/);assert.match(prompt,/mango tree/);assert.doesNotMatch(prompt,/lack of detail/);
   const good={shot:1,...Object.fromEntries(lookChecks.map(c=>[c,'good']))},read=problems=>readLook({shots:[{...good,details:'problem',problems}]},1)[0].problems;
-  assert.deepEqual(read([{check:'details',about:'place',what:'The yard is bare.',fix:'Add the tree.'}]),[{check:'details',about:'place',what:'The yard is bare.',fix:'Add the tree.'}]);
+  assert.deepEqual(read([{check:'details',about:'place',level:'stop',what:'The yard is bare.',fix:'Add the tree.'}]),[{check:'details',about:'place',level:'stop',what:'The yard is bare.',fix:'Add the tree.'}]);
   assert.equal(read([{check:'details',what:'She sits on nothing.',fix:'Add a chair.'}])[0].about,'shot');
   assert.equal(readLook({shots:[{...good,details:undefined}]},1),null);
 });
@@ -50,4 +50,12 @@ test('the check judges things as large as they are drawn, and a place by the vie
   const told=stage=>planFindings({shots:[{id:'q',title:'Q',stage:{place:'eatery',actors:[],...stage}}],scenes:[],audio:[],approvals:{shots:[]},stickDesigns:{models:[eatery]},stickThings:[{id:'eatery',name:'Eatery',use:'place'}]},[]).filter(f=>f.line==='drawn').map(f=>f.text);
   assert.deepEqual(told({matchView:{view:'v'}}),[]);
   assert.match(told({}).join(' '),/one leg/,'a shot without the view shows the flat drawing');
+});
+
+test('only what a viewer would notice stops the video; the rest is a note',async()=>{
+  const {blocking,videoFindings}=await import('../app/shared/video-check.ts');
+  const sheet={shots:[{id:'q',sceneId:'s',title:'One',seconds:4}],audio:[],approvals:{shots:[]},captions:{enabled:true,cues:[]}};
+  const look={scenes:[{sceneId:'s',current:true,shotIds:['q'],shots:[{problems:[{check:'details',level:'note',what:'A cup is missing.',fix:''},{check:'action',level:'stop',what:'Nobody hugs.',fix:''},{check:'place',what:'Saved before there were levels.',fix:''}]}]}]};
+  const all=videoFindings(sheet,{look});
+  assert.equal(all.length,3);assert.deepEqual(blocking(all).map(f=>f.text),['Nobody hugs.','Saved before there were levels.']);
 });

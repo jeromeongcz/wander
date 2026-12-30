@@ -52,7 +52,7 @@ export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|nu
 /** What of one shot can be seen: too dark or blank, the main face out of the picture, faces covered. Reads the same drawing the preview and the export use. */
 export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean;main?:string;/** How much of the time the main face is fully in the picture, from 0 to 1. */seen:number;/** The largest part of a face that something hides. */hidden:number}{
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],out:Omit<Finding,'sceneId'>[]=[],facts:object[]=[];
-  const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation')=>out.push({line,text,tab,shotId:shot.id});
+  const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation',minor=false)=>out.push({line,text,tab,shotId:shot.id,...(minor?{minor}:{})});
   const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&(!!viewOf(stick.stage,stick.designs)||!worldOf(stick.world3d));
   const speakers=(stick?.speech??[]) as {speakerId?:string}[];
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
@@ -107,18 +107,18 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
   // Passing in front of someone for a moment is fine; staying there is not.
   for(const [id,n] of hidden){
     const [bad,spoken]=talks.get(id)??[0,0],speaks=bad>0&&bad>=spoken/2;
-    if(speaks||n>=2&&n>=visible.get(id)!/2)add('covered',blocked.has(id)?`${nameOf(blocked.get(id)!)} hides ${nameOf(id)}’s face${speaks?' while they speak':''}.`:`${nameOf(id)}’s face is behind something${speaks?' while they speak':''}.`);
+    if(speaks||n>=2&&n>=visible.get(id)!/2)add('covered',blocked.has(id)?`${nameOf(blocked.get(id)!)} hides ${nameOf(id)}’s face${speaks?' while they speak':''}.`:`${nameOf(id)}’s face is behind something${speaks?' while they speak':''}.`,undefined,!speaks&&id!==main?.id);
   }
-  for(const [id,shares] of bodies)if(!out.some(f=>f.line==='covered'&&f.text.includes(nameOf(id)))&&shares.filter(s=>s>HIDDEN.body).length>=Math.max(2,shares.length/2))add('covered',`“${standing.get(id)}” stands in front of ${nameOf(id)}.`);
+  for(const [id,shares] of bodies)if(!out.some(f=>f.line==='covered'&&f.text.includes(nameOf(id)))&&shares.filter(s=>s>HIDDEN.body).length>=Math.max(2,shares.length/2))add('covered',`“${standing.get(id)}” stands in front of ${nameOf(id)}.`,undefined,id!==main?.id&&!said.some(s=>s.speakerId===id));
   for(const [name,n] of goods)if(n>=2&&n>=looked/2)add('covered',`${blocked.has(name)?nameOf(blocked.get(name)!)+' hides':'Something hides'} “${name}”.`);
-  for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
+  for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions',id!==main?.id&&!said.some(s=>s.speakerId===id));
   return {findings:out,facts,faces:flat,main:main?.id,seen:looked?seen/looked:0,hidden:most};
 }
 /** Who speaks without being in the picture, and people too small to follow. A scene may open on a wide view. */
 export function framingFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string,opens:boolean):VideoFinding[]{
   const stick=shot.stick,stage=stick?.stage as Stage|undefined,out:VideoFinding[]=[];if(!stick||!stage)return out;
   const view=viewOf(stick.stage,stick.designs),matched=!!view,shape=format==='9:16'?9/16:format==='1:1'?1:16/9;
-  if(view){const lost=cutOff(view,frameOf(view,shape,stick.stage.matchView as object));if(lost.length)out.push({line:'place',shotId:shot.id,text:`The framing leaves out part of the reference: ${lost.join(', ')}.`});
+  if(view){const lost=cutOff(view,frameOf(view,shape,stick.stage.matchView as object));if(lost.length)out.push({line:'place',shotId:shot.id,text:`The framing leaves out part of the reference: ${lost.join(', ')}.`,minor:true});
     // Who hides whom is measured in the drawn picture instead.
     for(const text of sayProblems(buildStage(stick.stage,stick.designs,stick.style,shot.seconds/2,shot.seconds,stick.speech,900,1600,false,'problems').filter(q=>q.kind!=='hides'),nameOf))out.push({line:'action',shotId:shot.id,text});}
   if(!stage.actors?.length)return out;
