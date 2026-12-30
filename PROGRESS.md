@@ -1,3 +1,9 @@
+## 2026-12-30: A lost reply no longer leaves "Load failed" on a project (merged 2026-12-30)
+
+- When a phone lost the reply to Continue, Pause or Cancel, the card kept the raw browser error ("Load failed") until the page was reloaded, although the press had arrived.
+- The card now says in plain words that the connection was lost, and drops the message once it shows that the press went through. A press that did not arrive stays told.
+- Why the reply was lost is not known. `/api/state` is still about 32 MB and was slow while two videos were made.
+
 ## 2026-12-30: The final video is drawn with the graphics chip (merged 2026-12-30)
 
 - An export was drawn by the processor, one frame at a time. It now uses the graphics chip where there is one, two frames at a time (`withChip` in `app/server/export/native.mjs`).
