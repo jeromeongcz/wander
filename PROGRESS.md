@@ -1,9 +1,16 @@
-## 2026-12-30: Wiping a table really wipes it (on `feature/wipe-the-table`, not merged)
+## 2026-12-30: Wiping a table really wipes it (merged 2026-12-30)
 
 - "Ingat sa Pagtawid": Nanay moved a cloth through the air with her back to the table. In a reference view, whoever wipes now stands at the end of the room's table, turned to it, and the cloth goes over its top. Somebody behind a counter stays behind it; a place chosen by hand stays.
 - A short wipe in a shot where somebody cries or is sad dries tears and stays as it was. The AI is told not to use wipe for tears or a face.
 - Not covered: tables too high for the person (Mang Dado in "Ang Tatay sa Gate"), places without a reference view, and sweeping or washing, which have no movement of their own.
 - Compared in six shots of three projects. No video was exported.
+
+## 2026-12-30: Create with AI can stop at References (merged 2026-12-30)
+
+- The popup has "Stop at References so I can choose them". The run stops once, after the story and the characters and before anything is drawn or any shot is planned. The project card then has "Choose references", which opens the References panel.
+- After Continue, what was chosen is used as it is and what was left empty is drawn new, without looking through the saved designs. Without the checkbox nothing changes.
+- An object that only comes up while the shots are planned is not offered at the stop; the AI handles it as before.
+- Tried in a temporary app with a stand-in AI, at 1100 and 390 wide. Not tried with a real AI.
 
 ## 2026-12-30: A child stands in front of the grown-up who gives them something (merged 2026-12-30)
 

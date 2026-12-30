@@ -36,6 +36,8 @@ const error=(status,message)=>new CreativeError(status,message);
 class Stop extends Error{}
 /** Trying the step again would not help, or is not ours to decide. */
 class Final extends Stop{}
+/** Noted when a run stopped at References, so it stops there only once. */
+const CHOOSE='Stopped at References, so you can choose them';
 /** How often a voice service that does not answer is asked again, each time after a longer wait. */
 const VOICE_TRIES=6;
 const sum=list=>list.reduce((n,v)=>n+v,0);
@@ -58,7 +60,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   run("UPDATE autopilot_runs SET state='stopped',detail=CASE export_only WHEN 1 THEN 'The app was closed. Press Export the video to go on.' ELSE 'The app was closed. Press Continue to go on.' END,updated=? WHERE state='running'",Date.now());
   const read=id=>creative.read(id);
   const videoCheck=createVideoCheck({store,sequences,shotLook}),{kept,keep}=videoCheck;
-  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
+  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,choosing:r.state==='paused'&&JSON.parse(r.log).at(-1)?.text===CHOOSE,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title,shotIds:s.production.shots.map(q=>q.id)}));
 
@@ -70,6 +72,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return [...(drawsPeople(style)?[]:targets.characters.filter(t=>designs.looks?.[t.id]===undefined&&used.includes(t.id))),
       ...targets.models.filter(t=>readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
   }
+  /** Places and objects a person can still choose a saved design for. */
+  const choosable=draft=>{const designs=draft.stickDesigns??{};return designTargets(draft).models.map(t=>t.id).filter(id=>!designs.models?.some(m=>m.id===id)&&readyPlaceOf(id,designs)===undefined);};
+  const asked=id=>JSON.parse(get('SELECT log FROM autopilot_runs WHERE project_id=?',id)?.log??'[]').some(l=>l.text===CHOOSE);
   /** How many AI requests a run may use, and anything that stops it from starting. `again` counts a new version, made from nothing but the brief. */
   function estimate(id,again=false){
     const project=get('SELECT * FROM projects WHERE id=?',id);if(!project)throw error(404,'Project not found.');
@@ -86,7 +91,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
     const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
     const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
-    return {problem,route,scenes,seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
+    return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
   const save=(ctx,values)=>{
@@ -209,6 +214,14 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   /** Every place comes from a saved design that fits, or is made from the closest one, or is drawn new and then from a corner. With `only` just the places, before any shot is planned, so the shots know the room. */
   async function references(ctx,only=false){
+    if(ctx.choose){
+      ctx.choose=false;const ids=choosable(read(ctx.id).draft);
+      if(ids.length){
+        // An empty choice: what the person leaves open is drawn new, not taken from the saved designs they just looked through.
+        edit(ctx,d=>({...d,stickDesigns:{characters:[],models:[],movements:[],effects:[],approved:{},...d.stickDesigns,picks:{...Object.fromEntries(ids.map(id=>[id,{saved:''}])),...d.stickDesigns?.picks}}}));
+        note(ctx,CHOOSE);ctx.chosen=true;throw new Final('Stopped at References, as you asked. Choose the ones you want, then press Continue. The AI draws every one you leave empty.');
+      }
+    }
     const open=()=>{const c=read(ctx.id),designs=c.draft.stickDesigns,places=c.draft.environments.flatMap(e=>e.identity&&designs?.picks?.['place-'+e.identity.id]?['place-'+e.identity.id]:[]);
       return creative.designSteps(ctx.id,[...new Set([...undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle),...places])].filter(id=>!only||id.startsWith('place-')).slice(0,24));};
     const tried=new Map();
@@ -544,7 +557,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** What a run needs before it may start; returns its estimate. */
   function agreed(id,body,again=false){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
-    if([body.stopBeforeExport,body.exportOnly].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop before the export.');
+    if([body.stopBeforeExport,body.stopAtReferences,body.exportOnly].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop at References and before the export.');
     if(!again&&(active.has(id)||fixes.running(id)))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     if(body.exportOnly){if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');if(!read(id).draft)throw error(409,'There is no video to export yet.');return {budget:0};}
@@ -569,7 +582,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
     if(!exportOnly)allowAgain();
     const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
-    const ctx={id,exportOnly,signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null};
+    const ctx={id,exportOnly,signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
     run(`INSERT INTO autopilot_runs(project_id,state,step,detail,requests,budget,log,export_id,created,updated,export_only) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',export_only=excluded.export_only,step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now(),exportOnly?1:0);
     const task={controller,ctx,promise:null};active.set(id,task);publish();
@@ -577,8 +590,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       let state='completed',detail=stopBeforeExport?'Every shot passed Check video. Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
       try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);}}
       catch(e){
-        state=controller.signal.aborted?'cancelled':ctx.pausing?'paused':'stopped';
-        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
+        state=controller.signal.aborted?'cancelled':ctx.pausing||ctx.chosen?'paused':'stopped';
+        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'&&!ctx.chosen?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
         if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
       }
       letGo(ctx);if(exportOnly)detail=detail.replace('press Continue','press Export the video').replace('Press Continue','Press Export the video');
