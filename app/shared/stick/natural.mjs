@@ -9,6 +9,8 @@ const touching=['give','hug','holdhands','push'],travels=['walk','run','fly','ju
 const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','lie','kneel','custom']);
 /** How close two people come for each action, between two adults. */
 export const gaps={hug:1.35,holdhands:2.2,give:2.3,push:1.9};
+/** A hug in a drawn place brings the two body to body. Not with something in the hands, which would cover a face. */
+const CLOSE=1;
 /** How close somebody comes to a person who only stands in between. */
 const BYSTANDER=2;
 /** How far beside the middle of somebody lying down a visitor stands. */
@@ -111,7 +113,7 @@ function meet(actions,action,actors){
   const busy=actor=>Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end));
   // Somebody still busy with another person stays where they are, and is met there.
   const during=action.start+action.duration*.3,held=actor=>busy(actor)>action.start+action.duration*.5-.2,place=actor=>whereAt(actor,actions,held(actor)?during:busy(actor));
-  const x=place(one),y=place(other),toward=Math.sign(y-x)||1,far=Math.abs(y-x)-gaps[action.kind]*(one.scale+other.scale)/2;
+  const x=place(one),y=place(other),toward=Math.sign(y-x)||1,far=Math.abs(y-x)-(action.close?CLOSE:gaps[action.kind])*(one.scale+other.scale)/2;
   // Whoever sits stays seated, and the other comes to them.
   const able=[one,other].filter(a=>!seatedAt(a,actions,action.start)&&!held(a)&&!(action.kind==='push'&&a===other)),share=able.length?far/able.length:0;
   const others=actors.filter(a=>a!==one&&a!==other);
@@ -138,6 +140,8 @@ export function naturalMoves(stage,types={},seconds=Infinity){
   const people=actors.filter(a=>(types[a.id]??'human')==='human');
   for(const actor of people)actions=unhurried(actions,actor,seconds);
   actions=unrushed(actions,seconds);
+  const full=new Set((stage.props??[]).map(p=>p.holder));
+  if(stage.matchView)actions=actions.map(a=>a.kind==='hug'&&!full.has(a.subject)&&!full.has(a.with)?{...a,close:true}:a);
   for(const action of actions.filter(a=>touching.includes(a.kind)).sort(byStart))actions=meet(actions,action,people);
   return actions;
 }

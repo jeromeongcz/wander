@@ -26,6 +26,8 @@ export function interact(poses,actions,t,holders,passing={}){
     // Whoever lies down stays as they lie; a visitor looks at their face.
     const flat=[one,other].find(q=>q.lying>.5&&!q.actor.head);
     if(flat){const visitor=flat===one?other:one;visitor.face=mix(visitor.face,visitor.actor.hand?Math.sign(visitor.actor.hand[0]):flat.face<0?1:-1,close);}
+    // A hug is seen from the front: turned to each other the big heads meet like a kiss, and one face hides the other.
+    else if(action.kind==='hug'&&action.close&&!one.actor.seat&&!other.actor.seat){one.face=mix(one.face,0,close);other.face=mix(other.face,0,close);}
     else{one.face=mix(one.face,toward,close);other.face=mix(other.face,-toward,close);}
     const middle=(one.x+other.x)/2,height={hug:2.2,holdhands:1.6,give:2,push:2.2}[action.kind]+(['holdhands','give'].includes(action.kind)?(one.body?.meet??0)*(action.object?.2:1):0);
     const aim=(pose,x,both)=>{pose.reach={x:(x-pose.x)/pose.actor.scale,y:height,weight,both}};

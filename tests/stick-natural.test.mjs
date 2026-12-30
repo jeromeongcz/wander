@@ -67,3 +67,12 @@ test('one talking hand opens toward the listener, on either side',()=>{
     assert.ok(p.acting[away].weight<=p.acting[near].weight+1e-9,`${me} points away at ${t}`);assert.ok(Number.isFinite(rigPose(p).left.hand[0]));
   }
 });
+
+test('in a drawn place a hug brings two people body to body, unless somebody has their hands full',()=>{
+  const stage={actors:[{id:'a',x:-2},{id:'b',x:2}],actions:[{kind:'hug',subject:'a',with:'b',start:1,duration:3}]};
+  const apart=s=>Math.abs(naturalMoves(s).filter(m=>m.kind==='step'&&m.start<2).reduce((d,m)=>d+(m.subject==='a'?-1:1)*(m.targetX-(m.subject==='a'?-2:2)),4));
+  const drawn={...stage,matchView:{}};
+  assert.ok(Math.abs(apart(drawn)-1)<.01);
+  assert.ok(Math.abs(apart({...drawn,props:[{holder:'a'}]})-1.35)<.01);
+  assert.ok(Math.abs(apart(stage)-1.35)<.01);
+});
