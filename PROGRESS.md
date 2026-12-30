@@ -1,3 +1,9 @@
+## 2026-12-30: Check video stops only for what a viewer would notice (merged 2026-12-30)
+
+- Small differences are shown as notes and can still be fixed; the video goes on. Everything else stops it until fixed or kept.
+- The AI look is told the rules and marks each remark. Remarks saved earlier still stop the video until the scene is looked at again.
+- Not tried: a new AI look with these rules, and the Check video window by eye.
+
 ## 2026-12-30: A hug looks like a hug (merged 2026-12-30)
 
 - In a drawn place (Cinematic Cartoon 3D) two who hug now stand body to body, face the viewer and have their near arm across the other. Before, they held their hands out without touching.

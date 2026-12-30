@@ -7,7 +7,7 @@ import {shotSilence} from './shot-silence.ts';
 
 export type CheckTab='References'|'Motion & Animation'|'Audio'|'Captions';
 /** One thing found: where it is, what is wrong, and where it is put right. */
-export type Finding={line:LineId;text:string;tab:CheckTab;sceneId?:string;shotId?:string;cueId?:string;/** The drawing it is about. */designId?:string;/** An AI saw it in a picture, so only another look can say whether it is gone. */look?:boolean};
+export type Finding={line:LineId;text:string;tab:CheckTab;sceneId?:string;shotId?:string;cueId?:string;/** The drawing it is about. */designId?:string;/** An AI saw it in a picture, so only another look can say whether it is gone. */look?:boolean;/** Check video shows it but does not stop for it. */minor?:boolean};
 export type CheckResult={signature:string;at:number;findings:Finding[];/** Lines that could not be judged here, with the reason. */skipped:Partial<Record<LineId,string>>};
 
 export const checkLines=[

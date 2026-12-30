@@ -12,7 +12,7 @@ import {estimateSeconds} from '../shared/speech-timing.ts';
 import {quietScenes} from '../shared/speech-duration.ts';
 import {shotSilence} from '../shared/shot-silence.ts';
 import {fixItems,isMust,planFindings,reframes} from '../shared/shot-check.ts';
-import {findingKey,fixedStages,forAi,forStage,lookText,lowerCaptions,videoFindings,videoNames} from '../shared/video-check.ts';
+import {blocking,findingKey,fixedStages,forAi,forStage,lookText,lowerCaptions,videoFindings,videoNames} from '../shared/video-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
 import {migrateVisualConfig} from '../shared/image-generation-v2.ts';
@@ -350,7 +350,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     }
     // The worst first. A wrong place, person or action, or a break with the shot before, is changed on its own; an unclear picture only with something else.
     const weight={place:9,subjects:4,details:3,continuity:3,action:3,clarity:2};
-    const meant=new Set(kept(ctx.id)),own=placesOf(ctx),seen=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems.filter(p=>!meant.has(findingKey({shotId:s.shotIds[i],text:lookText(p)})))})));
+    const meant=new Set(kept(ctx.id)),own=placesOf(ctx),seen=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems.filter(p=>p.level!=='note'&&!meant.has(findingKey({shotId:s.shotIds[i],text:lookText(p)})))})));
     // A bare or wrong drawing of a place is drawn again once, for every shot in it.
     const drawn=await redraw(ctx,seen.flatMap(q=>q.problems.filter(p=>p.about==='place'&&own.has(q.shotId)).map(p=>({line:'framed',look:true,tab:'References',designId:own.get(q.shotId),text:p.what+' '+p.fix}))));
     const inside=(ctx.drawn?.findings??[]).filter(f=>f.line==='apart'&&!meant.has(findingKey(f)));
@@ -482,7 +482,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(!mustFix(ctx).length&&videoCheck.passed(ctx.id)){note(ctx,'Nothing changed since Check video passed');return;}
     say(ctx,'Checking every shot');ctx.drawn=await inspectShots(ctx);const wrong=mustFix(ctx);
     if(wrong.length)throw new Final(`Not exported: ${wrong.length} ${wrong.length===1?'thing needs':'things need'} you. ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots in Scene Production, then press Continue.`);
-    const left=await watch(ctx,new Map());if(left.length){openCheck(ctx);throw refused(ctx,left);}
+    const left=blocking(await watch(ctx,new Map()));if(left.length){openCheck(ctx);throw refused(ctx,left);}
     passed(ctx);note(ctx,'Every shot passed');
   }
   /** Check video has to pass before there is a video: what it finds is put right on this computer first, then by the AI once. */
@@ -491,10 +491,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const seen=new Map(),tried=new Set();let left=await watch(ctx,seen),asked=false;const found=left.length;
     for(let round=0;left.length&&round<8;round++){
       let next=await fixHere(ctx,left,tried);
-      if(!next){if(asked||!await askFixes(ctx,left))break;asked=true;await repair(ctx);next={all:true};}
+      if(!next){if(asked||!await askFixes(ctx,blocking(left)))break;asked=true;await repair(ctx);next={all:true};}
       left=await watch(ctx,seen,next.all?null:next.changed);
     }
-    if(!left.length){note(ctx,found?`Every shot passed, after ${found} ${found===1?'thing was':'things were'} put right`:'Every shot passed');passed(ctx);return;}
+    const fixed=found-left.length;left=blocking(left);
+    if(!left.length){note(ctx,fixed>0?`Every shot passed, after ${fixed} ${fixed===1?'thing was':'things were'} put right`:'Every shot passed');passed(ctx);return;}
     // The shots are approved, so Video Production opens and Check video can be used there. The video itself is not approved.
     try{await approveReady(ctx);openCheck(ctx);}catch(e){if(ctx.signal.aborted||!(e instanceof Stop)&&!e?.status)throw e;}
     throw refused(ctx,left);
