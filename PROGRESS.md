@@ -7,6 +7,13 @@
 - What Check shots saw in a drawn shot (too dark, face out of frame and so on) has a Keep as it is button. It holds until that shot changes, and Check video uses the same list. Missing files cannot be kept.
 - Show what I kept brings them back.
 
+## 2026-12-30: Plates are one plate repeated, and a room's own table is the only one (on `feature/plates-and-one-table`, not merged)
+
+- "Four plates", "Apat na plato" and the like are drawn as one plate and repeated that many times along the table, like cups and spoons. In hand they are stacked in one place. Stored designs are read this way too; nothing is redrawn.
+- A place with a table of its own gets no second table in front of the people.
+- Not finished: the plates on the table are still small in the close-ups of "Tuwing Ika-Labimpito", and things on the room's table in a reference view are not checked for every shot.
+- Compared in scene 1 and 10 of "Tuwing Ika-Labimpito". No video was exported.
+
 ## 2026-12-30: Wiping a table really wipes it (merged 2026-12-30)
 
 - "Ingat sa Pagtawid": Nanay moved a cloth through the air with her back to the table. In a reference view, whoever wipes now stands at the end of the room's table, turned to it, and the cloth goes over its top. Somebody behind a counter stays behind it; a place chosen by hand stays.
