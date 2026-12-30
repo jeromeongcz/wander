@@ -59,7 +59,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const videoCheck=createVideoCheck({store,sequences,shotLook}),{kept,keep}=videoCheck;
   const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
-  const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title}));
+  const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title,shotIds:s.production.shots.map(q=>q.id)}));
 
   /** What the planned shots draw that nobody has designed yet. */
   function undesigned(draft,style){
@@ -299,10 +299,15 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
 
   const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
   // One scene, one shot or the recordings per question: the hidden browser gives up on an answer after three minutes, and a 3D shot takes seconds to draw.
+  /** Asks about these shots. A shot this run saw before is not drawn again while everything it is drawn from is the same; the page compares. */
+  async function seeing(ctx,ask,name,shotIds,argument){
+    ctx.looks??={};const answer=await ask(name,{...page(ctx),...argument,looks:Object.fromEntries(shotIds.filter(id=>ctx.looks[id]).map(id=>[id,ctx.looks[id]]))});
+    Object.assign(ctx.looks,answer.looks);return answer;
+  }
   /** Looks at every scene and listens to every recording. With `only` just those scenes; `before` is an earlier result that keeps the rest. */
   const inspectShots=(ctx,only,before)=>withPage(ctx.signal,async ask=>{
     const scenes=scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),found=new Map(before?.found);
-    for(const [i,scene] of scenes.entries()){say(ctx,`Checking scene ${i+1} of ${scenes.length}${before?' that changed':''}`);found.set(scene.id,(await ask('check',{...page(ctx),scenes:[scene],pictures:true})).findings);}
+    for(const [i,scene] of scenes.entries()){say(ctx,`Checking scene ${i+1} of ${scenes.length}${before?' that changed':''}`);found.set(scene.id,(await seeing(ctx,ask,'check',scene.shotIds,{scenes:[scene],pictures:true})).findings);}
     if(!only){say(ctx,'Listening to the recordings');found.set('sound',(await ask('check',{...page(ctx),scenes:[]})).findings);}
     return {found,findings:[...found.values()].flat()};
   });
@@ -425,7 +430,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     await withPage(ctx.signal,async ask=>{
       for(const [i,sceneId] of scenes.entries()){
         const shotIds=sheet.shots.filter(q=>q.sceneId===sceneId&&(!only||only.has(q.id))).map(q=>q.id);if(!shotIds.length)continue;
-        say(ctx,`Checking scene ${i+1} of ${scenes.length}, shot by shot`);for(const [id,q] of Object.entries(await ask('video',{...page(ctx),shotIds})))seen.set(id,q.findings);
+        say(ctx,`Checking scene ${i+1} of ${scenes.length}, shot by shot`);for(const [id,q] of Object.entries((await seeing(ctx,ask,'video',shotIds,{shotIds})).shots))seen.set(id,q.findings);
       }
     });
     return videoFindings(sheet,{seen:sheet.shots.flatMap(q=>seen.get(q.id)??[]),look:shotLook.list(ctx.id),kept:kept(ctx.id)});

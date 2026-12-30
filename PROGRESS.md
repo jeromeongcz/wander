@@ -1,3 +1,10 @@
+## 2026-12-30: Create with AI skips unchanged shots in its checks (merged 2026-12-30)
+
+- The shot check and Check video look at the same pictures. A run now remembers what it saw of each shot and draws it again only when something it is drawn from has changed: people, place, drawings, words, captions, camera, length or style. Any difference in that data counts as a change.
+- A redrawn object counts only for the shots that show it. Moving a shot to another time in the video counts only when it has a shake, a scrolling layer or an effect.
+- Recordings are still listened to in Check video every time. A new run, also after Continue, starts with a full look. Check shots and Check video opened by hand work as before.
+- Compared on a copy of "Ang Bahay sa Kabilang Kanto", all 50 shots: 38 seconds instead of about 2 minutes when nothing changed. After changing a caption, a time of day and a drawing, 9 shots were drawn again in 57 seconds instead of 128, with the same remarks for every shot as a fresh check. No whole run was timed.
+
 ## 2026-12-30: The checks draw with the graphics chip (merged 2026-12-30)
 
 - The hidden browser that checks shots, looks for framings and draws pictures for the AI look was told to draw with the processor. It now uses the graphics chip where there is one (`app/server/page-checker.mjs`).

@@ -1,6 +1,6 @@
 import {request} from '../api.ts';
 import {drawSequence} from '../../shared/sequence-frame.ts';
-import {checkSignature,reframes,type CheckResult,type CheckSheet,type Finding} from '../../shared/shot-check.ts';
+import {checkSignature,reframes,textHash,type CheckResult,type CheckSheet,type Finding} from '../../shared/shot-check.ts';
 import {fromShotCheck,type VideoFinding} from '../../shared/video-check.ts';
 import {framingFindings,hurriedCaption,inEachOther,moments,nothingHappens,pictureFindings,voiceLevel,type DrawnShot} from './shot-quality.ts';
 import {media,type Preview,type Sheet} from './production-types.ts';
@@ -17,6 +17,20 @@ function lookAt(shot:DrawnShot,format:string,nameOf:(id:string)=>string,talks:bo
   const quick=hurriedCaption(shot);if(quick)findings.push({shotId:shot.id,line:'readable',tab:'Captions',text:quick});
   return {findings,faces:seen.faces};
 }
+export type Look={/** Everything the shot was drawn from. */key:string;findings:Finding[];faces:boolean};
+export type Looks=Record<string,Look>;
+/** Changes whenever the drawing of a shot or what is said about it can change. */
+export function lookKey(shot:DrawnShot,format:string,talks:boolean,cast:unknown):string{
+  const {start,end:_end,playStart:_from,playEnd:_to,...own}=shot as DrawnShot&{start?:number;end?:number;playStart?:number;playEnd?:number};
+  // Where the shot is in the video only matters to a shake, a scrolling layer and an effect.
+  return textHash(JSON.stringify([format,talks,cast??[],shot.camera?.shake||shot.layers?.length||shot.effects?.length?start:null,own]));
+}
+/** Looks at a shot, unless `looks` has it and it is still drawn from exactly the same. */
+function lookOnce(looks:Looks|undefined,shot:DrawnShot,format:string,sheet:Sheet,talks:boolean):Look{
+  if(!looks)return {key:'',...lookAt(shot,format,namesIn(sheet),talks)};
+  const key=lookKey(shot,format,talks,sheet.stickCast?.map(c=>[c.id,c.name])),old=looks[shot.id];
+  return old?.key===key?old:looks[shot.id]={key,...lookAt(shot,format,namesIn(sheet),talks)};
+}
 /** One recording, opened and listened to. */
 async function listenTo(cue:Sheet['audio'][number],listen:OfflineAudioContext):Promise<Finding[]>{
   const at={shotId:cue.shotId,cueId:cue.id,tab:'Audio' as const},out:Finding[]=[];
@@ -31,10 +45,9 @@ const spoken=(sheet:Sheet)=>sheet.audio.filter(a=>['narration','dialogue'].inclu
 const namesIn=(sheet:Sheet)=>{const names=new Map((sheet.stickCast??[]).map(c=>[c.id,c.name]));return (id:string)=>names.get(id)??'Someone';};
 
 /** Draws every shot and listens to every recording. The popup and an automatic run both use this. */
-export async function runChecks({base,format,fps,scenes,step,pictures=false}:Work&{/** Only what can be seen: recordings and music are not opened. */pictures?:boolean;scenes:{id:string;title:string}[];step:(label:string,done:number,total:number)=>void}):Promise<CheckResult>{
+export async function runChecks({base,format,fps,scenes,step,pictures=false,looks}:Work&{/** What was seen before; what is seen now is added. */looks?:Looks;/** Only what can be seen: recordings and music are not opened. */pictures?:boolean;scenes:{id:string;title:string}[];step:(label:string,done:number,total:number)=>void}):Promise<CheckResult>{
   const findings:Finding[]=[],skipped:CheckResult['skipped']={};
   const fresh=await request<Sheet>(base),own=scenes.filter(s=>fresh.shots.some(q=>q.sceneId===s.id)),voices=pictures?[]:spoken(fresh),total=fresh.shots.length+voices.length;
-  const nameOf=namesIn(fresh);
   let done=0;const tell=async(label:string)=>{step(label,done,total);await pause();};
   for(const scene of own){
     await tell('Checking '+scene.title);let data:Preview;
@@ -43,7 +56,7 @@ export async function runChecks({base,format,fps,scenes,step,pictures=false}:Wor
     for(const shot of data.shots as DrawnShot[]){
       const at={sceneId:scene.id,shotId:shot.id};
       try{
-        const seen=lookAt(shot,format,nameOf,fresh.audio.some(a=>a.shotId===shot.id&&a.kind==='dialogue'));findings.push(...seen.findings.map(f=>({...f,...at})));
+        const seen=lookOnce(looks,shot,format,fresh,fresh.audio.some(a=>a.shotId===shot.id&&a.kind==='dialogue'));findings.push(...seen.findings.map(f=>({...f,...at})));
         if(!seen.faces&&shot.stick)skipped.framed=skipped.covered='Not checked while a 3D world is on.';
       }catch(e){findings.push({...at,line:'plays',tab:'Motion & Animation',text:message(e,'This shot could not be drawn.')});}
       done++;await tell('Checking '+scene.title);
@@ -66,7 +79,7 @@ export type ShotSeen={sign:string;findings:VideoFinding[]};
 /** Three moments of each shot side by side. Only for this visit: they are drawn again with the next check. */
 export const shotPictures=new Map<string,string>();
 /** Looks at and listens to the given shots, one after the other. */
-export async function checkVideo({base,format,fps,sheet,signs,shotIds,step}:Work&{sheet:Sheet;/** Left out by an automatic run, which shows no pictures. */signs?:Map<string,string>;shotIds:string[];step:(label:string,done:number,total:number)=>void}){
+export async function checkVideo({base,format,fps,sheet,signs,shotIds,step,looks}:Work&{/** What was seen before; what is seen now is added. */looks?:Looks;sheet:Sheet;/** Left out by an automatic run, which shows no pictures. */signs?:Map<string,string>;shotIds:string[];step:(label:string,done:number,total:number)=>void}){
   const out:Record<string,ShotSeen>={},nameOf=namesIn(sheet),wanted=new Set(shotIds),listen=new OfflineAudioContext(1,1,44100);let done=0;
   for(const [i,sceneId] of [...new Set(sheet.shots.map(q=>q.sceneId))].entries()){
     const own=sheet.shots.filter(q=>q.sceneId===sceneId&&wanted.has(q.id));if(!own.length)continue;
@@ -78,7 +91,7 @@ export async function checkVideo({base,format,fps,sheet,signs,shotIds,step}:Work
       const shot=data?.shots.find(x=>x.id===q.id) as DrawnShot|undefined,found:Finding[]=[];let framing:VideoFinding[]=[];
       if(!shot)found.push({line:'plays',shotId:q.id,tab:'Motion & Animation',text:failed||'This shot could not be played.'});
       else try{
-        const talks=sheet.audio.some(a=>a.shotId===q.id&&a.kind==='dialogue');found.push(...lookAt(shot,format,nameOf,talks).findings);framing=framingFindings(shot,format,nameOf,sheet.shots.find(x=>x.sceneId===sceneId)?.id===q.id);
+        const talks=sheet.audio.some(a=>a.shotId===q.id&&a.kind==='dialogue');found.push(...lookOnce(looks,shot,format,sheet,talks).findings);framing=framingFindings(shot,format,nameOf,sheet.shots.find(x=>x.sceneId===sceneId)?.id===q.id);
         if(signs)shotPictures.set(q.id,'data:image/jpeg;base64,'+strip(shot,format));
       }catch(e){found.push({line:'plays',shotId:q.id,tab:'Motion & Animation',text:message(e,'This shot could not be drawn.')});}
       for(const cue of spoken(sheet).filter(a=>a.shotId===q.id))found.push(...await listenTo(cue,listen));
