@@ -1,3 +1,9 @@
+## 2026-12-30: Stories are told, not only summarised (merged 2026-12-30)
+
+- The script instructions now ask drama, family, romance, mystery and horror stories for a first-person teller, short lines, a repeated sign, planted clues, two turns and an ending that answers the opening. A brief that asks otherwise comes first.
+- It is also told which homes, places and things Wander has drawn, and to use the closest instead of inventing one.
+- Not tried: a new script with a real AI.
+
 ## 2026-12-30: Check video stops only for what a viewer would notice (merged 2026-12-30)
 
 - Small differences are shown as notes and can still be fixed; the video goes on. Everything else stops it until fixed or kept.
