@@ -67,6 +67,13 @@ test('a house seen from outside gets the roof and walls of its home, also when t
   const [top,stones]=compileChange({id:'place-e0',room:{},recolour:[{item:'house',from:'#888888',to:'#884422'}],remove:[],add:[]},d,targets[0],grey,[],{adjust:true}).stickDesigns.models[0].shapes;
   assert.deepEqual([top.color,stones.color],['#884422','#888888']);
 });
+test('ground that is drawn again stays behind the people, whatever the answer says it stands on',()=>{
+  const path={id:'path',name:'Path of earth',kind:'decor',on:'back',keep:true,top:null,lie:null,shapes:[rect('#885522',[-2,0,2,3])]},own={...library[0].design,id:'place-e0',views:[{...view(),items:[...view().items,path]}]};
+  const street={replaces:'path',id:'street',name:'Concrete street',kind:'decor',on:'floor',base:0,keep:false,top:[],lie:null,shapes:[rect('#8f8f93',[-3,0,3,3])]},desk={...street,replaces:'path',id:'desk',name:'Desk',kind:'furniture',base:2.5};
+  const made=add=>compileChange({id:'place-e0',room:{},recolour:[],remove:[],add:[add]},draft(),targets[0],own,[],{adjust:true}).stickDesigns.models[0].views[0].items.find(i=>i.id==='path');
+  assert.deepEqual([made(street).name,made(street).on,made(street).base],['Concrete street','back',undefined]);
+  assert.deepEqual([made(desk).on,made(desk).base],['floor',2.5],'furniture stands where the answer puts it');
+});
 test('a new colour keeps light and shade, and other colours stay',()=>{
   assert.equal(recolour([rect('#bd8455',[0,0,4,4]),rect('#6f9338',[0,0,.2,.2])],[{from:'#bd8455',to:'#d9a860'}])[1].color,'#6f9338','plants keep their green');
   const [light,dark,other]=recolour([rect('#cc2222',[0,0,4,4]),rect('#aa1111',[0,0,1,1]),rect('#2222cc',[0,0,3,3])],[{from:'#cc2222',to:'#22aa22'}]);
