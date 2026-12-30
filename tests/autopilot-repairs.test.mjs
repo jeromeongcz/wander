@@ -20,7 +20,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
   more(draft);
   if(stages.r)draft.stickDesigns={characters:[],models:[],effects:[],approved:{},looks:{m:0,n:0}};
   const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:()=>look(seen),start:()=>job('creative_jobs','completed','')},
-    withPage:async(_s,use)=>use(async(kind,q)=>(seen.page.push([kind,q]),kind==='check')?{findings:q.scenes.length?findings(seen):[]}:kind==='video'?Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])):[]),
+    withPage:async(_s,use)=>use(async(kind,q)=>(seen.page.push([kind,q]),kind==='check')?{findings:q.scenes.length?findings(seen):[],looks:q.scenes.some(s=>s.id==='s')?{q:{key:'check'}}:{}}:kind==='video'?{shots:Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])),looks:Object.fromEntries(q.shotIds.map(id=>[id,{key:'video'}]))}:[]),
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
     creative:{routes:()=>({default:{provider:'Codex'}}),designSteps:()=>[],reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
@@ -160,4 +160,9 @@ test('an export that finds something stops and says so, without putting it right
   let wrong=[];const p=await project(t,{watched:()=>wrong,choice:{stopBeforeExport:true}});wrong=[{line:'size',shotId:'q',text:'The pot is bigger than the house.'}];p.stages.q={environment:'sea'};
   const out=await p.go({exportOnly:true});assert.equal(out.run.state,'stopped');assert.match(out.run.detail,/Not exported: 1 thing needs you.*press Export the video/s);assert.deepEqual([out.seen.renders,out.seen.asked.length,out.run.exportOnly],[0,0,true]);assert.deepEqual(p.stages.q,{environment:'sea'});
   assert.throws(()=>p.auto.start('p',{exportOnly:true}),/Confirm/);assert.throws(()=>p.auto.start('p',{confirm:true,exportOnly:'yes'}),/Choose whether/);
+});
+test('what a run saw of a shot goes along with every later question about it, and a new run starts with nothing',async t=>{
+  const {seen,go}=await project(t),told=()=>seen.page.filter(([kind,q])=>kind==='video'||kind==='check'&&q.scenes.length).map(([kind,q])=>[kind,q.looks.q?.key]);
+  assert.deepEqual(told().slice(0,2),[['check',undefined],['video','check']]);
+  seen.page.length=0;await go({});assert.equal(told()[0][1],undefined);
 });
