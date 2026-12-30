@@ -1,3 +1,10 @@
+## 2026-12-30: Create with AI can stop at References (on `feature/stop-at-references`, not merged)
+
+- The popup has "Stop at References so I can choose them". The run stops once, after the story and the characters and before anything is drawn or any shot is planned. The project card then has "Choose references", which opens the References panel.
+- After Continue, what was chosen is used as it is and what was left empty is drawn new, without looking through the saved designs. Without the checkbox nothing changes.
+- An object that only comes up while the shots are planned is not offered at the stop; the AI handles it as before.
+- Tried in a temporary app with a stand-in AI, at 1100 and 390 wide. Not tried with a real AI.
+
 ## 2026-12-30: A child stands in front of the grown-up who gives them something (merged 2026-12-30)
 
 - "Bawal Umutang" was not exported because Aling Nena hid the face of Jun (boy) in "Gabi-gabi": while the pandesal is handed over the two stand close together, and the grown-up stood nearer to us.
