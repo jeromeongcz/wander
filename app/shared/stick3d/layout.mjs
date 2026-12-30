@@ -11,7 +11,7 @@ export const coverage3d={
   place:'supported: its shapes become solid furniture, things on the wall and lamps; a look with its own set leaves it out with a warning',
   actors:'supported: a flat cut-out with the same poses and timing, standing at x and depth',
   actions:'supported: walk, run and path also move in depth with targetDepth',
-  focus:'supported: the camera frames the focus',refocus:'supported: the focus goes to somebody else, and whoever is not looked at is soft',over:'supported: shoulder framing',
+  focus:'supported: the camera frames the focus',refocus:'supported: the picture does not cut to whoever speaks',over:'supported: shoulder framing',
   props:'a 3D model when one exists, else a flat cut-out of the 2D picture',
   objects:'a 3D model when one exists, else a flat cut-out; riders sit at their seat offsets',
   camera:'supported: static, track, pan, zoom, a strong move in and a pull back as a perspective camera',shot:'supported: wide, medium, close and shoulder',

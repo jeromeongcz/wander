@@ -1,5 +1,5 @@
 /** Paints a stage onto a 2D canvas with soft shading, patterns and wood grain. The same nodes as the flat renderer, back to front, plus `art`: drawings written as paths. */
-import {defocus,finishPerson,sheet,smooth} from './cinema-look.mjs';
+import {finishPerson,sheet,smooth} from './cinema-look.mjs';
 const INK='#2a1424';
 const channel=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16);
 export const blend=(c,d,k)=>'#'+[0,1,2].map(i=>Math.round(channel(c,i)*(1-k)+channel(d,i)*k).toString(16).padStart(2,'0')).join('');
@@ -110,13 +110,13 @@ function one(ctx,n,rich){
 /** Only the drawings of one part of somebody, such as the arms, in the groups they are in. */
 export const partOf=(nodes,part)=>nodes.flatMap(node=>{if(node.kind==='group'){const children=partOf(node.children,part);return children.length?[{...node,children}]:[];}return (node.part??'body')===part?[node]:[];});
 /** Everything with its place and depth worked out, nearest last. Shapes at the same depth keep the order they were made in. */
-export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f,soft,alive){
+export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f,alive){
   for(const n of nodes){
     const at=z+(n.z??0);
-    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length,...(f?{f}:{}),...(soft?{soft}:{}),...(alive?{alive}:{})});continue;}
+    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length,...(f?{f}:{}),...(alive?{alive}:{})});continue;}
     const c=Math.cos(n.rot??0),s=Math.sin(n.rot??0),sx=n.scale??1,sy=n.sy??sx,[a,b,p,q,e,dy]=m,x=n.x??0,y=n.y??0;
     const to=[(a*c+p*s)*sx,(b*c+q*s)*sx,(-a*s+p*c)*sy,(-b*s+q*c)*sy,a*x+p*y+e,b*x+q*y+dy];
-    flatten(n.children,to,at,out,n.finish?{finish:n.finish,m:to}:f,n.soft??soft,n.alive??alive);
+    flatten(n.children,to,at,out,n.finish?{finish:n.finish,m:to}:f,n.alive??alive);
   }
   return out;
 }
@@ -132,7 +132,7 @@ function rowsOnto(ctx,row,rich,cast,seen){
 /** What was painted last, for pictures that are not handed an object of their own. */
 const spare={};
 /** `behind` lights the place by itself, before the people: `light(ctx)`, `apart` when they are among its things, `key` for the light it is in. `rich` lights every shape; without it only the drawings are painted that way. A picture that plays hands in the same `kept` object
- * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. What is in a group with `soft` (0 to 1) is out of focus. */
+ * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. */
 export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
   // Somebody who sits among the things of a room is painted in pieces; `seen` keeps those that are there already.
   const seen=behind?.apart?new Map():undefined,all=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row,from=view)=>{
@@ -170,14 +170,7 @@ export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
     else onto(ctx,list);
     ctx.restore();
   };
-  const bands=[];for(const o of all){const soft=o.soft??0;if(bands.at(-1)?.soft!==soft)bands.push({soft,items:[]});bands.at(-1).items.push(o);}
-  if(!bands.some(b=>b.soft)){paint(ctx,all,kept,kept??spare,view.background);return;}
-  const stores=(kept??spare).bands??=[];
-  bands.forEach(({soft,items},i)=>{
-    const own=stores[i]??={},ground=i?undefined:view.background;
-    if(!soft){paint(ctx,items,kept&&own,own,ground);return;}
-    const c=sheet('band',w,h);paint(c,items,kept&&own,own,ground);defocus(ctx,c.canvas,w,h,soft);
-  });
+  paint(ctx,all,kept,kept??spare,view.background);
 }
 /** The same shape at the same place, and not somebody, who is always painted anew. A shadow is made anew for every picture, so plain shapes are the same when their numbers are. */
 const twin=(a,b)=>{const keys=Object.keys(a);return a.kind===b.kind&&keys.length===Object.keys(b).length&&keys.every(k=>a[k]===b[k]);};

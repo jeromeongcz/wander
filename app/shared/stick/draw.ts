@@ -45,7 +45,7 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   if(isPainted(stick.style)){
     const fine=isFine(stick.style),weather=!fine&&!ready&&!matched?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
     const cinema=stick.style===cinema3d,beams=inside&&effect?.kind==='sunrays',night=stick.stage.time==='night'&&kind!=='lit';
-    paintNodes(ctx,w,h,framed,[...nodes,...weather],true,kept,cinema?{light:c=>distance(c,w,h,{night,beams,sharp:!!matched}),apart:!!matched,key:[night,beams,!!matched].join()}:undefined);
+    paintNodes(ctx,w,h,framed,[...nodes,...weather],true,kept,cinema?{light:c=>distance(c,w,h,{night,beams,apart:!!matched}),apart:!!matched,key:[night,beams,!!matched].join()}:undefined);
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
     if(cinema){cinemaLight(ctx,w,h,{time:night?'night':kind==='lit'?'day':stick.stage.time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}

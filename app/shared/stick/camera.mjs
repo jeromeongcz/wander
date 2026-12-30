@@ -87,18 +87,6 @@ export function surge(scene,t){
  }
  return ease((t-start)/Math.min(2.5,to-start));
 }
-/** What is out of focus in the storybook styles, from 0 (sharp) to 1: `soft` is the place behind the people, `people` whoever is not looked at. Null when all of it is sharp. */
-export function lensOf(scene,t){
- if(!scene.book)return null;
- if(scene.refocus){
-  const {to,start}=scene.refocus,line=(scene.lines??[]).find(l=>l.id===to&&Math.abs(l.start-start)<1),k=ease((t-(line?.start??start))/.3);
-  const from=scene.first!==to?scene.first:scene.actors.find(a=>a.id!==to)?.id;
-  return {soft:.7,people:Object.fromEntries(scene.actors.map(a=>[a.id,a.id===to?1-k:a.id===from?k:1]))};
- }
- if(!scene.auto)return null;
- const single=scene.focus||scene.actors.length===1,depth={close:1,tight:.8,shoulder:.9,medium:single?.45:0}[scene.shot]??0,soft=scene.camera==='reveal'?1+(depth-1)*pulled(scene,t):depth;
- return soft>0?{soft,people:{}}:null;
-}
 const drifting=(scene,t)=>Math.max(0,Math.min(1,(t-scene.from)/scene.span));
 /** How much nearer the camera has come: a slow lean, twice as quick in the storybook styles, and a strong one on a big feeling. */
 export function pushIn(scene,t){

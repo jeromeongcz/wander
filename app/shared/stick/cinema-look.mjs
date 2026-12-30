@@ -1,6 +1,6 @@
 /** Cinematic Cartoon 3D: a look over the people of Storybook Cartoon 3D. Everybody is built, posed and moved by that style;
  * only what is done with the finished drawing differs: smooth material, light from the upper left with an amber edge, deep cool shade,
- * a shadow on the floor, a softer and cooler place behind the people, and a longer lens. Nothing here knows a joint or a face. */
+ * a shadow on the floor, a cooler place behind the people, and a longer lens. Nothing here knows a joint or a face. */
 
 export const cinema3d='Cinematic Cartoon 3D';
 const AMBER='#ffae45',INK='#24100f',THIN='#1b0f0a',LINE='#2a1210',SHADE='#3d2430',WARM='#ffd9a0';
@@ -24,14 +24,6 @@ function soften(n,from,w,h,radius){
   const sizes=[[w,h]];for(let r=radius;r>1&&sizes.length<8;r/=2)sizes.push(sizes.at(-1).map(v=>Math.max(2,Math.ceil(v/2))));
   let last=from;const step=([a,b],to)=>{const x=sheet(to,a,b);x.drawImage(last,0,0,a,b);last=x.canvas;};
   sizes.slice(1).forEach((q,i)=>step(q,n+(i%2)));const back=sizes.slice(0,-1).reverse();back.forEach((q,i)=>step(q,n+(sizes.length-1+i)%2));return last;
-}
-/** Lays a picture down out of focus, `amount` from 0 (sharp) to 1. In between it is part of the way from one soft copy to the next, so a change of focus is smooth. */
-export function defocus(ctx,from,w,h,amount){
-  const level=Math.log2(Math.max(1,amount*h*.011)),low=Math.floor(level),k=level-low;
-  if(level<.02){ctx.drawImage(from,0,0,w,h);return;}
-  const x=sheet('focus',w,h);x.globalCompositeOperation='lighter';
-  for(const [n,o] of [[low,1-k],[low+1,k]])if(o>.01){const soft=n?soften(20,from,w,h,2**n):from;x.globalAlpha=o;x.drawImage(soft,0,0,w,h);}
-  ctx.drawImage(x.canvas,0,0,w,h);
 }
 /** Paints one person: `rows` are their parts from back to front, `paint` draws some of them on a canvas. `cast`: they stand on a floor that takes their shadow.
  * `seen`: the pieces already painted of whoever is painted in pieces. No outline is drawn over those, or a sleeve would look cut off from its shirt. */
@@ -80,11 +72,10 @@ export function finishPerson(ctx,{finish,m},rows,paint,cast=false,seen){
   ctx.drawImage(body.canvas,left,top);ctx.restore();
 }
 
-/** What is behind the people, as a long lens sees it: a little out of focus, cooler and deeper, so they stand out. `beams`: light that falls in from the upper left. `sharp`: people are among these things, so all of it stays in focus. */
-export function distance(ctx,w,h,{night=false,beams=false,sharp=false}={}){
-  const own=sharp&&sheet(0,w,h);if(own)own.drawImage(ctx.canvas,0,0);
+/** What is behind the people, cooler and deeper, so they stand out. `beams`: light that falls in from the upper left. `apart`: people are among these things, so only the things themselves are lit. */
+export function distance(ctx,w,h,{night=false,beams=false,apart=false}={}){
+  const own=apart&&sheet(0,w,h);if(own)own.drawImage(ctx.canvas,0,0);
   ctx.save();ctx.setTransform(1,0,0,1,0,0);
-  if(!sharp){ctx.globalAlpha=.85;ctx.drawImage(soften(3,ctx.canvas,Math.ceil(w/2),Math.ceil(h/2),Math.max(1,h/300)),0,0,w,h);ctx.globalAlpha=1;}
   ctx.globalCompositeOperation='multiply';const cool=ctx.createLinearGradient(0,0,w,h);[[0,'#e2e6ec','#8f9dd8'],[.5,'#c3cde0','#7b88c8'],[1,'#949fc6','#565ca0']].forEach(([at,day,dark])=>cool.addColorStop(at,night?dark:day));ctx.fillStyle=cool;ctx.fillRect(0,0,w,h);
   if(beams&&!night){
     ctx.globalCompositeOperation='screen';ctx.transform(1,0,.55,1,0,0);
