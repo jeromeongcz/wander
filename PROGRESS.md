@@ -1,3 +1,8 @@
+## 2026-12-30: Continue carries on (merged 2026-12-30)
+
+- Continue on a stopped or paused video goes straight on, without asking again.
+- A shot kept as it is no longer stops Create with AI.
+
 ## 2026-12-30: One table in a room that has its own (merged 2026-12-30)
 
 - A kitchen or dining room with its own table no longer gets a second one from the app.

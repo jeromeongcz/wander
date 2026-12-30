@@ -425,7 +425,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     note(ctx,now.shotId?`Teaser: “${sheetOf(ctx).shots.find(q=>q.id===now.shotId).title}”. ${now.reason}`:'No teaser: '+out.detail);
   }
   /** What the check says must be right before the video can be made. */
-  const mustFix=ctx=>[...planFindings(sheetOf(ctx),scenesOf(read(ctx.id).draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(isMust)];
+  // What somebody keeps as it is, in Check shots or Check video, does not stop the run. A missing file cannot be kept.
+  const mustFix=ctx=>{const meant=new Set(kept(ctx.id));return [...planFindings(sheetOf(ctx),scenesOf(read(ctx.id).draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(f=>isMust(f)&&!(f.line!=='plays'&&meant.has(findingKey(f))))];};
   /** Puts right what the app or the AI can: missing or long recordings, references, and shots that are empty, broken or show no face. */
   async function mend(ctx){
     const has=(...lines)=>mustFix(ctx).some(f=>lines.includes(f.line));

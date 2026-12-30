@@ -16,7 +16,8 @@ test('a lost reply is told in plain words and goes away once the card shows it w
   await pause.click();await alert.getByText(/^The connection to WanderHub was lost for a moment\./).waitFor();
   await page.waitForTimeout(1500);assert.equal(await alert.count(),1,'a press that did not go through stays told');assert.ok(await pause.isEnabled());
   lose='after';await pause.click();await tile.getByRole('button',{name:'Pausing…'}).waitFor();await alert.waitFor({state:'detached'});
-  f.answer();await tile.getByRole('button',{name:'Continue'}).click();await page.getByRole('button',{name:'Yes, make it'}).click();
+  f.answer();await tile.getByRole('button',{name:'Continue'}).click();
+  // Continue goes straight on: the run was agreed to when it began.
   await pause.waitFor();await alert.waitFor({state:'detached'});
   assert.deepEqual(lost,['before','after','after']);
   await f.asked(3);await f.pause();f.answer();await f.ended();
