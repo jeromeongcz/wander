@@ -1,3 +1,10 @@
+## 2026-12-30: The final video is drawn with the graphics chip (merged 2026-12-30)
+
+- An export was drawn by the processor, one frame at a time. It now uses the graphics chip where there is one, two frames at a time (`withChip` in `app/server/export/native.mjs`).
+- When that breaks off before every frame is there, the processor draws the video once more, as before. Not after a cancel, without disk space or without the needed programs.
+- Single 1080p frames of two shots of "Ang Bahay sa Kabilang Kanto", with the settings of the renderer: 4.8 frames a second instead of 1.3, and the pictures look the same.
+- Not checked: a whole video, its length and its sound. No video was made.
+
 ## 2026-12-30: Create with AI skips unchanged shots in its checks (merged 2026-12-30)
 
 - The shot check and Check video look at the same pictures. A run now remembers what it saw of each shot and draws it again only when something it is drawn from has changed: people, place, drawings, words, captions, camera, length or style. Any difference in that data counts as a change.

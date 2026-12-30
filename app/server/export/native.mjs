@@ -55,6 +55,16 @@ export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=
     });
   });
 }
+/** Draws a video with the graphics chip, two frames at a time; a computer without one uses its processor. When that breaks off, everything is drawn once more by the processor alone. */
+export async function withChip(render,{signal,drawn}){
+  try{return await render(['--workers','2']);}
+  catch(e){
+    // Once every frame is there, the drawing was not what failed.
+    if(signal?.aborted||drawn()||/free disk space|Install the local/.test(e.message))throw e;
+    console.error('[WanderHub] The video could not be drawn the fast way, so the processor draws it:',e.message);
+    return render(['--workers','1','--no-browser-gpu']);
+  }
+}
 const formatPath=(name,override)=>process.env['HYPERFRAMES_'+override+'_PATH']||name;
 export async function probe(path,signal){
   const output=await operation(formatPath('ffprobe','FFPROBE'),['-v','error','-show_streams','-show_format','-of','json',path],
@@ -358,17 +368,19 @@ ${mediaMarkup}
   const environment={...env(),HYPERFRAMES_NO_TELEMETRY:'1',DO_NOT_TRACK:'1',
     XDG_CACHE_HOME:join(dir,'cache'),HYPERFRAMES_RENDER_LOCK_DIR:join(dirname(dir),'locks')};
   await operation(process.execPath,[cli,'lint','.'],{cwd:dir,signal,environment});
-  await operation(process.execPath,[cli,'render','.','-o',destination,'--fps',String(fps),'--workers','1','--no-browser-gpu','--no-best-effort',
+  let drawn=false;
+  await withChip(how=>operation(process.execPath,[cli,'render','.','-o',destination,'--fps',String(fps),...how,'--no-best-effort',
     '--strict','--refuse-outside-files','--no-wait','--browser-timeout','300','--player-ready-timeout','300000','--quality',snapshot.options.quality],{cwd:dir,signal,environment,idle:true,onLine:line=>{
     if(!line.startsWith('@hf-progress '))return;
     try{
       const event=JSON.parse(line.slice(13));
-      if(event.code==='capture'&&Number.isSafeInteger(event.done)&&Number.isSafeInteger(event.total))
-        progress('Rendering native frames',event.done,event.total);
+      if(event.code==='capture'&&Number.isSafeInteger(event.done)&&Number.isSafeInteger(event.total)){
+        drawn=event.total>0&&event.done>=event.total;progress('Rendering native frames',event.done,event.total);
+      }
       else if(event.code==='assemble')progress('Assembling video');
       else if(event.code==='process_audio')progress('Mixing scene audio');
     }catch{/* Ignore non-structured renderer lines. */}
-  }});
+  }}),{signal,drawn:()=>drawn});
   // Videos in the painted styles keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
   if(timed.timeline.some(s=>paintedStyles.includes(s.sequence?.stick?.style))&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
     progress('Evening out the sound');
