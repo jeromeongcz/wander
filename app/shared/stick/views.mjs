@@ -179,6 +179,12 @@ export function standsOf(stage,view,seconds=0){
   }
   // Whoever ends up on the ground lies in front of the feet of the others, not behind them.
   for(const p of people)if(out.size>1&&!saved[p.id]&&grounded(p)){const y=Math.min(...[...out].filter(([id])=>id!==p.id).map(([,s])=>s.y)),own=out.get(p.id);if(own.y>=y)own.y=Math.max(Math.min(.2,y)-.02,y-.3*sizeAt(view,y));}
+  // A child who gets something from a grown-up, or holds their hand, stands in front: behind them the large head of the grown-up covers the face. Places set by hand stay.
+  const sized=id=>people.some(p=>p.id===id)&&!out.get(id).seated&&(actors.find(a=>a.id===id).scale??1);
+  for(const m of actions)if(['give','holdhands'].includes(m.kind)&&sized(m.subject)&&sized(m.with)){
+    const [child,grown]=[m.subject,m.with].sort((a,b)=>sized(a)-sized(b)),own=out.get(child),y=out.get(grown).y;
+    if(sized(child)<.85&&sized(grown)>=.85&&own.y>=y&&(!saved[child]||view.spots.some(s=>Math.hypot(s.x-own.x,s.y-own.y)<1e-6)))Object.assign(own,inside(view,own.x,y-.05));
+  }
   // Whoever comes nearer or walks away is as far as their place says while they stay there.
   if(stage.matchView?.follow)for(const a of actors)if(out.has(a.id)&&!saved[a.id]&&!visits.has(a.id))out.get(a.id).since=rest(a)[2];
   return out;
