@@ -1,3 +1,7 @@
+## 2026-12-30: Something held by a seated person stays at their seat (merged 2026-12-30)
+
+- A cane held by somebody sitting was drawn far from them, as if they stood. It is now drawn at their seat.
+
 ## 2026-12-30: Keep a flagged shot as it is in Check shots (merged 2026-12-30)
 
 - What Check shots saw in a drawn shot (too dark, face out of frame and so on) has a Keep as it is button. It holds until that shot changes, and Check video uses the same list. Missing files cannot be kept.

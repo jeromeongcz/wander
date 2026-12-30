@@ -269,7 +269,8 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(board&&(q.id.startsWith('table')||lies.includes(q))){
       const near=figures.reduce((a,b)=>Math.abs(b.x-q.x)<Math.abs(a.x-q.x)?b:a),k=sizeAt(view,board.y);put(board.y,personAt(near.id,near.x).x+(q.x-near.x)*k,board.y,k,()=>raw(q.nodes()),q.id.startsWith('table')?1:2);continue;
     }
-    const beside=(id,base)=>{if(beds.has(id)){const p=inBed(id,q.nodes);put(p.base-.02,p.x,p.y,p.k,p.content,1);return;}const s=stands.get(id),p=s?standAt({...s,from:s.from},view,depths,id,q.x,t):personAt(id,q.x);cooks(q,p.x,p.y+(q.bottom??0)*p.k,p.k);put(p.y+base,p.x,p.y,p.k,()=>raw(q.nodes()),1);};
+    const beside=(id,base)=>{if(beds.has(id)){const p=inBed(id,q.nodes);put(p.base-.02,p.x,p.y,p.k,p.content,1);return;}// Whoever sits keeps what they hold at their seat.
+      const s=sitters.has(id)?null:stands.get(id),p=s?standAt({...s,from:s.from},view,depths,id,q.x,t):personAt(id,q.x);cooks(q,p.x,p.y+(q.bottom??0)*p.k,p.k);put(p.y+base,p.x,p.y,p.k,()=>raw(q.nodes()),1);};
     if(riding.has(q.id)){const p=personAt(q.id,q.x);places.set(q.id,p);put(p.y+.02,p.x,p.y,p.k,()=>[shadow(2.4,.3),raw(q.nodes())]);continue;}
     // The app's own table is needed only where hands work on it; the room has its furniture already.
     if(bench&&q.id.startsWith('table'))continue;
