@@ -223,7 +223,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const isPerson=id=>!heads[designs.characters?.find(c=>c.id===id)?.type];
   const saddles=new Map(objects.flatMap(({object,model,pose})=>model.ride?(object.riders??[]).filter(r=>model.ride[r.seat]&&isPerson(r.actor)).map(r=>[r.actor,{object,model,pose,seat:r.seat}]):[]));
   const passing={},rests={},met=interact(perform(meal.actors.map(actor=>{
-    const look=lookOf(actor.id),pose={...actorPose(stepOf(style)===1||!look?actor:{...actor,step:stepOf(style)},scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
+    const look=lookOf(actor.id),pose={...actorPose(stepOf(style)===1&&!look?.mood||!look?actor:{...actor,step:stepOf(style),...(look.mood?{mood:look.mood}:{})},scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seat)return {...pose,seat:actor.seat,...(actor.seat.tilt?{tilt:actor.seat.tilt}:{})};
     if(actor.seated)return {...pose,sitting:1,face:actor.face};

@@ -117,6 +117,8 @@ export function actorPose(actor,scene,t,movements){
  }
  const phase=(t+actor.seed*.71)%2.7;
  const blink=Math.max(active.blink*(1-Math.abs(Math.sin(t*8))),Math.max(0,1-Math.abs(phase-1.8)/.105),active.laugh>.5?1:0);
+ // The face between the planned feelings: that of the moment, which gives way to a feeling as it comes up.
+ const {mood}=actor;if(mood)active.resting={from:mood.from,to:mood.to??mood.from,p:mood.to?ease((t-mood.at)/.6):0,on:1-clamp(Math.max(...[...feelings].map(k=>active[k]))/.4)};
  // The newer expressions reuse the face's smile, fear and mouth; their own marks are added when drawing.
  const {angry,surprised,cry,laugh,confused,tired,worried,smile,sad,fear}=active;
  active.smile=smile+laugh+.6*active.proud;active.sad=sad+angry*.8+cry+confused*.25+worried*.4+tired*.25;active.fear=fear+surprised*.9;

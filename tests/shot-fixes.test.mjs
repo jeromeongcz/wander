@@ -23,7 +23,7 @@ function project(t,{answer=()=>({}),findings=()=>[],framing=()=>[],before=()=>{}
     ai:async(ctx,n,go)=>{if(ctx.signal.aborted)throw new Stop('Cancelled.');ctx.requests+=n;const r=await go();return r.fail?{ok:false,detail:r.fail}:{ok:true,detail:''};},inspect:async()=>({findings:findings(state).map(f=>({tab:'Motion & Animation',sceneId:'s',...f}))}),framing:async()=>framing(state)};
   const fixes=createShotFixes({store,creative,sequences,publish(){},tools});t.after(async()=>{await fixes.close();db.close();});
   const body=items=>({confirm:true,items,requests:items.length,routes:fixes.view('p').routes}),go=async items=>{fixes.start('p',body(items));return until(()=>{const r=fixes.view('p').run;return r.state!=='running'&&r;},'the run did not end',5000);};
-  return {fixes,state,go,body,store};
+  return {fixes,state,go,body,store,creative};
 }
 const a=(more={})=>({key:'a',shotId:'a',lines:['moves'],look:false,text:'Nobody does anything here.',...more}),still={shotId:'a',line:'moves',text:'Nobody does anything here.'};
 
@@ -56,6 +56,12 @@ test('a drawing is checked too: better is kept, the same fault or no answer is n
   const same=project(t,{answer:()=>({design:table(3)})});assert.match((await same.go([item])).items[0].reason,/same fault/);assert.deepEqual(same.state.draft.stickDesigns.models,[table(2)]);
   const fresh=project(t,{answer:()=>({design:table(3)})});fresh.state.draft.stickDesigns.models=[];const first=(await fresh.go([item])).items[0];assert.equal(first.state,'changed','a new drawing with a fault is not called fixed');assert.match(first.reason,/Still to look at/);
   assert.match((await project(t,{answer:()=>({fail:'No usable design.'})}).go([item])).items[0].reason,/No usable design/);
+});
+test('an outdoor place that was made from a room is taken out of it first, and comes back when no drawing arrives',async t=>{
+  const yard=walls=>({...table(0),id:'place-e',name:'Bakuran',views:[{id:'v',walls}]}),item={key:'place-e',designId:'place-e',lines:['drawn'],look:false,text:'Bakuran: It is outdoors, but drawn as a room.'};
+  const run=async answer=>{const p=project(t,{answer});p.state.draft.environments=[{name:'Bakuran',identity:{id:'e',fields:{}}}];p.state.draft.characters=[];p.state.draft.stickDesigns.models=[yard([{}])];p.creative.outdoors=d=>({...d,stickDesigns:{...d.stickDesigns,models:[]}});return {p,item:(await p.go([item])).items[0]};};
+  const good=await run(()=>({design:yard([])}));assert.equal(good.item.state,'fixed');assert.equal(good.p.state.asked[0].instruction,'');assert.equal(good.p.state.asked[0].placed,true);
+  const none=await run(()=>({fail:'No usable design.'}));assert.equal(none.item.state,'not-fixed');assert.deepEqual(none.p.state.draft.stickDesigns.models,[yard([{}])]);
 });
 test('an AI limit or a cancel keeps what was done and approves the plan again',async t=>{
   const b={...a(),key:'b',shotId:'b'},p=project(t,{findings:()=>[],answer:body=>{if(body.target.shotId==='b')throw new Stop('Your AI limit was reached. Press Continue when it is available again.');return {};}}),run=await p.go([a(),b]);

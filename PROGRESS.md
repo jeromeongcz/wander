@@ -1,3 +1,15 @@
+## 2026-12-30: Feelings, clothes, outdoor places and big things, for every video (merged 2026-12-30)
+
+- Faces: a person keeps the feeling the plan gives them for the whole shot, also while they do something else or speak. Whoever is sad, afraid or angry no longer smiles in between and has a small speaking mouth. Without a planned feeling the face stays as it was. Only in the 3D styles (`app/shared/stick/shot-people.mjs`).
+- Clothes: when a character has clothes for home, school, work, church, hospital or a ceremony, each shot takes those of its place, or the ones the shot itself names.
+- Outdoor places: a yard, a porch, a doorway or a street never takes a saved room. It is made from the front of that house, or drawn new. One that was already made from a room is reported ("It is outdoors, but drawn as a room…") and drawn again once, with about one AI request; the old drawing comes back when no usable one arrives.
+- Ground: a street, a lawn, a yard or a mat always lies under whoever stands on it. The AI sometimes planned it nearest to us, and then it covered people up to the chest.
+- Check video now looks at a shot in the framing it shows. Before, a close shot in a reference view was checked as the whole place. It also reports a vehicle or a thing of the place that covers more than 60% of what shows of somebody below the chin; tables, counters, riders and people who lie down do not count.
+- A vehicle in front of whoever the shot is about goes behind them, before the framing is changed. No AI request.
+- The strict rule stays: every open remark stops the video, and the AI changes at most 8 shots in a run.
+- Shots whose faces or clothes changed need their approval again and a new AI look.
+- Not checked: how the three outdoor places of "Ang Bahay sa Kabilang Kanto" look once they are drawn again, because that needs AI requests. No video was exported.
+
 ## 2026-12-30: Ground that is drawn again stays behind the people (merged 2026-12-30)
 
 - In "Ang Bahay sa Kabilang Kanto" the street of Scene 1 cut the picture in two and hid the lower half of everybody. The AI had drawn the path of the saved house again as a concrete street that stands on the floor at the very front, and the app put it there.

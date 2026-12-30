@@ -60,6 +60,11 @@ test('somebody seen from behind goes to the side of the group before the framing
   const stage={camera:'static',actions:[],actors:[{id:'a',x:-2},{id:'b',x:2},{id:'c',x:.5,view:'back'}]};
   assert.deepEqual(reframes(stage,'a')[0].actors.map(a=>a.x),[-2,2,3.8]);assert.equal(reframes(stage,'c').length,3,'whoever the shot is about stays');assert.equal(stage.actors[2].x,.5);
 });
+test('a vehicle in front of whoever the shot is about goes behind them first, with its rider',()=>{
+  const stage={camera:'static',actions:[],actors:[{id:'a',x:0,depth:2},{id:'r',x:-1,depth:-1}],objects:[{id:'trike',x:-1,depth:-1,riders:[{actor:'r'}]}]},[first]=reframes(stage,'a');
+  assert.equal(first.objects[0].depth,3.5);assert.deepEqual(first.actors.map(a=>a.depth),[2,3.5]);assert.equal(stage.objects[0].depth,-1);
+  assert.equal(reframes(stage,'r').length,3,'nobody is moved behind what they ride themselves');assert.equal(reframes({...stage,objects:[{id:'trike',x:0,depth:5}]},'a').length,3,'one that is behind them already stays');
+});
 test('the drawn picture says who hides whose face while they speak, and Wander arranges the people first',async()=>{
   const seats=['front','behind'],[place]=cleanDesigns({models:[{id:'place-dining',name:'Dining',category:'object',shapes:[{type:'rect',color:'#86b4cc',points:[-20,0,20,18]}],parts:[],seats:[],views:[{...room,items:[...room.items,stool('front',0,1.4,1.2,.3)]}]}]}).models,v=place.views[0];
   const view={...v,use:useFor(v,{...v.use,seats:v.use.seats.map(s=>seats.includes(s.item)?{...s,state:'approved'}:s)})},id=item=>view.use.seats.find(s=>s.item===item).id,look=n=>firstReady+readyLooks.findIndex(l=>l.name===n&&l.sheet==='Storybook characters');

@@ -1,7 +1,7 @@
 // Fix with AI in Check shots: changes the listed shots and drawings one by one, checks each change, and takes back what did not help.
 import {CreativeError} from './creative/providers.mjs';
 import {isMust} from '../shared/shot-check.ts';
-import {designProblems} from '../shared/stick/design-check.mjs';
+import {designProblems,roomedIn} from '../shared/stick/design-check.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 
 const MOST=60;
@@ -11,8 +11,8 @@ const shotOf=(draft,id)=>draft.scenes.flatMap(s=>s.production?.shots??[]).find(q
 export const designOf=(draft,id)=>[...(draft.stickDesigns?.characters??[]),...(draft.stickDesigns?.models??[])].find(d=>d.id===id)??null;
 /** The draft with one drawing put back as it was, or taken out when there was none. */
 export function withDesign(draft,id,design){
-  const designs=draft.stickDesigns,swap=list=>list?.some(d=>d.id===id)?design?list.map(d=>d.id===id?design:d):list.filter(d=>d.id!==id):list;
-  return {...draft,stickDesigns:{...designs,characters:swap(designs.characters),models:swap(designs.models)}};
+  const designs=draft.stickDesigns,gone=design&&!designOf(draft,id),swap=list=>list?.some(d=>d.id===id)?design?list.map(d=>d.id===id?design:d):list.filter(d=>d.id!==id):list;
+  return {...draft,stickDesigns:{...designs,characters:swap(designs.characters),models:gone?[...designs.models??[],design]:swap(designs.models)}};
 }
 /** A new drawing with a fault the old one did not have. */
 export const worseDrawing=(old,made,use)=>{const had=designProblems(old,use);return designProblems(made,use).some(p=>!had.includes(p));};
@@ -78,7 +78,9 @@ export function createShotFixes({store,creative,sequences,publish,tools}){
     for(const item of ctx.items.filter(i=>i.designId)){
       const design=designOf(read(id).draft,item.designId);item.old={design};step('Drawing '+item.name);
       // One request for each thing was agreed to, so something that was never drawn is drawn at once, without a look through the saved designs.
-      if(!await ask(item,()=>creative.generate(id,{version:read(id).version,stage:'stick-design',designIds:[item.designId],...(design?{instruction:'Fix this: '+item.text}:{instruction:'',placed:true})})))continue;
+      // A yard that was made from a room is made from the front of the house instead; changing the room would leave its walls.
+      const {draft}=read(id),out=roomedIn(design)?creative.outdoors(draft,item.designId):draft,anew=out!==draft;if(anew)creative.saveDraft(id,{version:read(id).version,draft:out});
+      if(!await ask(item,()=>creative.generate(id,{version:read(id).version,stage:'stick-design',designIds:[item.designId],...(design&&!anew?{instruction:'Fix this: '+item.text}:{instruction:'',placed:true})}))){if(anew)restore(ctx,item);continue;}
       const made=designOf(read(id).draft,item.designId),faults=d=>d?designProblems(d,item.use):[],had=faults(design),left=faults(made);
       if(!made||same(made,design))settle(item,'not-fixed','The AI returned the same drawing.');
       else if(design&&worseDrawing(design,made,item.use)){restore(ctx,item);settle(item,'not-fixed','The new drawing had another fault, so the old one was put back: '+left.join(' '));}

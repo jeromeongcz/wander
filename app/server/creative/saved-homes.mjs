@@ -5,7 +5,8 @@ import {shapeRules} from '../../shared/stick/models.mjs';
 import {thinLines} from './stick-design.mjs';
 import {cleanDesigns} from '../../shared/stick/designs.mjs';
 import {cleanPaint,paintParts} from '../../shared/stick/picks.mjs';
-import {boxOf,isPublic} from '../../shared/stick/dressing.mjs';
+import {boxOf,isOutdoors,isPublic} from '../../shared/stick/dressing.mjs';
+import {roomedIn} from '../../shared/stick/design-check.mjs';
 import {ofShape} from '../../shared/stick/views.mjs';
 import {roomName} from '../../shared/stick/tables.mjs';
 import {savedPlaces} from '../../shared/saved-places.ts';
@@ -39,6 +40,15 @@ function shelf(library){
   return {homes:homes.map(h=>({house:h.name,rooms:h.views.map(({label,item})=>({saved:item.name,room:label==='Harap'?'outside, from the front':label,item}))})),
     others:[...all.filter(h=>!isHome(h)).flatMap(h=>h.views.map(v=>v.item)),...outdoors].map(item=>({saved:item.name,item}))};
 }
+const walled=item=>!!item?.design.views?.some(v=>v.walls.length);
+/** The front of the house a saved room belongs to. */
+const frontOf=(homes,item)=>homes.find(h=>h.rooms.some(r=>r.item===item))?.rooms.map(r=>r.item).find(i=>!walled(i)&&i.design.views?.length);
+/** The draft with an outdoor place taken out of the saved room it was made from: it is drawn anew, from the front of that house when there is one. The same draft when nothing is wrong. */
+export function outOfRoom(draft,id,library){
+  const designs=draft.stickDesigns,model=designs?.models?.find(m=>m.id===id);if(!roomedIn(model))return draft;
+  const {homes}=shelf(library),pick=designs.picks?.[id]??{},{same:_same,change:_change,...kept}=pick,front=frontOf(homes,places(library).find(i=>i.name===pick.saved));
+  return {...draft,stickDesigns:{...designs,picks:{...designs.picks,[id]:{...kept,saved:front?.name??'',...(front?{change:true}:{})}},models:designs.models.filter(m=>m!==model)}};
+}
 const lookOf=item=>{const view=item.design.views?.[0];return {colours:coloursOf(item.design.shapes).slice(0,5),...(view?{things:view.items.map(i=>i.name).slice(0,18)}:{})};};
 /** Something to choose from for these things of the story. */
 export const canPick=(library,ids)=>ids.some(id=>library.some(i=>i.kind===(id.startsWith('place-')?'location':'object')));
@@ -51,7 +61,7 @@ export function pickPrompt(draft,targets,library,{instruction='',language=''}={}
     'First find the households: places of the story that belong to the same home, such as its front, sala, kitchen, table corner and bedroom, share one entry in homes, with a short name of whose home it is. For each home choose house, the saved house that comes closest to it in kind, wealth and surroundings, and fit: as-is when the saved house could be this very home as it is drawn, so its kind, material, state and main colours do not contradict the story; changed when the home is another one or looks different, such as other walls, another roof or a richer or poorer family. The house is none only when no saved house could be rebuilt into it, such as a flat in a tower or a mansion.',
     'Two homes of the story never look the same: when both come closest to one saved house, only the one the story shows most may be as-is and the other is changed.',
     'paint gives the colours of a changed home as #rrggbb: wall, trim (posts, frames and edges), ceiling, beam, floor and roof (seen from outside). They suit the description, the story and each other, look like real paint, wood, bamboo, cement or metal in daylight, and wall, floor and roof are clearly different from the saved house. For an as-is home or none give the same keys with empty strings.',
-    'In places, home repeats the name of its home, or is empty for a place that is no part of a home. saved is the exact name of the saved drawing: for a home it is the room of the chosen house that this place is, its front for a yard, a porch or the street before it, and the room that comes closest when the house has no such room; different places of one home take different rooms where they can. For a place that is no part of a home, saved is a saved drawing only if it shows that very kind of place, for example the inside of a jeepney or a karinderya; its front is for scenes before it, and two different places never take the same one; for an office, a hospital, a shop, a street or a field that is not saved it is none. Never use a room of a house for a place that is not in a home.',
+    'In places, home repeats the name of its home, or is empty for a place that is no part of a home. saved is the exact name of the saved drawing: for a home it is the room of the chosen house that this place is, always its front for a yard, a doorway, a porch, a bench outside or the street before it, never a room, and the room that comes closest when the house has no such room; different places of one home take different rooms where they can. For a place that is no part of a home, saved is a saved drawing only if it shows that very kind of place, for example the inside of a jeepney or a karinderya; its front is for scenes before it, and two different places never take the same one; for an office, a hospital, a shop, a street or a field that is not saved it is none. Never use a room of a house for a place that is not in a home.',
     things.length?'In objects, saved is a saved thing only when the object of the story is that very thing, in kind, shape and colour; otherwise none.':'objects: saved is none.',
     before.length?'before lists what was already decided in this story: a home in it keeps its house, fit and paint, and another home gets a different one.':'',
     language&&language!=='English'?`The story is told in ${language}.`:'',
@@ -83,7 +93,7 @@ export function compilePick(raw,draft,targets,library,notes=[]){
   for(const t of targets){
     const row=[...(Array.isArray(answer.places)?answer.places:[]),...(Array.isArray(answer.objects)?answer.objects:[])].find(p=>p?.id===t.id);
     if(t.use!=='place'){const item=library.find(i=>i.kind==='object'&&i.name===row?.saved);picks[t.id]={saved:item?.name??''};if(item)copies.push({...item.design,id:t.id,name:t.name});continue;}
-    const own=known.get(row?.home?.trim()),item=places(library).find(i=>i.name===row?.saved),room=homes.find(h=>h.rooms.some(r=>r.saved===item?.name));
+    const own=known.get(row?.home?.trim()),asked=places(library).find(i=>i.name===row?.saved),item=isOutdoors(t.name)&&walled(asked)?frontOf(homes,asked):asked,room=homes.find(h=>h.rooms.some(r=>r.saved===item?.name));
     // A room of a house is only for a home that has that house; a home without one is drawn new, in its own colours.
     let fits=!!item&&(own?!!room&&own.house===room:!room||item.name===room.house),home=own?row.home.trim().slice(0,100):'',key=keyOf(home,item?.name),first=fits?rooms.get(key):undefined;
     // Two places that are no home never look the same: the second one is drawn new.

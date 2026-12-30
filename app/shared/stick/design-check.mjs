@@ -12,6 +12,8 @@ const inside=({type,points:p},x,y)=>{
 };
 const reach=(shapes,want)=>shapes.map(boxOf).filter(want);
 
+/** A yard or a street that is drawn with the walls and the ceiling of a room. */
+export const roomedIn=design=>isOutdoors(design?.name)&&!!design.views?.some(v=>v.walls?.length);
 export function designProblems(design,kind,{hair=''}={}){
   const out=[];
   if(!design)return out;
@@ -27,6 +29,7 @@ export function designProblems(design,kind,{hair=''}={}){
       else if(legs.length&&y2>2.1)out.push('A table is too high for the people beside it.');
     }
   }
+  if(kind==='place'&&roomedIn(design))out.push('It is outdoors, but drawn as a room with walls and a roof.');
   if(kind==='object'){
     const all=reach([...design.shapes,...(design.parts??[]).flatMap(p=>p.shapes.filter(()=>p.pivot[1]<1).map(s=>({...s,points:s.points.map((n,i)=>n+(s.type==='ellipse'&&i>1?0:p.pivot[i%2]))})))],()=>true);
     const w=Math.max(...all.map(b=>b[2]))-Math.min(...all.map(b=>b[0])),low=Math.min(...all.map(b=>b[1])),h=Math.max(...all.map(b=>b[3]))-low;

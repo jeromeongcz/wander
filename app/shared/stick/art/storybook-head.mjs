@@ -87,7 +87,16 @@ export function feelings(pose){
   const g=pose.gesture,v=k=>g[k]??0,laugh=v('laugh'),wide=v('surprised'),angry=v('angry'),cry=v('cry'),worried=v('worried'),confused=v('confused'),tired=v('tired'),proud=v('proud');
   return {laugh,wide,angry,cry,worried,confused,tired,proud,afraid:clamp(v('fear')-.9*wide),sad:clamp(v('sad')-.8*angry-cry-.25*confused-.4*worried-.25*tired),merry:clamp(v('smile')-laugh-.6*proud)};
 }
-function mouthNow(look,pose,f){
+/** A mouth at rest: how its corners go. Without a mood it is the friendly one. */
+const RESTS={warm:-.035,calm:.004,confused:.008,fear:.02,worried:.022,angry:.024,sad:.04};
+const restingMouth=r=>r?mix(RESTS[r.from]??0,RESTS[r.to]??0,r.p):RESTS.warm;
+/** The brows and eyes of the mood, under whatever is felt more. */
+function inMood(f,r){
+  if(!r?.on)return f;
+  const out={...f},add=(mood,w)=>{const k=mood==='fear'?'afraid':mood;if(k in out)out[k]=Math.max(out[k],.55*w*r.on);};
+  add(r.from,1-r.p);add(r.to,r.from===r.to?1:r.p);return out;
+}
+function mouthNow(look,pose,f,felt=f){
   const dot=HEADS[kindOf(look)].dot,SHAPES=dot?ATLAS:MOUTHS;
   const t=pose.t,shown=pose.gesture.mouth,corner=-.075*f.merry-.1*f.laugh+.07*f.sad+.09*f.cry+.05*f.afraid+.07*f.angry+.03*f.worried,held=Math.max(.55*f.wide,f.laugh,.2*f.cry),
     // A laugh, a cry or a fright without words holds the mouth in its own shape.
@@ -95,11 +104,16 @@ function mouthNow(look,pose,f){
   if(shown||talk>.065){
     // Without the words the mouth goes from one shape to the next, a new one eight times a second.
     const seq=['A','E','M','O','L','S','A','M','E','L','O','F'],u=t*8+(pose.actor.seed??1)*3.1,i=Math.floor(u),pick=k=>SHAPES[seq[((k*7+(k>>2)*5)%12+12)%12]],q=shown?blendMouth(SHAPES[shown.a]??SHAPES.rest,SHAPES[shown.b]??SHAPES.rest,shown.p):blendMouth(pick(i),pick(i+1),clamp((u-i-.55)/.45)),loud=shown?1:.55+.6*clamp(talk);
+    const rest=pose.gesture.resting,down=clamp(Math.max(f.sad,f.worried,f.angry,f.afraid,f.cry)*4-.6)*clamp(1-2*f.merry),plain=rest&&!f.merry?rest.p>.5?rest.to!=='warm':rest.from!=='warm':false;
+    // Wide open with all teeth is a grin: whoever is down, or just calm, speaks with a smaller mouth, and the corners of the first hang.
+    if((down>.5||plain)&&!(q.round>.5))return {...q,w:q.w*.8,d:q.d*loud,...(down>.5?{flat:1}:{}),teeth:Math.min(q.teeth??0,.6),k:.02,line:q.d*loud<.045};
     return {...q,d:q.d*loud,k:corner*.7-(q.round>.5?0:.02),line:q.d*loud<.045};
   }
-  const best=[['laugh',f.laugh],['cry',f.cry],['afraid',f.afraid],['wide',f.wide],['angry',f.angry],['worried',f.worried],['confused',f.confused],['tired',f.tired],['merry',f.merry-.4],['sad',f.sad],['proud',f.proud]].reduce((a,b)=>b[1]>a[1]?b:a,['none',.3])[0],s=v=>clamp(v*1.15);
+  const best=[['laugh',felt.laugh],['cry',felt.cry],['afraid',felt.afraid],['wide',felt.wide],['angry',felt.angry],['worried',felt.worried],['confused',felt.confused],['tired',felt.tired],['merry',felt.merry-.4],['sad',felt.sad],['proud',felt.proud]].reduce((a,b)=>b[1]>a[1]?b:a,['none',.3])[0],s=v=>clamp(v*1.15);
+  // A smile that stays is seen on the friendly mouth.
+  const rest=mix(restingMouth(pose.gesture.resting),RESTS.warm,clamp(felt.merry*2.5));
   // The mouth of a feeling opens with it.
-  if(dot){const m=FELT[best],on=s(f[best]??1);return {...m,d:m.d*on};}
+  if(dot){const m=FELT[best],on=s(felt[best]??1);return {...m,d:m.d*on,...(best==='none'?{k:rest}:{})};}
   if(best==='laugh')return {w:.37,d:.4*s(f.laugh),k:-.12,teeth:.75,tongue:1};
   if(best==='merry')return {w:.35,d:.31*s(f.merry),k:-.1,teeth:.8,tongue:1};
   if(best==='cry')return {w:.3,d:.36*s(f.cry)*(.9+.1*Math.sin(t*9)),flat:1,teeth:.5,tongue:1};
@@ -110,7 +124,7 @@ function mouthNow(look,pose,f){
   if(best==='confused')return {w:.13,d:.12*s(f.confused),flat:1,teeth:.8,skew:.045};
   // Somebody sleepy yawns now and then.
   if(best==='tired'){const y=clamp(Math.sin(t*1.5+(pose.actor.seed??1))*3-.6);if(y>.15)return {w:.115,d:.29*y,k:0,round:1};return {w:.17,d:0,k:.01,line:1};}
-  return {w:.2,d:0,k:best==='sad'?.06*f.sad:-.035-.05*f.merry-.03*f.proud,line:1};
+  return {w:.2,d:0,k:best==='sad'?.06*f.sad:rest-.05*f.merry-.03*f.proud,line:1};
 }
 function mouthShape(q,look,x,y,side){
   const own=KIN[kindOf(look)],dot=HEADS[own.who].dot;if(dot){const v=148/own.u;q={...q,w:q.w*v,d:q.d*v,...(q.k===undefined?{}:{k:q.k*v})};}
@@ -180,7 +194,7 @@ const hairFill=c=>L(-.7,-1.2,.7,.9,[0,light(c,.2)],[.4,c],[1,dark(c,.35)]),thick
 
 /** The head as somebody looks now, around the middle of the eyes: `back` is behind the neck and the body, `front` over them. */
 export function storybookHead(look,pose,behind){
-  const kin=kinOf(look),S=look.skin,f=feelings(pose),d=pose.face<0?-1:1,sway=-.08*pose.stride-.03*Math.sin(pose.t*2.1+(pose.actor.seed??1)),q=mouthNow(look,pose,f),beard=look.beard,mine=own(look),strand=blend(look.hair,look.old?'#ffffff':'#a8683a',.4);
+  const kin=kinOf(look),S=look.skin,felt=feelings(pose),f=inMood(felt,pose.gesture.resting),d=pose.face<0?-1:1,sway=-.08*pose.stride-.03*Math.sin(pose.t*2.1+(pose.actor.seed??1)),q=mouthNow(look,pose,f,felt),beard=look.beard,mine=own(look),strand=blend(look.hair,look.old?'#ffffff':'#a8683a',.4);
   if(pose.profile??(!behind&&pose.stride>.35&&!pose.lying)){
     // From the side: the head of the rig for that side, with a face that is drawn looking right and turned round for the other way.
     const h=rigHead(look,kin,d>0?'right':'left'),turned=g=>({m:[d,0,0,1,0,0],g}),near=mine||ragged.has(look.cut),other=near?null:sideHair(look,kin,sway),[ex,ey]=kin.side.eye,[mx,my]=kin.side.mouth;

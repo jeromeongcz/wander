@@ -31,14 +31,17 @@ export const checkLines=[
   {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
   {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
 ] as const;
-type Framed={focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[];actors?:{id:string;x:number;view?:string}[]};
-/** Other ways to show a shot whose main face is out of the picture or behind something, the smallest change first: aim at them, step back, then make what stands around smaller. */
+type Framed={objects?:{id:string;x:number;depth?:number;riders?:{actor:string}[]}[];focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[];actors?:{id:string;x:number;depth?:number;view?:string}[]};
+/** Other ways to show a shot whose main face is out of the picture or behind something, the smallest change first: put a vehicle behind them, aim at them, step back, then make what stands around smaller. */
 export function reframes<T extends Framed>(stage:T,main:string):T[]{
   const plain=(stage.actions??[]).map(({shot:_shot,camera:_camera,...action})=>action);
   // Somebody seen from behind goes to the side of the group before anything else is tried.
   const actors=stage.actors??[],behind=actors.filter(a=>a.view==='back'&&a.id!==main),faces=actors.filter(a=>a.view!=='back'),middle=faces.reduce((n,a)=>n+a.x,0)/(faces.length||1);
   const aside=behind.length&&faces.length?[{...stage,actors:actors.map(a=>behind.includes(a)?{...a,x:Math.max(-5,Math.min(5,(a.x<middle?Math.min(...faces.map(q=>q.x))-1.8:Math.max(...faces.map(q=>q.x))+1.8)))}:a)}]:[];
-  const views=[...aside,{...stage,focus:main},...['medium','wide'].map(shot=>({...stage,focus:main,shot,camera:'static',actions:plain}))] as T[];
+  // A vehicle in front of them goes behind them, with whoever rides it.
+  const far=actors.find(a=>a.id===main)?.depth??0,near=(stage.objects??[]).filter(o=>(o.depth??0)<=far&&!o.riders?.some(r=>r.actor===main)),aboard=near.flatMap(o=>(o.riders??[]).map(r=>r.actor));
+  const behindThem=near.length?[{...stage,objects:stage.objects!.map(o=>near.includes(o)?{...o,depth:Math.min(6,far+1.5)}:o),actors:actors.map(a=>aboard.includes(a.id)?{...a,depth:Math.min(6,far+1.5)}:a)}]:[];
+  const views=[...behindThem,...aside,{...stage,focus:main},...['medium','wide'].map(shot=>({...stage,focus:main,shot,camera:'static',actions:plain}))] as T[];
   return stage.props?.length?[...views,...views.map(v=>({...v,props:v.props!.map(p=>({...p,scale:(p.scale??1)*.55}))}))]:views;
 }
 export type LineId=typeof checkLines[number]['id'];

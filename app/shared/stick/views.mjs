@@ -82,8 +82,12 @@ export function fitted(view){
   const size=useOf(view).people?.size??view.people,items=view.items.map(grounded),own=size===view.people&&items.every((i,n)=>i===view.items[n]);
   sizes.set(view,own?view:{...view,people:size,items,use:useOf(view)});return sizes.get(view);
 }
-/** A table stands where its legs do. One that was planned well behind them would show people in front of its top, as if they stood on it. */
+/** What lies flat on the ground, by the first thing its name says: “Concrete street”, not “Street lamp” or “Tree over the yard”. */
+const FLAT=/^(?:[\w'-]+ ){0,3}(?:floor|mat|rug|carpet|banig|sahig|yard|bakuran|street|road|kalsada|kalye|path|pathway|walkway|sidewalk|bangketa|pavement|driveway|lawn|damuhan|ground|soil|court|plaza)$/i;
+export const liesFlat=item=>item.on==='floor'&&!item.top&&!item.lie&&item.kind!=='furniture'&&FLAT.test(item.name.split(/,|:| (?:of|with|and|in|at|on|over|under|by|beside|near|outside|behind|sa|ng|na) /i)[0].trim());
+/** A table stands where its legs do. One that was planned well behind them would show people in front of its top, as if they stood on it. The ground begins at its far edge: planned at the near one it would cover everybody who stands on it. */
 function grounded(item){
+  if(liesFlat(item)){const far=Math.max(...item.shapes.map(s=>boxOf(s)[3]));return item.base<far?{...item,base:far}:item;}
   if(!item.top||!(item.base>-Infinity))return item;
   const boxes=item.shapes.map(boxOf),wide=boxes.reduce((a,b)=>(b[2]-b[0])*(b[3]-b[1])>(a[2]-a[0])*(a[3]-a[1])?b:a);
   const feet=item.shapes.flatMap(({type,points:p},i)=>{const [x1,y1,x2,y2]=boxes[i];return ['rect','line'].includes(type)&&p.length===4&&y2-y1>.4&&x2-x1<.3*(y2-y1)&&y1<wide[1]?[y1]:[];}),far=Math.max(...feet);
