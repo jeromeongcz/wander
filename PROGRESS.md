@@ -1,3 +1,8 @@
+## 2026-12-30: A passed video is not checked again (merged 2026-12-30)
+
+- Check video no longer goes through every shot again when the video already passed as it is now, such as after Create with AI or on another device. Check again still does.
+- tests/browser-video-check.mjs already fails on main at its first check; not fixed here.
+
 ## 2026-12-30: Continue carries on (merged 2026-12-30)
 
 - Continue on a stopped or paused video goes straight on, without asking again.

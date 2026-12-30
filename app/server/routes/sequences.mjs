@@ -47,7 +47,7 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
   const tagRoute=idRoute('assets','/music').exec(p);
   if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
   const videoCheck=idRoute('projects','/video-check').exec(p);
-  if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.videoCheck.kept(videoCheck[1])});
+  if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.videoCheck.kept(videoCheck[1]),passed:autopilot.videoCheck.passed(videoCheck[1])});
   if(videoCheck&&method==='POST'){
     const b=await jsonBody(req);if(b?.passed===undefined)return reply(res,200,{kept:autopilot.videoCheck.keep(videoCheck[1],b?.kept)});
     autopilot.videoCheck.pass(videoCheck[1],b.passed);return reply(res,200,{passed:true});
