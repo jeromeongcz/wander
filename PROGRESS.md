@@ -1,3 +1,7 @@
+## 2026-12-30: Restart no longer crashes while closing the old server (merged 2026-12-30)
+
+- npm start stopped with an error when Windows could not close one of the old server's helpers, even though the server itself was stopped. It now says so and carries on, and still stops if the port stays taken.
+
 ## 2026-12-30: A passed video is not checked again (merged 2026-12-30)
 
 - Check video no longer goes through every shot again when the video already passed as it is now, such as after Create with AI or on another device. Check again still does.
