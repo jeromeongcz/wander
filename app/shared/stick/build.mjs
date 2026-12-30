@@ -40,6 +40,7 @@ import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
 import {viewOf} from './views.mjs';
+import {countedThings} from './counted.mjs';
 import {buildMatched} from './matched.mjs';
 import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
@@ -176,7 +177,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:stage.focus,refocus:stage.refocus,book:isBook(style),environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(id=>id&&!(calls.get(id)?.side<0))};
   scene.lines=linesOf({...scene,cues});
-  let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked));
+  let things=countedThings(resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked)));
   // A phone seen from behind, or with a dark screen, is a design of its own from here on. So is the one phone somebody holds out of several.
   for(const [i,p] of things.props.entries()){
     const model=things.models.find(m=>m.id===p.model),who=p.holder??actions.find(a=>a.kind==='pickup'&&a.object===p.asked)?.subject,seen=withPeople(phoneSide(who?onePhone(model,designs.cast?.indexOf(who)):model,p.side),{...p,model:p.asked},stage,designs,style,t,seconds,cues);if(seen===model)continue;
@@ -205,7 +206,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // Whatever is left out keeps its place in the list, since the shot's own props are read beside it.
   if(laid)things={...things,models:laid.models,props:laid.props.map((p,i)=>p??{...things.props[i],model:''})};
   // A table something is put down on stands there from the start, and does not go when the last thing on it is taken.
-  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=lies||painted&&indoors&&surface&&!small?{...frontTable(actors.filter(a=>!a.riding),resting),...bare&&{top:diningTop},look}:null;
+  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=(lies||painted&&indoors&&surface&&!small)&&!surface?{...frontTable(actors.filter(a=>!a.riding),resting),...bare&&{top:diningTop},look}:null;
   // A small table is as wide as what lies on it.
   if(table&&small)Object.assign(table,resting.length?{lo:Math.min(...resting.map(t=>t.lo))-.1,hi:Math.max(...resting.map(t=>t.hi))+.1}:{lo:-1.4,hi:1.4});
   if(table&&figures){table.lo=Math.max(table.lo,-3.7);table.hi=Math.min(table.hi,3.7);}
