@@ -7,6 +7,7 @@ import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {tablesOf} from '../../shared/stick/tables.mjs';
 import {cinematic,drawsPeople,isPainted} from '../../shared/stick/build.mjs';
 import {resolveInserts,resolveProps} from '../../shared/stick/props.mjs';
+import {inSisterRoom} from './sister-room.mjs';
 import {visibleMaskRange} from './mask-timing.mjs';
 import {fullFrameCompositionIssue,hasBackgroundCoverage,sequenceCameraCapability} from '../../shared/production-capabilities.ts';
 import {effectKind} from '../../shared/sequence-readiness.ts';
@@ -25,7 +26,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null,castNotes={}}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null,castNotes={},roomOf=()=>null}={}){
   // The drawings are only read here. They are most of a long plan, and this runs once for every shot, so they are not copied.
   const {stickDesigns,...plain}=draft,source={...structuredClone(plain),stickDesigns};
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
@@ -192,7 +193,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       actors=new Set([...(stage.actors??[]).map(a=>a.id),...(stage.props??[]).filter(p=>p.side==='video').flatMap(p=>Object.values(onVideo(p,stage.actors,cast,stage.actions)))]),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
+    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

@@ -6,7 +6,7 @@ export const boxOf=({type,points:p})=>{
   const xs=p.filter((_,i)=>i%2===0),ys=p.filter((_,i)=>i%2===1);
   return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
 };
-const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by)).toString(16).padStart(2,'0')).join('');
+export const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by)).toString(16).padStart(2,'0')).join('');
 const rect=(color,x1,y1,x2,y2)=>({type:'rect',color,points:[x1,y1,x2,y2],width:0,glow:false});
 const oval=(color,x,y,rx,ry,glow=false)=>({type:'ellipse',color,points:[x,y,rx,ry],width:0,glow});
 const line=(color,width,...points)=>({type:'line',color,points,width,glow:false});

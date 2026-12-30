@@ -1,3 +1,23 @@
+## 2026-12-30: A baby and a toddler for Cinematic Cartoon 3D (merged 2026-12-30)
+
+- Two people after the sheets of the user, drawn as shapes in four views: a baby wrapped in a blue blanket, and a barefoot toddler in yellow dungarees. Next to a boy (0.75) the toddler is 0.6 and the baby 0.45 of a grown-up's scale.
+- A story gives them by age (under one year, one to three years) or by words such as newborn, baby, sanggol, toddler and paslit. Other clothes or another blanket colour of the story win; a cap on a baby is not drawn. By hand they are "Cinematic baby" and "Cinematic toddler" in Assets.
+- A baby has no arms and legs: beside a grown-up with free hands, standing or sitting, it is carried, asleep, in the new drawing; alone it stands as a bundle. A close-up of either is aimed at the face, which is lower than that of others.
+- Storybook Cartoon 3D and the 2D styles draw an ordinary child instead.
+- The joint check of the toddler still reports up to 2 outline points under the seat while sitting; the outline the app draws around a person covers them. The baby has no joints to check. No video was exported.
+
+## 2026-12-30: Nobody and nothing stays in front of a face (merged 2026-12-30)
+
+- Where the floor of a reference is narrow, people stand nearer to us and spread over the whole width instead of in one spot. Places the plan chose may be moved a little when a face is covered; places set by hand stay.
+- People also step out from behind a gate, a tree or another thing of the place, and all moments the check looks at are looked at while they are arranged.
+- A ladder is at most as high as a roof and stands behind everybody. Hats come off in bed, blankets held up stay below the mouth, and the head of a short person lies on the pillow.
+- Whoever falls to the ground outside lies in front of the others and above the captions. Two people who each hug the other now step together.
+- Whoever lies in bed in a building of which the story has only the front is now in the saved room with a bed of that same building: "Clinic: Street front" leads to "Clinic: Check-up room". The place in the story itself is not changed.
+- A baby (somebody planned very small, beside a grown-up who stands with free hands) is carried in both arms, in a blanket. Shots drawn without a reference keep the old drawing.
+- On a bed seen from its foot end people have their real size and a blanket that falls towards us. Nobody turns round in bed to look at somebody, and no wide skirt sticks out of the blanket.
+- The check no longer counts long hair, shoulders under a blanket or lamp light as something that covers a face.
+- Not part of this: small remarks of the AI still stop a video, and it may change only 8 shots at a time. No video was exported.
+
 ## 2026-12-30: Project filters fit a phone and tell every state (merged 2026-12-30)
 
 - The tabs of Projects are now Running, Continue, Review, Drafts, Finished and All, each with its number of videos in a colour of its own. The numbers follow the name and date filters. "In progress" is gone: it is split into Running, Continue and Drafts.

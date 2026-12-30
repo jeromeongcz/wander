@@ -11,8 +11,8 @@ import {bedsideOf} from './natural.mjs';
 
 /** A grown-up on the flat stage is this tall, so this is what turns stage units into picture units. */
 export const ADULT=4.5;
-/** From the middle of the head to the feet of a grown-up who lies down. */
-const LYING=3.5;
+/** From the middle of the head to the feet of a grown-up who lies down, and to the hips. */
+const LYING=3.5,TRUNK=1.75;
 export const wallSides=['left','back','right'],itemKinds=['furniture','door','window','decor'],hangs=['left','back','right','ceiling','floor'];
 const wallFinishes=['boards','plaster','amakan'],ceilingFinishes=['beams','plain'],floorFinishes=['cement','boards','tiles'];
 const list=(v,max=1e3)=>Array.isArray(v)?v.slice(0,max):[],num=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):fallback;
@@ -73,6 +73,8 @@ export function viewOf(stage,designs){
   const views=designs?.models?.find(m=>m.id===stage.place)?.views??[];
   const view=(asked.view?views.find(v=>v.id===asked.view):views[0])??null;return view&&withChairs(stage,fitted(view));
 }
+/** Whether somebody lies down indoors while the view only shows the building from outside: a bed does not stand in the street. Not once people were given places in that view. */
+export const bedOutside=(stage,view)=>!view.walls.length&&stage.environment==='room'&&!Object.keys(stage.matchView?.at??{}).length&&!view.items.some(i=>i.lie)&&(stage.actions??[]).some(a=>a.kind==='lie');
 /** The view with people as large as its seats ask for: the same everywhere in it, sitting or standing. */
 const sizes=new WeakMap();
 export function fitted(view){
@@ -115,8 +117,10 @@ export function bedsOf(stage,view){
   const beds=view.items.filter(i=>i.lie),out=new Map();
   for(const id of new Set((stage.actions??[]).filter(a=>a.kind==='lie').map(a=>a.subject))){
     const actor=(stage.actors??[]).find(a=>a.id===id);if(!actor||stage.matchView?.at?.[id]||!beds.length)continue;
-    const {base,lie:{head,feet,top,cover,stripe=cover}}=beds.shift(),face=feet[0]>=head[0]?1:-1,[dx,dy]=[feet[0]-head[0],feet[1]-head[1]];
-    out.set(id,{x:head[0],y:head[1],k:Math.hypot(dx,dy)/LYING,turn:Math.atan2(dy*face,dx*face),face,base,head,feet,top,cover,stripe,from:[(top[0][0]+top[1][0])/2,base-.1]});
+    const {base,lie:{head,feet,top,cover,stripe=cover}}=beds.shift(),face=feet[0]>=head[0]?1:-1,[dx,dy]=[feet[0]-head[0],feet[1]-head[1]],long=Math.hypot(dx,dy),near=sizeAt(view,base);
+    // A bed seen from its foot end is short in the picture: the legs are out of sight under the blanket, so nobody has to be tiny to fit.
+    const short=long<.5*LYING*near;
+    out.set(id,{x:head[0],y:head[1],k:short?Math.min(.8*near,long/TRUNK):long/LYING,short,turn:Math.atan2(dy*face,dx*face),face,base,head,feet,top,cover,stripe,from:[(top[0][0]+top[1][0])/2,base-.1]});
   }
   return out;
 }
@@ -155,8 +159,10 @@ export function standsOf(stage,view,seconds=0){
   seat(sitting,chairs);
   // Nobody is placed right in front of somebody who sits, or of the face of somebody in bed, while there is another place.
   const used=[...chairs.slice(0,sitting.length),...[...seated.taken.values()].map(p=>({x:p.x,y:p.floor}))],hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))||[...asleep.values()].some(b=>Math.abs(b.x-s.x)<sizeAt(view,s.y)+.6*b.k)?1:0;
+  // In a room somebody lies in a bed, elsewhere on the ground.
+  const grounded=p=>stage.environment!=='room'&&actions.some(m=>m.subject===p.id&&m.kind==='lie');
   const standing=teams.filter(t=>!sitting.includes(t)),named=view.spots.filter(s=>!s.sit),clear=named.filter(s=>!hides(s));
-  if(stage.matchView?.follow&&!used.length)lineUp(view,standing,out);
+  if(stage.matchView?.follow&&!used.length)lineUp(view,standing,out,people.some(grounded)?.9:.15);
   else seat(standing,used.length&&standing.length>clear.length?roomFor(view,standing.length,named,used):named.sort((a,b)=>hides(a)-hides(b)));
   for(const p of people)if(saved[p.id]){const {x,y}=saved[p.id],chair=p.sits&&chairs.some(s=>Math.hypot(s.x-x,s.y-y)<.6);out.set(p.id,{x,y,from:p.from,...(chair?{seated:true}:{})});}
   const table=stage.matchView?.follow&&worktop(view);
@@ -167,20 +173,32 @@ export function standsOf(stage,view,seconds=0){
     if(to.some((q,i)=>i&&q.x-to[i-1].x<1.05*k))to.forEach((q,i)=>{q.x=table.lo+(table.hi-table.lo)*(to.length>1?i/(to.length-1):.5);});
     beside.forEach((p,i)=>out.set(p.id,to[i]));
   }
+  // Whoever ends up on the ground lies in front of the feet of the others, not behind them.
+  for(const p of people)if(out.size>1&&!saved[p.id]&&grounded(p)){const y=Math.min(...[...out].filter(([id])=>id!==p.id).map(([,s])=>s.y)),own=out.get(p.id);if(own.y>=y)own.y=Math.max(Math.min(.2,y)-.02,y-.3*sizeAt(view,y));}
   // Whoever comes nearer or walks away is as far as their place says while they stay there.
   if(stage.matchView?.follow)for(const a of actors)if(out.has(a.id)&&!saved[a.id]&&!visits.has(a.id))out.get(a.id).since=rest(a)[2];
   return out;
 }
 /** Everybody on the named places when they fit there; else side by side over the whole width, every second one a step back, so nobody is cut off or hidden. */
-function lineUp(view,teams,out){
+function lineUp(view,teams,out,nearest){
   const half=5*view.aspect,free=freeFloor(view),named=view.spots.filter(s=>!s.sit).slice(0,teams.length).sort((a,b)=>a.x-b.x),own=[...teams].sort((a,b)=>a.from-b.from);
   const put=spots=>own.flatMap((team,i)=>team.all.map(p=>{const k=sizeAt(view,spots[i].y);return {id:p.id,x:spots[i].x+(p.from-team.from)*k,y:spots[i].y,k,from:p.from,team:i};}));
   const fits=all=>all.every(p=>Math.abs(p.x)<=half-.6*p.k&&all.every(q=>q.team===p.team||Math.abs(q.x-p.x)>=.5*(p.k+q.k)));
   let all=named.length===own.length?put(named):null;
   if(!all||!fits(all)){
-    const line=lineOf(view),k=sizeAt(view,line),wide=own.map(t=>1+(Math.max(...t.all.map(p=>p.from))-Math.min(...t.all.map(p=>p.from)))),sum=wide.reduce((n,v)=>n+v,0),room=2*half-.3;let at=-room/2;
-    all=put(own.map((t,i)=>{const x=at+room*wide[i]/sum/2;at+=room*wide[i]/sum;const back=[.9,.7,.5,.3].map(d=>line+d*k).find(y=>free(x,y,.2));return {x,y:own.length>2&&i%2?back??line-.5*k:line};}));
+    const wide=own.map(t=>1+(Math.max(...t.all.map(p=>p.from))-Math.min(...t.all.map(p=>p.from)))),sum=wide.reduce((n,v)=>n+v,0);
+    // Where the floor is too narrow for everybody, they stand nearer to us, on the first row with room for all of them, but not nearer than `nearest`: somebody lying in front of them needs room above the captions.
+    const rowAt=y=>{const f=floorAt(view,y),k=sizeAt(view,y),lo=Math.max(f.lo+.3*k,.15-half),hi=Math.min(f.hi-.3*k,half-.15);return {y,k,lo,room:hi-lo,each:(hi-lo)/sum/k};},middle=lineOf(view),rows=[rowAt(middle)],near=nearest>.15?nearest:Math.min(.15,...view.spots.map(s=>s.y));
+    for(let y=middle-.15;y>=near;y-=.15)rows.push(rowAt(y));
+    // Where everybody stands on the floor when they share the whole width, they do.
+    const whole={...rows[0],lo:.15-half,room:2*half-.3},f0=floorAt(view,middle);let edge=whole.lo;const dry=wide.every(n=>{const x=edge+whole.room*n/sum/2;edge+=whole.room*n/sum;return x>=f0.lo&&x<=f0.hi;});
+    const row=dry?whole:rows.find(r=>r.each>=1.25)??rows.reduce((a,b)=>b.each>a.each+1e-9?b:a),{y:line,k,room}=row;let at=row.lo;
+    // Where even that row is tight, the outer ones stand at its very ends, still whole in the picture.
+    const f=floorAt(view,line),left=Math.max(f.lo+.3*k,.55*k-half),right=Math.min(f.hi-.3*k,half-.55*k),ends=!dry&&row.each<.95&&own.length>1&&right-left>room*(1-1/own.length);
+    all=put(own.map((t,i)=>{const x=ends?left+(right-left)*i/(own.length-1):at+room*wide[i]/sum/2;at+=room*wide[i]/sum;const back=[.9,.7,.5,.3].map(d=>line+d*k).find(y=>free(x,y,.2));return {x,y:own.length>2&&i%2?back??(dry||row===rows[0]?line-.5*k:Math.max(near,line-.5*k)):line};}));
   }
+  // People who touch stay as far apart as they are, and all of them inside the picture.
+  for(const i of own.keys()){const mine=all.filter(p=>p.team===i),lo=Math.min(...mine.map(p=>p.x-.6*p.k))+half,hi=half-Math.max(...mine.map(p=>p.x+.6*p.k)),by=mine.length>1&&lo+hi>=0?Math.max(0,-lo)-Math.max(0,-hi):0;for(const p of mine)p.x+=by;}
   for(const {id,x,y,from} of all)out.set(id,{x,y,from});
 }
 /** Tells whether somebody can stand here: on the floor and not in the furniture. */

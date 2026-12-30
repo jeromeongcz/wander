@@ -131,7 +131,9 @@ function meet(actions,action,actors){
 /** `types` are the body types of the characters; animals keep the speed they were given. */
 export function naturalMoves(stage,types={},seconds=Infinity){
   const planned=stage.actions??[],riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor))),actors=(stage.actors??[]).filter(a=>!riders.has(a.id)).map(a=>({...a,scale:a.scale||1}));
-  let actions=settled(stage,planned);
+  // Two people who each hug the other are one hug; counted twice, each would wait for the other and neither would step closer.
+  const mutual=(a,i)=>['hug','holdhands'].includes(a.kind)&&planned.slice(0,i).some(b=>b.kind===a.kind&&b.subject===a.with&&b.with===a.subject&&a.start<end(b)&&b.start<end(a));
+  let actions=settled(stage,planned.some(mutual)?planned.filter((a,i)=>!mutual(a,i)):planned);
   for(const actor of actors)actions=standFirst(actions,actor);
   const people=actors.filter(a=>(types[a.id]??'human')==='human');
   for(const actor of people)actions=unhurried(actions,actor,seconds);

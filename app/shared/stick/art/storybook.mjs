@@ -9,11 +9,11 @@ import {storybookHead,headUnits,mouthOf} from './storybook-head.mjs';
 import {FAMILY,apron,armParts,busyHand,foot,restingHand,legParts,neck,pelvis,skirt,skirtSpan,torso,waistOf} from '../bookrig/family.mjs';
 import {eyesOver,HEADS,sidePoint} from '../bookrig/heads.mjs';
 import {crease,form} from '../bookrig/shapes.mjs';
-import {kindOf} from '../bookrig/people.mjs';
+import {kindOf,people} from '../bookrig/people.mjs';
 
 const INK='#1b0f0a',n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
 /** Units of the rig to one of the scene. A child is drawn at .75 of an adult. The boy and the little girl are equally tall, .65 of their grandmother. */
-const UNIT=id=>['child','girl','cineboy','cinegirl'].includes(id)?257.1:244.5,GROUND=.165;
+const UNIT=id=>['child','girl','cineboy','cinegirl','cinetoddler','cinebaby'].includes(id)?257.1:244.5,GROUND=.165;
 /** How far the hips are over the knees of somebody who sits. */
 const LAP={father:40,mother:36,child:30};
 const measures=Object.fromEntries(Object.entries(FAMILY).map(([id,p])=>{
@@ -34,7 +34,7 @@ function dressed(look){
   return {...p,r,bare:p.bare.map(v=>v*wide),pants:p.pants.map(v=>v*wide),garment:top,lower:top==='dress'?'dress':look.lower,sleeve:look.long||top==='coat'?'long':top==='shirt'&&!p.id?'rolled':'short',
     top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&!p.id&&topColor==='#7d7f8c'?p.cuff:undefined,
     // The light edge of the sleeves belongs to the shirt of the sheet, the apron to a blouse with a skirt.
-    trim:p.trim?.color&&topColor!==p.top?undefined:p.trim,apron:top==='shirt'&&look.lower==='skirt'?p.apron:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
+    trim:p.trim?.color&&topColor!==p.top?undefined:p.trim,apron:top==='shirt'&&look.lower==='skirt'?p.apron:undefined,overalls:p.overalls&&look.overalls,barefoot:p.barefoot&&look.barefoot,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
     print:look.print&&{m:[who==='father'?150:who==='mother'?100:88,0,0,who==='father'?190:who==='mother'?130:116,0,who==='father'?-116:who==='mother'?-66:-62],g:look.print.map(q=>printed(q,.42,.2))}};
 }
 /** How far a skirt seen from the side is pushed out, by height over the ground: around the legs, and straight down from where they reach furthest. */
@@ -76,7 +76,7 @@ function stance(asked,given){
     return {ankle:[X+lift*r,-q.y*U-lift*c],turn:[c,r]};});
   const hips=[-1,1].map(s=>[pose.torsoX*U+(aside?0:s*p.x.hip*(open?.55:look.build??1)),0]);
   // The body never hangs higher than its legs reach.
-  const reach=Math.min(...feet.map(({ankle:[ax,ay]},i)=>-ay+Math.sqrt(Math.max(400,total*total-(ax-hips[i][0])**2)))),hipY=kneeling>.05?pose.hipY*U:Math.min(pose.hipY*U,reach)-((toward?.bob??0)+.5*crouch*own.hip)*U,down=hipY-pose.hipY*U;
+  const reach=Math.min(...feet.map(({ankle:[ax,ay]},i)=>-ay+Math.sqrt(Math.max(400,total*total-(ax-hips[i][0])**2)))),hipY=p.bundle&&!sitting?p.hip+(pose.hipY-own.hip)*U*(kneeling||poseState.stoop?0:1):kneeling>.05?pose.hipY*U:Math.min(pose.hipY*U,reach)-((toward?.bob??0)+.5*crouch*own.hip)*U,down=hipY-pose.hipY*U;
   const turn=nod*.8+bodyS*(open?.35:1)+(aside?0:behind?-1:1)*(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d+(poseState.tip??0)*(aside?.2*d:-.07),E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:way*6),hy+v1-v0-down],hu=headUnits(look);
   // The hands are put on things last: only now is it known where the lips are and how high the shoulders are drawn.
   if(handling){
@@ -92,6 +92,11 @@ export function graspOf(poseState,look){
 }
 export function StorybookPerson({poseState:asked,look:given,z=.8}){
   const {pose,poseState,toward,crouch,own,behind,chair,way,open,aside,look,p,who,own_,U,d,view,f,legView,legsAside,big,still,long,total,feet,hips,hipY,down,turn,spot,hu,to}=stance(asked,given),{x,scale,bodyS,stride,sitting,kneeling,actor}=pose;
+  if(p.bundle){
+    const c=n(Math.cos(bodyS)),s=n(-Math.sin(bodyS)),lift=(p.hip-p.r.hip)*sitting,face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside,quarter:open},behind),at=(z,items,o)=>art([{m:[n6(1/U),0,0,n6(1/U),0,n6(-lift/U)],g:items}],z,o),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items}),turned=(items,y)=>({m:[c,s,-s,c,n(pose.torsoX*U),n(-hipY)],g:[{m:[1,0,0,1,0,y],g:[items]}]});
+    return jsx('group',{position:[x,0,z],scale},!chair&&art([{e:[0,-.03,.62,.1],f:{q:[0,-.03,.62],c:[[0,'#1a0a10',.45],[1,'#1a0a10',0]]}}],-.02,{part:'legs'}),
+      at(.018,[headAt(face.back),turned(neck(p,view),p.hip-p.neck)]),at(.02,[turned(torso(p,view),p.hip-p.waist)]),at(.07,[headAt(face.front)],{head:true}));
+  }
   const legs=hips.map(([hx],i)=>{
     const h=[hx,hipY],a=[feet[i].ankle[0],-feet[i].ankle[1]],bend=sitting>.3&&!aside?(i?1:-1):d,free=kneeFor(h,a,...long,bend),half=at(h,a,long[0]/total),off=far(free,half);
     // Legs that are all but straight are drawn straight, or somebody standing looks as if about to sit.
@@ -186,6 +191,14 @@ export const CinemaPerson=props=>{
   const {x,actor,lying=0,sitting=0,altitude=0}=props.poseState,s=actor.scale??1;
   return jsx('group',{finish:{id:actor.id,box:[x-2.6*s,-.7*s,x+2.6*s,4.9*s],size:s,floor:[x,0],stands:!(lying>0||sitting>.1||altitude>.02||actor.riding||actor.y)}},jsx(StorybookPerson,{...props,look:cinematicLook(props.look)}));
 };
+/** How big a baby in a blanket is beside a grown-up. */
+export const BABY=.45;
+/** A sleeping baby as somebody carries it: the drawing of the sheet from the front, lying with its head up at the left, about 1.3 wide. */
+export function sleepingBaby(given){
+  const own=people.cinebaby.look,look={...own,skin:blend(given?.skin??'#e3b48c','#ffbd88',.75),hair:given?.hair??own.hair,...(given?.baby?{topColor:given.topColor??own.topColor,lowerColor:given.lowerColor??own.lowerColor}:{})},p=dressed(look),U=UNIT('cinebaby'),k=BABY/U,a=1.2,[c,s]=[k*Math.cos(a),k*Math.sin(a)],hu=headUnits(look);
+  const head=g=>({m:[hu,0,0,hu,0,-(p.chin+eyesOver('cinebaby'))],g}),face=storybookHead(look,{gesture:{},blink:1,talk:0,face:1,stride:0,t:0,actor:{seed:1}},false);
+  return [{m:[c,-s,s,c,230*k,-150*k].map(n6),g:[head(face.back),{m:[1,0,0,1,0,-p.neck],g:neck(p,'front')},{m:[1,0,0,1,0,-p.waist],g:torso(p,'front')},head(face.front)]}];
+}
 /** How wide a back looks that is turned a little. */
 const TURNED=.84;
 const n6=v=>+v.toFixed(7);

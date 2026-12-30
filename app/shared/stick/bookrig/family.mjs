@@ -62,9 +62,36 @@ const bib=(p,view,A,d)=>{
 };
 /** What the cinematic sheets draw on a shirt: short pleats over the hem and one patch of shade at the lower right. */
 const plainFolds=(p,A,c)=>{const q=d=>A(p.own(d)),h=p.fit_.at(-1)[1],x=p.x.shoulder;return [p.patch&&P(q(`M${x*1.3} ${h+165} L${x*.42} ${h+112} L${x*.62} ${h-20} L${x*1.3} ${h-20} Z`),dark(c,.5),undefined,0,.36),p.pleats?.map(([a,b])=>P(q(`M${a} ${h+82} Q${(a+b)/2-(a<0?1:-1)*2} ${h+42} ${b} ${h+8}`),undefined,dark(c,.42),5,.6))];};
+/** A baby wrapped in a blanket, after its sheet: no arms and no legs, a border that goes round the neck and across the chest. Forward, or to the right, and up from the ground. */
+function bundle(p,view){
+  const c=p.top,b=p.low,side=view==='left'||view==='right',A=about(0,p.waist,view==='left'?-1:1),line=dark(b,.5);
+  const [outer,rim,edge,folds,shade]=side?['M-57 351 C-20 360 32 360 68 344 C104 322 138 284 147 243 C158 222 166 196 164 170 C164 144 160 122 154 104 C142 40 96 0 36 0 C-30 0 -76 38 -84 96 C-94 122 -94 150 -88 176 C-82 206 -74 234 -67 262 C-64 292 -62 322 -57 351 Z',
+      'M-57 351 C-20 360 32 360 68 344 C104 322 138 284 147 243 L158 208 C130 262 94 306 52 324 C20 332 -24 330 -61 318 Z','M-61 318 C-24 330 20 332 52 324 C94 306 130 262 158 208',
+      ['M-66 258 C-6 262 92 226 156 124 C100 200 10 240 -70 244 Z','M-90 158 C-50 116 40 100 96 112 C30 114 -40 124 -86 142 Z','M-76 84 C-60 64 -40 50 -14 44 C-40 60 -60 78 -80 100 Z','M20 282 C60 268 96 244 118 214 C92 236 60 256 20 282 Z'],'M-86 96 C-30 34 100 22 158 120 L170 -10 L-90 -10 Z']
+    :view==='back'?['M-76 340 C-30 356 48 358 90 348 C98 316 108 272 118 240 C130 220 138 196 137 166 C138 144 136 126 131 108 C120 40 72 0 0 0 C-74 0 -122 42 -130 106 C-138 130 -140 160 -136 190 C-132 214 -126 232 -120 246 C-114 286 -98 318 -76 340 Z',
+      'M-76 340 C-30 356 48 358 90 348 L97 318 C44 328 -44 318 -108 276 C-102 304 -92 324 -76 340 Z','M-108 276 C-44 318 44 328 97 318',
+      ['M-88 246 C-20 236 90 212 134 146 C92 190 -10 224 -88 246 Z','M-130 128 C-80 98 10 104 60 146 C0 122 -70 122 -134 146 Z','M14 274 C50 270 86 260 114 246 C84 254 50 262 14 274 Z','M60 60 C90 70 114 86 130 104 C116 80 94 64 60 60 Z'],'M-132 110 C-90 30 90 30 132 110 L140 -10 L-140 -10 Z']
+    :['M-92 344 C-104 322 -124 286 -128 244 C-142 214 -151 186 -149 158 C-148 140 -146 124 -142 110 C-132 50 -80 0 10 0 C82 0 136 38 143 104 C152 130 152 180 146 206 C143 222 138 234 132 244 C130 286 118 322 100 348 L64 346 L8 299 L-52 340 Z',
+      'M100 348 L64 346 L8 299 C-30 272 -60 254 -100 224 C-124 204 -140 186 -149 158 C-148 140 -146 124 -142 106 C-126 160 -86 196 -40 222 C10 250 60 282 107 326 Z','M-142 106 C-126 160 -86 196 -40 222 C10 250 60 282 107 326',
+      ['M-88 74 C10 74 100 130 134 240 C118 160 20 96 -88 74 Z','M-58 134 C0 146 50 170 84 206 C50 156 0 134 -58 134 Z','M10 34 C70 38 120 66 146 112 C130 66 80 34 10 34 Z','M-84 272 C-66 266 -50 262 -34 264 L-56 252 Z'],'M-144 112 C-80 24 100 24 148 130 L160 -10 L-150 -10 Z'];
+  const d=A(outer),fold=q=>P(A(q),blend(c,b,.75),undefined,0,.95),soft={cloth:false,gold:.35,soft:.12};
+  return [form(d,c,{...soft,folds:[P(A(shade),blend(c,b,.6),undefined,0,.8),folds.map(fold),
+    !side&&view!=='back'&&[P(A('M-92 344 L-52 340 L8 299 L-28 274 C-56 292 -80 310 -106 324 Z'),b),P(A('M-28 274 C-56 292 -80 310 -106 324'),undefined,line,4.4)],P(A(rim),b),P(A(edge),undefined,line,4.4),!side&&view!=='back'&&P(A('M8 299 C-30 272 -60 254 -100 224 C-124 204 -140 186 -149 158'),undefined,line,3)]})];
+}
+/** Dungarees over the shirt, after the sheet of the toddler: a bib with a pocket, two straps and two buttons. They go on into the shorts, so nothing is inked where those begin. Forward, or to the right, and up from the ground. */
+function overalls(p,view){
+  const c=p.low,side=view==='left'||view==='right',A=about(0,p.waist,view==='left'?-1:1),both=d=>[d,map(d,(x,h)=>[-x,h])].map(A),thin=d=>P(A(d),undefined,dark(c,.62),3.6),cloth=(d,o)=>form(d,c,{gold:.5,...o});
+  if(side){
+    const d=A('M-34 482 C-4 494 36 488 58 468 C84 446 96 420 100 392 C114 350 128 310 127 266 C126 230 98 200 60 184 L-58 184 C-100 202 -114 232 -113 268 C-110 312 -84 336 -78 372 C-74 420 -74 464 -34 482 Z'),open=A('M-58 184 C-100 202 -114 232 -113 268 C-110 312 -84 336 -78 372 C-74 420 -74 464 -34 482 C-4 494 36 488 58 468 C84 446 96 420 100 392 C114 350 128 310 127 266 C126 230 98 200 60 184');
+    return [cloth(d,{edge:open,folds:[thin('M130 338 L74 338 L72 292 C74 266 90 256 130 256')]}),form(A('M-50 364 C-54 430 -40 464 -2 464 C38 464 50 430 52 396 L46 364 Z'),p.top,{ink:4.4}),{clip:d,g:[P(A('M-90 362 L-40 362'),undefined,INK,4.4)]},E((view==='left'?-1:1)*76,p.waist-398,13,16,light(c,.12),INK,4.4)];
+  }
+  const back=view==='back',top=back?376:410,x=back?78:84,line=`L${-x} ${top} L${x} ${top} C${x+6} 350 106 300 110 252 C112 236 112 226 112 214`,d=A(`M-112 214 C-112 226 -112 236 -110 252 C-106 300 ${-x-6} 350 ${line.slice(1)} L112 190 L-112 190 Z`),open=A(`M-112 214 C-112 226 -112 236 -110 252 C-106 300 ${-x-6} 350 ${line.slice(1)}`);
+  return [both(back?'M34 366 L62 366 L78 474 C68 482 54 484 44 482 Z':'M36 398 L70 398 L78 474 C68 482 54 484 44 482 Z').map(q=>cloth(q,{ink:4.4})),cloth(d,{edge:open,folds:[P(A('M-44 216 Q0 204 44 216 Q14 190 0 172 Q-14 190 -44 216 Z'),dark(c,.5),undefined,0,.3),!back&&thin('M-61 344 Q-61 348 -57 348 L57 348 Q61 348 61 344 L60 300 C58 268 40 256 0 256 C-40 256 -58 268 -60 300 Z')]}),!back&&[-52,52].map(u=>E(u,p.waist-396,17,17,light(c,.12),INK,4.4))];
+}
 export function torso(p,view){
+  if(p.bundle)return bundle(p,view);
   // The balls of the shoulders lie exactly under the arms, whatever the body is fitted to.
-  if(p.fit)return [view!=='left'&&view!=='right'&&[-1,1].map(q=>E(q*p.x.shoulder,p.waist-p.shoulder,p.r.shoulder,p.r.shoulder,p.top,INK,W)),fitTo(p,view,torso,'waist')];
+  if(p.fit)return [view!=='left'&&view!=='right'&&[-1,1].map(q=>E(q*p.x.shoulder,p.waist-p.shoulder,p.r.shoulder,p.r.shoulder,p.top,INK,W)),fitTo(p,view,torso,'waist'),p.overalls&&overalls(p,view)];
   const who=p.who,coat=p.garment==='coat',collar=coat||p.garment==='shirt',gown=p.garment==='dress',pattern=p.pattern,c=p.top,knob=p.button==='cloth'?c:p.button??'#8a6248',side=view==='left'||view==='right',f=view==='left'?-1:1,behind=view==='back',a0=about(0,p.waist,f),out=[];
   // Where the opening for the neck begins, half its width and its height. Collars and necklines are drawn once and fitted to it.
   const [X,H]=who==='father'?collar?[50,868]:[52,850]:who==='mother'?collar?[40,806]:[46,788]:collar?[31,644]:[32,630],fit=(w,h)=>d=>map(d,(u,v)=>[u*X/w,H+(v-h)*X/w]),col=fit(50,868);
@@ -214,6 +241,10 @@ export function foot(p,view,s){
   const S=p.skin,SHOE=p.shoe,z=p.foot,side=view==='left'||view==='right',a=p.r.ankle,f=view==='left'?-1:1,up=p.lower==='trousers'?34:0,thong=(d,w=1)=>[P(d,undefined,INK,15.5*w),P(d,undefined,SHOE,9.6*w),{m:[1,0,0,1,-1,-1.6],g:[P(d,undefined,light(SHOE,.25),2.4*w,.8)]}];
   const i=W/2-.5,cap=(l,r)=>up?`L${r-i*Math.sign(r-l)} ${-up} L${l+i*Math.sign(r-l)} ${-up} Z`:'L'+Array.from({length:13},(_,j)=>{const w=Math.PI*j/12,h=Math.abs(r-l)/2-i,m=(l+r)/2;return `${n(m+h*Math.cos(w)*Math.sign(r-l))} ${n(-h*Math.sin(w))}`;}).join(' L')+' Z';
   const skin=(edge,l,r)=>{const d=`${edge} ${cap(l,r)}`;return [P(edge,undefined,INK,W),P(d,S),{clip:d,g:[{m:[1,0,0,1,-3,-3],g:[P(edge,undefined,blend(S,'#a0461a',.6),10,.26)]},{m:[1,0,0,1,2,2],g:[P(edge,undefined,light(S,.45),4,.5)]}]},P(edge,undefined,INK,W)];},sole=d=>[form(d,dark(SHOE,.12),{gold:.5,soft:.2,size:40})];
+  if(p.barefoot){
+    const k=side?f:s,q=d=>map(d,(x,y)=>[k*x*z,y*z]),e=n(a/z);
+    return [skin(q(side?`M${-e} 0 C${-e-2} 20 ${-e-10} 60 -24 60 L${e+16} 60 C${e+42} 60 ${e+44} 36 ${e+26} 24 C${e+12} 16 ${e} 10 ${e} 0`:`M${-e} 0 C${-e} 12 -58 18 -59 38 C-60 54 -46 60 -24 60 L46 60 C72 60 80 46 74 32 C68 18 ${e} 12 ${e} 0`),-k*a,k*a),view!=='back'&&P(q(side?`M${e+2} 40 L${e+3} 57 M${e+18} 39 L${e+20} 56`:'M12 42 L10 57 M31 40 L31 57 M50 38 L53 54'),undefined,INK,2.9)];
+  }
   if(p.slippers===false)return p.sneaker?sneaker(p,view,s):p.plain?loafer(p,view,s):shoe(p,view,s);
   if(p.slide&&view!=='back')return slide(p,view,s,skin,sole);
   if(side){
@@ -289,8 +320,9 @@ export function armParts(p,view,s,[up,fore]=p.arm,lift=0){
     // A light edge, or one turned up in the cloth of the shirt.
     const t=p.trim,trim=t&&P(`M${-b-8} ${len-t.h} Q0 ${len-t.h+10} ${b+8} ${len-t.h} L${b+8} ${len+24} L${-b-8} ${len+24} Z`,t.color??light(c,.06),INK,3.8);
     // The sleeve widens all the way down, from the front more on its outer side; it is as wide in every view.
-    const edge=q=>{const w=side?h:q*s>0?outer:inner;return [[0,r],[.5,mix(r,w,.55)],[1,w]];};
-    const sleeve=limb({bold:p.plain,len,left:edge(-1),right:edge(1),color:c,pattern,cloth:true,end:5,ring:rings,inkFrom:ends?[0,side?0:.3]:[.3,0],folds:[fold(c,-r,48*z,4,34*z,8,.28),fold(c,r,66*z,-4,52*z,9,.3),trim||crease(`M${-h-2} ${len-10} Q0 ${len} ${h+2} ${len-10}`,c,1.8,.65)]}).items;
+    // A broad chest leaves more of a short sleeve in sight when the arm goes up.
+    const free=p.overalls?.1:.3,edge=q=>{const w=side?h:q*s>0?outer:inner;return [[0,r],[.5,mix(r,w,.55)],[1,w]];};
+    const sleeve=limb({bold:p.plain,len,left:edge(-1),right:edge(1),color:c,pattern,cloth:true,end:5,ring:rings,inkFrom:ends?[0,side?0:free]:[free,0],folds:[fold(c,-r,48*z,4,34*z,8,.28),fold(c,r,66*z,-4,52*z,9,.3),trim||crease(`M${-h-2} ${len-10} Q0 ${len} ${h+2} ${len-10}`,c,1.8,.65)]}).items;
     upper=[bare,sleeve,seam(len)];
   }
   if(!p.plain)forearm.push(P(`M${-e*.35} ${fore*.12} q${e*.35} 5 ${e*.7} 0`,undefined,skinFold,2.2,view==='back'?.7:.3));
@@ -315,7 +347,7 @@ export function legParts(p,view,s,variant,[thigh,shin]=[p.hip-p.knee,p.knee-p.an
     const len=Math.min(thigh,who==='father'?50:who==='mother'?44:36);
     if(long||dressed==='shorts'&&view==='back')return {thigh:limb({bold:p.plain,len,left:[[0,h],[1,k+7]],color:c,cloth:true,inkFrom:ink,folds:[crease(`M${-k*.7} ${len-8} Q0 ${len+14} ${k*.7} ${len-8}`,c,2.4,.6),fold(c,-h,6,14,18,10,.26)]}).items,len};
     if(dressed!=='shorts')return {thigh:limb({bold:p.plain,len,left:[[0,h-6],[1,k+4]],color:S,inkFrom:ink}).items,len};
-    return {thigh:[limb({bold:p.plain,len,left:[[0,k+6],[1,k+5]],color:S,inkFrom:[.5,.5]}).items,limb({bold:p.plain,len:24,left:[[0,h],[1,h+3]],color:c,cloth:true,end:9,inkFrom:ink,folds:[crease(`M${-h} 14 Q0 32 ${h} 14`,c,1.9,.65)]}).items],len};
+    return {thigh:[limb({bold:p.plain,len,left:[[0,k+6],[1,k+5]],color:S,inkFrom:[.5,.5]}).items,limb({bold:p.plain,len:p.overalls?34:24,left:[[0,h],[1,h+3]],color:c,cloth:true,end:9,inkFrom:ink,folds:[crease(`M${-h} 14 Q0 32 ${h} 14`,c,1.9,.65)]}).items],len};
   }
   if(long){
     const [l,r]=p.plain?[[[0,h],[1,k]],[[0,h],[1,k]]]:bow([[0,h],[.55,k+4],[1,k]],[[0,h],[.55,k+3],[1,k]]),[cl,cr]=p.plain?[[[0,k],[1,a]],[[0,k],[1,a]]]:bow([[0,k],[.35,k+(side?4:1)],[1,a]],[[0,k],[.35,k-1],[1,a+(side?-1:0)]]),q=thigh/215;
@@ -323,7 +355,8 @@ export function legParts(p,view,s,variant,[thigh,shin]=[p.hip-p.knee,p.knee-p.an
       shin:limb({bold:p.plain,len:shin+10,left:cl,right:cr,color:c,cloth:true,end:7,inkFrom:[0,0],folds:[!p.plain&&P(`M${-k*.72} ${shin-32} Q0 ${shin-58} ${k*.62} ${shin-24} Q0 ${shin-42} ${-k*.72} ${shin-32} Z`,dark(c,.5),dark(c,.6),1.6,.75),fold(c,k,shin-74,-4,shin-52,9,.3),fold(c,-k,shin-98,4,shin-84,8,.24),crease(`M${-k-2} ${shin-2} Q0 ${shin+11} ${k+2} ${shin-2}`,c,1.8,.6)]}).items};
   }
   const [cl,cr]=p.plain?[[[0,k],[1,a]],[[0,k],[1,a]]]:side?bow([[0,k],[.34,k+(who==='mother'?1:4.5)],[1,a]],[[0,k],[.4,k-5],[1,a]]):[[[0,k],[.34,k+2],[1,a]],[[0,k],[.34,k+1],[1,a]]],cap=blend(S,'#8a3512',.45);
-  const shinItems=limb({bold:p.plain,len:shin,left:cl,right:cr,color:S,inkFrom:[0,0],folds:p.plain?[]:view==='back'?[P(`M${-k*.5} 0 Q0 9 ${k*.5} 0`,undefined,cap,2.4,.7)]:[P(`M${-k*.44} -8 Q${-k*.36} 13 0 15 Q${k*.36} 13 ${k*.44} -8`,undefined,cap,2.4,side?.35:.6)]}).items;
+  // A thick knee is flat on top, or it would lie over the hem of the shorts.
+  const shinItems=limb({bold:p.plain,len:shin,cap:dressed==='shorts'&&who==='child'&&k>32?28/k:1,left:cl,right:cr,color:S,inkFrom:[0,0],folds:p.plain?[]:view==='back'?[P(`M${-k*.5} 0 Q0 9 ${k*.5} 0`,undefined,cap,2.4,.7)]:[P(`M${-k*.44} -8 Q${-k*.36} 13 0 15 Q${k*.36} 13 ${k*.44} -8`,undefined,cap,2.4,side?.35:.6)]}).items;
   if(dressed!=='shorts')return {thigh:limb({bold:p.plain,len:thigh,left:[[0,h-2],[.6,k+7],[1,k]],color:S,inkFrom:ink}).items,shin:shinItems};
   const hem=thigh-(who==='child'?32:46),wide=h+7,b=Math.max(60,h+12);
   return {thigh:[limb({bold:p.plain,len:thigh,left:[[0,k+6],[1,k]],color:S,up:-60,inkFrom:[.6,.6],folds:[P(`M${-b} ${hem} L${b} ${hem} L${b} ${hem+12} Q0 ${hem+22} ${-b} ${hem+12} Z`,blend(S,'#8a3a12',.5),undefined,0,.6)]}).items,
@@ -334,11 +367,12 @@ export function legParts(p,view,s,variant,[thigh,shin]=[p.hip-p.knee,p.knee-p.an
  * `order` counts from the back to the front. A `variant` takes the place of the part of the same slot while somebody strides or sits. */
 export function rigParts(who,view){
   const p=FAMILY[who],side=view==='left'||view==='right',f=view==='left'?-1:1,parts=[],add=(name,parent,at,items,order,o={})=>parts.push({name,slot:o.slot??name,parent,at:at.map(n),rest:0,items,order,...o});
-  add('pelvis',null,[0,0],pelvis(p,view),30);
+  add('pelvis',null,[0,0],p.bundle?[]:pelvis(p,view),30);
   add('torso','pelvis',[0,p.hip-p.waist],torso(p,view),50);
   add('neck','torso',[side?-4*f:0,p.waist-p.neck],neck(p,view),46);
   add('head','neck',[side?6*f:0,p.neck-p.neckTop],[],0);const head=parts.pop(),above=p.neckTop-p.chin,k=HEADS[who].k,own=p.id?wigParts(people[who].hair.id,view,W/k,{hair:p.hair,old:p.grey}).map(h=>({...h,items:[{m:[k,0,0,k,0,above],g:h.items}]})):[];
   for(const h of [...headParts(who,view,p.skin,above),...own]){const place={head:62,hair_front:64,ear:68,ears:68,hair_back:h.layer==='back'?44:64,hair_bun:h.layer==='back'?44:66,hair_tail:people[who]?.hair.tail?.over?view==='front'?72:view==='back'?48:74:view==='front'?43:view==='back'?78:66}[h.name];if(h.name==='head')parts.push({...head,items:h.items,order:place});else add(h.name,'head',[0,0],h.items,place,{layer:h.layer});}
+  if(p.bundle){add('foot_L','pelvis',[0,p.hip-p.ankle],[],32);return parts;}
   if(['skirt','dress'].includes(p.lower))for(const v of side?['stand','stride','sit']:['stand','sit'])add('skirt_'+v,'pelvis',[0,0],skirt(p,view,v),44,{slot:'skirt',variant:v});
   if(p.apron&&view!=='back')for(const v of side?['stand','stride','sit']:['stand','sit'])add('apron_'+v,'pelvis',[0,0],apron(p,view,v),52,{slot:'apron',variant:v});
   for(const body of ['L','R']){

@@ -14,7 +14,8 @@ export function interact(poses,actions,t,holders,passing={}){
     const p=clamp((t-action.start)/action.duration),active=t<action.start+action.duration,toward=Math.sign(other.x-one.x)||1;
     if(action.kind==='look'){
       if(!active)continue;
-      one.face=mix(one.face,toward,ease((t-action.start)/.3));continue;
+      // Somebody in bed looks up without turning round: that would swap their head and feet.
+      if(!(one.lying>0))one.face=mix(one.face,toward,ease((t-action.start)/.3));continue;
     }
     if(action.kind==='give'&&action.object){
       holders[action.object]=p<.5?action.subject:otherId;

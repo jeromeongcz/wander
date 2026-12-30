@@ -4,11 +4,13 @@ import {FAMILY,VIEWS,armParts,rigParts,torso} from '../app/shared/stick/bookrig/
 import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {assemble,trialPoses} from '../app/shared/stick/bookrig/assemble.mjs';
 
+// A baby in a blanket has no arms and no legs to compare.
+const limbed=Object.keys(FAMILY).filter(who=>!FAMILY[who].bundle);
 const person=who=>({character:who,scale:1,landmarks:{ankle:FAMILY[who].ankle},assets:VIEWS.flatMap(view=>rigParts(who,view).map(p=>({...p,view,attach:p.at,rest_rotation:p.rest,draw_order:p.order})))});
 const heights=(p,view,pose)=>Object.fromEntries(assemble(p,view,pose).map(({asset:a,m})=>[a.slot.replace(/_(near|L)$/,''),m[5]]));
 
 test('every joint of a standing person lies at the same height in all four views',()=>{
-  for(const who of Object.keys(FAMILY)){const p=person(who),front=heights(p,'front',{});for(const view of VIEWS)for(const joint of ['neck','head','upper_arm','forearm','hand','thigh','lower_leg','foot'])assert.ok(Math.abs(heights(p,view,{})[joint]-front[joint])<2.6,`${who} ${view} ${joint}`);}
+  for(const who of limbed){const p=person(who),front=heights(p,'front',{});for(const view of VIEWS)for(const joint of ['neck','head','upper_arm','forearm','hand','thigh','lower_leg','foot'])assert.ok(Math.abs(heights(p,view,{})[joint]-front[joint])<2.6,`${who} ${view} ${joint}`);}
 });
 test('the bun of the mother stays behind her left ear',()=>{
   const bun=view=>rigParts('mother',view).find(p=>p.name==='hair_bun'),x=view=>{const [{m,g}]=bun(view).items,v=g[0].d.match(/-?\d*\.?\d+/g).filter((_,i)=>i%2===0).map(Number);return (Math.min(...v)+Math.max(...v))/2*m[0];};
@@ -20,7 +22,7 @@ test('every part has a parent in its view, in every pose',()=>{
 });
 test('both arms are there in every view, as long and as wide, with the far one behind the body',()=>{
   const wide=q=>{const xs=[];(function walk(i){if(Array.isArray(i))i.forEach(walk);else if(i?.d&&!i.m)xs.push(...i.d.match(/-?\d*\.?\d+/g).filter((_,k)=>k%2===0).map(Number));})(q.items.flat(9).filter(i=>i?.f));return Math.max(...xs)-Math.min(...xs);};
-  for(const who of Object.keys(FAMILY)){
+  for(const who of limbed){
     const arm=(view,part,end)=>rigParts(who,view).find(q=>q.name===`${part}_${end}`);
     for(const part of ['upper_arm','forearm','hand']){const sizes=VIEWS.flatMap(v=>(['left','right'].includes(v)?['near','far']:['L','R']).map(e=>wide(arm(v,part,e))));assert.ok(Math.max(...sizes)-Math.min(...sizes)<1,`${who} ${part} ${sizes}`);}
     for(const view of ['left','right']){const torso=rigParts(who,view).find(q=>q.name==='torso').order;assert.ok(arm(view,'upper_arm','far').order<torso&&arm(view,'upper_arm','near').order>torso);}

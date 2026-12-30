@@ -71,6 +71,20 @@ export function Blanket({top:[a,d,c,b],head,feet,size,pull=1,snug=true,drop=.55,
     ...[[.66,.74],[.8,.85]].map(([p,q])=>put(border(p,q),tone(.88,stripe),.0055,false)),
     ...fold(off(from+.08,-.5),off(mix(from,1,.3),-.44),off(mix(from,1,.45),-.52)),...fold(off(mix(from,1,.5),-.02),off(mix(from,1,.75),.04),off(.95,0)),...fold(off(from+.04,.2),off(from+.12,.12),off(from+.2,.16)),...hem.slice(1,-1).filter((_,i)=>i%2===0).flatMap(u=>fold(hang(u,.9),hang(u,.45),on(u+.01,.02)))];
 }
+/** The same for a bed seen from its foot end: the mattress goes away from us, and the blanket falls over its near end. `top` is as in the picture: near left, near right, far right, far left. */
+export function FootBlanket({top:[a,d,c,b],head,feet,size,pull=1,snug=true,color='#5f86b3',stripe='#9dbbdb',z=2.4}){
+  if(pull<=.05)return null;
+  const both=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)],on=(u,v)=>both(both(a,d,u),both(b,c,u),v),tone=(by,own=color)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(own.slice(i,i+2),16)*by)).toString(16).padStart(2,'0')).join('');
+  const long=Math.hypot(feet[0]-head[0],feet[1]-head[1])||1,neck=both(head,feet,Math.min(.9,(snug?1:1.4)*size/long)),far=Math.max(.1,Math.min(.9,(neck[1]-a[1])/(b[1]-a[1]||1)))*pull,[l,r]=[on(0,far)[0],on(1,far)[0]],mid=(neck[0]-l)/(r-l||1);
+  // It lies over the body as over a hill, highest at the chest.
+  const hill=(u,v)=>size*.3*(.4+.6*v/far)*Math.exp(-(((u-mid)/.3)**2)),lie=(u,v)=>{const p=on(u,v);return [p[0],p[1]+hill(u,v)];},hang=(u,by=1)=>{const p=on(u,0);return [p[0],p[1]-size*.8*by];};
+  const us=[0,.14,.28,.42,.56,.7,.84,1],back=[...us].reverse(),path=points=>points.map((p,i)=>[i?'L':'M',...p]).concat([['Z']]),put=(cmd,fill,k,ink)=>shape(cmd=>cmd,cmd,fill,z+k,size,ink);
+  return [
+    put(soft([...us.map(u=>lie(u,far)),on(1,far*.5),on(1,0),...back.map((u,i)=>hang(u,i%2?.92:1.04)),on(0,0),on(0,far*.5)]),color,0),
+    put(path([...us.map(u=>lie(u,0)),...back.map((u,i)=>hang(u,i%2?.86:.98))]),tone(.88),.002,false),
+    ...[.1,.32,.54,.76].flatMap((u,i)=>[put(path([lie(u,far*.97),lie(u+.07,far*.97),lie(u+.07,0),lie(u,0)]),stripe,.005+i*1e-4,false),put(path([lie(u,0),lie(u+.07,0),hang(u+.07,.88),hang(u,.88)]),tone(.88,stripe),.006+i*1e-4,false)]),
+    put(path([...us.map(u=>lie(u,far*.98)),...back.map(u=>lie(u,far*.86))]),tone(1.1),.007,false)];
+}
 /** The same over the app's own bed. */
 export function OwnBlanket({x,size,side,...rest}){
   const p=(u,v)=>[x+u*size*side,v*size],w=Math.cos(BED.rest),h=Math.sin(BED.rest);

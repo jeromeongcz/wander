@@ -19,19 +19,20 @@ const all=(who,view)=>({character:who,scale:1,landmarks:{ankle:FAMILY[who].ankle
 const lay=(x,who,view,pose,keep)=>{const r=assemble(all(who,view),view,pose);for(const {asset,m} of r){if(keep&&!keep(asset))continue;if(asset.depth==='far'){const [c,y]=mk(x.canvas.width,x.canvas.height);y.setTransform(x.getTransform());y.transform(...m);drawItems(y,asset.items);y.setTransform(1,0,0,1,0,0);y.globalCompositeOperation='source-atop';y.fillStyle='rgba(45,14,20,.17)';y.fillRect(0,0,c.width,c.height);x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(c,0,0);x.restore();}else{x.save();x.transform(...m);drawItems(x,asset.items);x.restore();}}return r;};
 const cell=(who,view,pose,w,h,Z,lo,keep,dx=0)=>{const [c,x]=mk(w,h);x.translate(w/2+dx,h-8+lo*Z);x.scale(Z,Z);const r=lay(x,who,view,pose,keep);return [c,r];};
 const SCENES={STAND:()=>[{}],BACK:()=>[{view:'back'}],WALK:x=>[{x:x-2.4},{kind:'walk',targetX:x}],WAVE:()=>[{},{kind:'wave'}],POINT:()=>[{},{kind:'point'}],SIT:()=>[{},{kind:'sit',duration:.5}]};
-const look=who=>({...storyLook({name:who}),...readyLooks.find(l=>l.sheet==='Storybook characters'&&kindOf(l.look)===who).look});
+const look=who=>({...storyLook({name:who}),...readyLooks.find(l=>/^(Storybook|Cinematic) characters$/.test(l.sheet)&&kindOf(l.look)===who).look});
+const sized=who=>who==='cinebaby'?.45:who==='cinetoddler'?.6:FAMILY[who].crown<=900&&!/lol[ao]$/.test(who)?.75:1,styleOf=list=>list.some(who=>who.startsWith('cine'))?'Cinematic Cartoon 3D':'Storybook Cartoon 3D';
 const scene=list=>{
   const w=960,h=540,[c,x]=mk(w*2,(h+34)*3);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  Object.entries(SCENES).forEach(([name,make],i)=>{const actors=[],actions=[];list.forEach((id,j)=>{const at=(j-(list.length-1)/2)*2,[actor,...todo]=make(at);actors.push({id,x:at,face:1,scale:FAMILY[id].crown<=900?.75:1,color:'#d5a64e',...actor});for(const q of todo)actions.push({subject:id,start:0,duration:4,...q});});
-    const [k,g]=mk(w,h);drawStage(g,w,h,{id:'s',seconds:4,stick:{stage:{environment:'room',camera:'static',shot:'medium',actors,actions,props:[],objects:[],cues:[]},designs:{cast:list,people:Object.fromEntries(list.map(q=>[q,look(q)])),looks:{}},style:'Storybook Cartoon 3D'}},1.3);
+  Object.entries(SCENES).forEach(([name,make],i)=>{const actors=[],actions=[];list.forEach((id,j)=>{const at=(j-(list.length-1)/2)*2,[actor,...todo]=make(at);actors.push({id,x:at,face:1,scale:sized(id),color:'#d5a64e',...actor});for(const q of todo)actions.push({subject:id,start:0,duration:4,...q});});
+    const [k,g]=mk(w,h);drawStage(g,w,h,{id:'s',seconds:4,stick:{stage:{environment:'room',camera:'static',shot:'medium',actors,actions,props:[],objects:[],cues:[]},designs:{cast:list,people:Object.fromEntries(list.map(q=>[q,look(q)])),looks:{}},style:styleOf(list)}},1.3);
     x.drawImage(k,w*(i%2),(h+34)*Math.floor(i/2));txt(x,name,w*(i%2+.5),(h+34)*(Math.floor(i/2)+1)-10,20);});
   return c.toDataURL();
 };
 const faces=list=>{
   const kinds=['calm','talk',...expressions,'blink'],W=1300,H=1026,s=400,[c,x]=mk(s*5,(s+40)*3*list.length);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   list.forEach((who,j)=>kinds.forEach((kind,i)=>{const [k,g]=mk(W,H),u=s*(i%5),v=(s+40)*(Math.floor(i/5)+3*j);
-    drawStage(g,W,H,{id:'s',seconds:4,stick:{stage:{environment:'room',camera:'static',shot:'close-up',focus:who,actors:[{id:who,x:0,face:1,scale:FAMILY[who].crown<=900?.75:1,color:'#d5a64e'}],actions:kind==='calm'?[]:[{subject:who,kind,start:0,duration:4}],props:[],objects:[],cues:[]},designs:{cast:[who],people:{[who]:look(who)},looks:{}},style:'Storybook Cartoon 3D'}},1.3);
-    x.drawImage(k,W*.32,H*.08,W*.34,W*.34,u,v,s,s);txt(x,who.toUpperCase()+' – '+kind.toUpperCase(),u+s/2,v+s+27,20);}));
+    drawStage(g,W,H,{id:'s',seconds:4,stick:{stage:{environment:'room',camera:'static',shot:sized(who)<.75?'close':'close-up',focus:who,actors:[{id:who,x:0,face:1,scale:sized(who),color:'#d5a64e'}],actions:kind==='calm'?[]:[{subject:who,kind,start:0,duration:4}],props:[],objects:[],cues:[]},designs:{cast:[who],people:{[who]:look(who)},looks:{}},style:styleOf(list)}},1.3);
+    x.drawImage(k,W*(sized(who)<.75?.29:.32),H*(sized(who)<.75?.12:.08),W*(sized(who)<.75?.42:.34),W*(sized(who)<.75?.42:.34),u,v,s,s);txt(x,who.toUpperCase()+' – '+kind.toUpperCase(),u+s/2,v+s+27,20);}));
   return c.toDataURL();
 };
 window.go=(mode,list,Z)=>{

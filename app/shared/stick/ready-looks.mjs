@@ -17,7 +17,7 @@ const character=(name,id,hair)=>({name,look:people[id].look,sheet:'Storybook cha
 // Those of Cinematic Cartoon 3D, in the same way.
 const cinematic=(name,id,hair)=>({...character(name,id,hair),sheet:'Cinematic characters'});
 // The first family, in the clothes of the family picture.
-const family=(name,id,look)=>({name,look:{fem:false,child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
+const family=(name,id,look)=>({name,look:{fem:false,child:false,baby:false,toddler:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
 const gone=look=>({...look,gone:true});
 export const readyLooks=[
   woman('Long hair','long'),woman('Fringe','fringe'),woman('Headband','headband'),woman('Two braids','braids'),woman('Ponytail','ponytail'),woman('Bun','bun'),woman('Bob','bob'),woman('Pixie cut','pixiecut'),woman('Curls','curly'),
@@ -41,6 +41,7 @@ export const readyLooks=[
   his('Silver Side Part','sidepart','silverpart','#a9a29f'),his('Thin Crown','receding','thincrown','#a39d9a'),his('White Waves','swept','whitewaves','#e9e4da'),his('Short Gray Curls','shortcurls','graycurls','#9c9693'),
   hers('Silver Low Bun','bun','silverbun','#b5acab'),hers('Short White Curls','curly','whitecurls','#efebe4'),hers('Gray Braid','sidebraid','graybraid','#9d9492'),hers('Soft Silver Bob','bob','silverbob','#c4bbba'),
   cinematic('Cinematic man','cineman','Rounded Crop'),cinematic('Cinematic woman','cinewoman','High Side Bun'),cinematic('Cinematic boy','cineboy','Rounded Side Sweep'),cinematic('Cinematic girl','cinegirl','Round Pigtails'),cinematic('Cinematic grandmother','cinelola'),cinematic('Cinematic grandfather','cinelolo'),cinematic('Cinematic teenage boy','cineteenboy','Tousled Side Sweep'),cinematic('Cinematic teenage girl','cineteengirl','Smooth Shoulder Bob'),
+  cinematic('Cinematic baby','cinebaby','Baby Tuft'),cinematic('Cinematic toddler','cinetoddler','Smooth Side Sweep'),
 ];
 /** Where the middle of the head is in a close picture of somebody of Storybook Cartoon 3D, from the top (0) to the bottom (1): the taller, the higher. */
 export const headHeight=look=>.46+(960-FAMILY[kindOf(look)].crown)*.00113+(look.child?.06:0);
