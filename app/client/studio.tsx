@@ -18,7 +18,7 @@ import { projectFromStory } from '../shared/discovery-project.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { ProjectFilters } from './project-filters.tsx';
-import { filterProjects, isExported, noFilter, projectTabs, type ProjectTab } from './project-filter.ts';
+import {filterProjects, isExported, noFilter, projectTabs, type ProjectTab,synopsisOf} from './project-filter.ts';
 import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
@@ -535,7 +535,7 @@ export function Studio() {
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           const thumbnail=state.publish[p.id]?.thumbnail;
-          const plan=state.creative[p.id],synopsis=[...new Set(plan?.draft?[plan.draft.logline,plan.draft.storyArc]:[plan?.synopsis?.logline,plan?.synopsis?.storyArc])].filter(text=>text?.trim());
+          const plan=state.creative[p.id],synopsis=synopsisOf(p.premise,plan?.draft??plan?.synopsis);
           return <article className="project-tile" key={p.id} hidden={!shownProjects.has(p)}>
             <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>

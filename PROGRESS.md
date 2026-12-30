@@ -4,6 +4,11 @@
 - In a reference view a child who gets something from a grown-up, gives them something or holds their hand now stands just in front of them. Places set by hand stay.
 - Measured with the check of Check video on that shot: 86% of the face was covered at the opening, now nothing, and 7% at most. No AI request, no video exported.
 
+## 2026-12-30: The synopsis of the notes on a project card (merged 2026-12-30)
+
+- A paragraph that begins with "Synopsis:" in the notes of a project is what its card shows, also before there is a plan. Without one the card shows the hook and the story arc of the plan, as before.
+- Looked at with the real projects, without changing them: 18 of 20 have one; the other two have neither a plan nor a synopsis in their notes.
+
 ## 2026-12-30: A synopsis on every project card (merged 2026-12-30)
 
 - A card in Projects has a "Synopsis" that folds open: the hook and the story arc of the plan, ending included. It follows the plan and is changed there, in Creative Studio. A project without a plan has none.
