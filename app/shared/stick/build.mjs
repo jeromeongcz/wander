@@ -206,7 +206,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // Whatever is left out keeps its place in the list, since the shot's own props are read beside it.
   if(laid)things={...things,models:laid.models,props:laid.props.map((p,i)=>p??{...things.props[i],model:''})};
   // A table something is put down on stands there from the start, and does not go when the last thing on it is taken.
-  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=(lies||painted&&indoors&&surface&&!small)&&!surface?{...frontTable(actors.filter(a=>!a.riding),resting),...bare&&{top:diningTop},look}:null;
+  // A room that has its own table (kitchen, dining) gets no table of the app's.
+  const roomHas=!!stage.matchView&&(viewOf(stage,designs)?.items??[]).some(i=>i.top);
+  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=(lies||painted&&indoors&&surface&&!small)&&!roomHas?{...frontTable(actors.filter(a=>!a.riding),resting),...bare&&{top:diningTop},look}:null;
   // A small table is as wide as what lies on it.
   if(table&&small)Object.assign(table,resting.length?{lo:Math.min(...resting.map(t=>t.lo))-.1,hi:Math.max(...resting.map(t=>t.hi))+.1}:{lo:-1.4,hi:1.4});
   if(table&&figures){table.lo=Math.max(table.lo,-3.7);table.hi=Math.min(table.hi,3.7);}
