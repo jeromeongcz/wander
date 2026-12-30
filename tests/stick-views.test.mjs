@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {coveredBodies} from '../app/shared/stick/compose.mjs';
 import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
 import {around,cutOff,describeView,fitted,followView,frameOf,liesFlat,ofShape,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
+import {handle} from '../app/shared/stick/hands.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
@@ -240,4 +241,17 @@ test('beams of light fall into a room only with the Sunrays atmosphere',async()=
   // Storybook has one wide beam: on both sides of its right edge.
   const green=(p,x)=>p.rgba[(45*p.width+Math.round(x*p.width))*4+1],edge=p=>green(p,.79)-green(p,.8);
   assert.ok(edge(pics[2])<6,'no beam by itself in Storybook: '+edge(pics[2]));assert.ok(edge(pics[3])>edge(pics[2])+10,'a beam with Sunrays in Storybook: '+edge(pics[3]));
+});
+test('who wipes goes to the end of the room’s table and the cloth stays on its top; tears are dried where they stand',()=>{
+  const box=(color,points)=>({type:'rect',color,points}),table={id:'desk',name:'Long table',kind:'furniture',on:'floor',base:2.3,top:[-.8,1.6,2.9],shapes:[{type:'polygon',color:'#b9834c',points:[-1.55,2.57,2.05,2.57,1.92,3.22,-1.04,3.22]},box('#6b4630',[-.7,2.3,1.5,2.6])]};
+  const spots=[{id:'l',name:'Left',x:-1.1,y:2.5},{id:'r',name:'Right',x:1.7,y:2}],room=spots=>({id:'k',name:'Kitchen',aspect:.5625,eye:5.6,people:.85,middle:0,walls:[{side:'back',x1:-2,x2:2,foot:[4,4],top:[8,8]}],floor:[[-2.8,0],[2.8,0],[2.8,2.5],[1,4],[-1,4],[-2.7,2.7]],items:[table],spots});
+  const own=cleanDesigns({models:[{...flat,views:[room(spots)]}]}),at={a:{x:-1.1,y:2.5},b:{x:1.7,y:2}},wipe={subject:'b',kind:'wipe',start:0,duration:4};
+  const stands=(actions,places=at)=>{const s=stage({matchView:{view:'k',at:places},props:[],actions}),view=viewOf(s,own);return {view,b:standsOf(s,view,4).get('b')};};
+  const {view,b}=stands([wipe]),k=sizeAt(view,b.y);
+  assert.ok(b.x>1.6&&b.y<2.3&&b.y>2.2,'in front of the nearer end: '+JSON.stringify(b));
+  // Seen from where they stand, as the hands reach for it.
+  const wipes={lo:(b.wipes.lo-b.x)/k,hi:(b.wipes.hi-b.x)/k,y:(b.wipes.y-b.y)/k},pose={x:0,face:-1,gesture:{talk:0},actor:{id:'b',scale:1,wipes}};
+  for(let t=.6;t<3.4;t+=.1){const {reach}=handle([pose],[wipe],t,{asked:[],props:[]},[],{})[0];assert.ok(reach.x>=wipes.lo&&reach.x<=wipes.hi&&reach.x<-.75,'on the table, sideways: '+reach.x);assert.equal(reach.y,wipes.y);}
+  assert.equal(stands([wipe],{...at,b:{x:.3,y:1}}).b.wipes,undefined,'a place chosen by hand stays');
+  assert.equal(stands([{...wipe,duration:2},{subject:'a',kind:'cry',start:0,duration:4}]).b.wipes,undefined,'tears');
 });

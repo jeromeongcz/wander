@@ -1,3 +1,10 @@
+## 2026-12-30: Wiping a table really wipes it (on `feature/wipe-the-table`, not merged)
+
+- "Ingat sa Pagtawid": Nanay moved a cloth through the air with her back to the table. In a reference view, whoever wipes now stands at the end of the room's table, turned to it, and the cloth goes over its top. Somebody behind a counter stays behind it; a place chosen by hand stays.
+- A short wipe in a shot where somebody cries or is sad dries tears and stays as it was. The AI is told not to use wipe for tears or a face.
+- Not covered: tables too high for the person (Mang Dado in "Ang Tatay sa Gate"), places without a reference view, and sweeping or washing, which have no movement of their own.
+- Compared in six shots of three projects. No video was exported.
+
 ## 2026-12-30: A child stands in front of the grown-up who gives them something (merged 2026-12-30)
 
 - "Bawal Umutang" was not exported because Aling Nena hid the face of Jun (boy) in "Gabi-gabi": while the pandesal is handed over the two stand close together, and the grown-up stood nearer to us.

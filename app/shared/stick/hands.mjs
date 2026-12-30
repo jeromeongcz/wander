@@ -29,6 +29,11 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     const body=pose.body??standard,tall=['eat','drink'].includes(kind)?body.shoulder/standard.shoulder:1;
     let x=pose.x+ahead*(kind==='tap'?.95:.6)*size,y=ground+(kind==='tap'?2:kind==='wipe'?1.3:1.62)*size*tall,half=.2*size;
     if(!held&&!model&&kind!=='tap'&&lying.counter)y=lying.counter+.12;
+    // The table of the room itself: the cloth goes over the part of its top that this arm reaches.
+    const top=kind==='wipe'&&!model&&pose.actor.wipes;
+    if(top){const to=Math.sign((top.lo+top.hi)/2-pose.x)||1;y=ground+top.y;x=clamp(pose.x+to*1.1*size,top.lo+.1*size,top.hi-.1*size);
+      // Past .75 the body turns sideways to it; the cloth stays on one side of that, so nobody turns back and forth.
+      half=Math.min(.3*size,Math.abs(Math.abs(x-pose.x)-.78*size));}
     if(model&&!held){
       const boxes=model.shapes.map(boxOf),[x1,y1,x2,y2]=[0,1,2,3].map(i=>Math[i<2?'min':'max'](...boxes.map(b=>b[i]))),part={write:.45,stir:.9,wipe:.8,tap:.9,eat:.75}[kind]??.6;
       x=prop.x+(x1+x2)/2*prop.scale;y=prop.y+(y1+(y2-y1)*part)*prop.scale*(prop.flat??1);half=(x2-x1)*prop.scale/2;
@@ -58,7 +63,7 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     }
     else if(kind==='wear')Object.assign(reach,{both:true,side:undefined,spread:Math.min(.45,half/size),head:{k:ease((p-.35)/.25),y:.35*(pose.headSize??1),spread:.85*(pose.headSize??1)}});
     else if(kind==='stir'){const r=Math.min(.24*size,half*.5);x+=r*Math.cos(t*5);y+=.18*size+r*.4*Math.sin(t*5);}
-    else if(kind==='wipe')x+=near*.5*size*Math.sin(t*4.5);
+    else if(kind==='wipe')x+=near*(top?half:.5*size)*Math.sin(t*4.5);
     else if(kind==='fix')Object.assign(reach,{both:true,side:undefined,spread:Math.min(.24,half/size*.6)+.05*Math.sin(t*6)}),y+=.06*size*Math.sin(t*9);
     else if(kind==='tap'){const beat=Math.max(0,Math.sin(t*9));if(held){reach.side*=-1;reach.onHand=true;}else if(model)y+=.22*size*beat;else x-=ahead*.22*size*beat;}
     // Bent knees and a bent back bring the hands down to what lies low: as far as the arms of this body need it.
