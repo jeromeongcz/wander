@@ -53,5 +53,13 @@ test('shots are checked, looked at by the AI and passed on to Video Production',
   await line('Every shot is approved').getByRole('button',{name:'Approve all 1'}).click();await sure.getByRole('button',{name:'Approve all'}).click();
   await popup.getByText('Everything that must pass has passed.').waitFor();await shot('passed');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await popup.getByRole('button',{name:'Close',exact:true}).first().click();await go.click();await page.getByRole('region',{name:'Video Production actions'}).waitFor();assert.equal(await popup.count(),0,'a check that still holds is not asked for again');
+  // What the check saw in a shot can be kept as it is; that lets the video go on, and it can be shown again.
+  const shotId=(await f.ok(`/projects/${f.id}/sequences`)).approvals.shots[0].id;
+  await page.evaluate(([id,shotId])=>{const k='wanderer.view.'+id+'.shotCheck',saved=JSON.parse(localStorage.getItem(k));saved.findings.push({line:'visible',tab:'Motion & Animation',shotId,text:'The picture is too dark to see.'});localStorage.setItem(k,JSON.stringify(saved));},[f.id,shotId]);
+  await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
+  await bar.getByRole('button',{name:'Check shots'}).click();await popup.getByText('1 thing must be fixed first.').waitFor();
+  await line('blank or too dark').locator('summary').click();await line('blank or too dark').getByRole('button',{name:'Keep as it is'}).click();await popup.getByText('Everything that must pass has passed.').waitFor();
+  assert.equal((await f.ok(`/projects/${f.id}/video-check`)).kept.length,1,'Check video reads the same list');
+  await popup.getByRole('button',{name:'Show what I kept (1)'}).click();await popup.getByText('1 thing must be fixed first.').waitFor();
   assert.deepEqual(errors,[]);
 });
