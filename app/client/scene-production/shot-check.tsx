@@ -6,6 +6,7 @@ import {Progress} from '../progress.tsx';
 import {AiMark} from '../ai-confirm.tsx';
 import {useRemembered} from '../remember.ts';
 import {checkLines,checkSignature,fixItems,isMust,planFindings,rate,type CheckResult,type CheckSheet,type Finding,type FixItem,type LineId} from '../../shared/shot-check.ts';
+import {findingKey} from '../../shared/video-check.ts';
 import {ShotFix} from './shot-fix.tsx';
 import {FixAll,FixConfirm,useShotFixes} from './shot-fixes.tsx';
 import type {ReferenceDesk} from '../production-references.tsx';
@@ -30,7 +31,10 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   const signature=useMemo(()=>sheet?checkSignature(sheet as unknown as CheckSheet):'',[sheet]);
   // What the plan and approvals say is always current; what was drawn and listened to holds until something in it changes.
   const plan=useMemo(()=>sheet?planFindings(sheet as unknown as CheckSheet,scenes):[],[sheet,scenes]);
-  const result=saved?.signature===signature?saved:null,all=[...plan,...(result?.findings??[])],must=all.filter(isMust).length,ready=!!result&&!must&&ask.allowed;
+  // What somebody keeps as it is stays kept until that shot changes. Check video reads the same list.
+  const [kept,setKept]=useState<string[]>([]);
+  useEffect(()=>{request<{kept:string[]}>('/projects/'+project.id+'/video-check').then(r=>{if(live.current)setKept(r.kept);},e=>{if(live.current)setError(message(e,'What you kept could not be read.'));});},[project.id,ask.open]);
+  const result=saved?.signature===signature?saved:null,drawn=result?.findings??[],shown=drawn.filter(f=>!(f.shotId&&kept.includes(findingKey(f)))),hidden=drawn.filter(f=>!shown.includes(f)).map(findingKey),all=[...plan,...shown],must=all.filter(isMust).length,ready=!!result&&!must&&ask.allowed;
   // Straight through when the last check passed and nothing changed since.
   const [opened,setOpened]=useState(false),was=useRef<{scene:string;shot:string}|null>(null);
   useEffect(()=>{if((!fixing||!ask.open)&&was.current){setScene(was.current.scene);setShot(was.current.shot);was.current=null;}},[fixing,ask.open]);
@@ -61,6 +65,12 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
         run:()=>void act('Trimming silent time',path,{}).then(done=>{if(done)void check();})});
     }catch(e){if(live.current)production.setError(message(e,'The silent time could not be measured.'));}
   }
+  async function keep(next:string[]){
+    setError('');
+    try{const r=await request<{kept:string[]}>('/projects/'+project.id+'/video-check',{kept:next});if(live.current)setKept(r.kept);}catch(e){if(live.current)setError(message(e,'That could not be saved.'));}
+  }
+  /** Only what was seen in a drawn shot and is a matter of looks; a missing file is not. */
+  const keepable=(f:Finding)=>!!f.shotId&&f.line!=='plays'&&shown.includes(f)&&checkLines.some(l=>l.id===f.line&&l.group==='Quality of each shot');
   const fix=(f:Finding&{note?:string})=>{
     if(f.line==='scenes'){ask.close();const at=scenes.findIndex(s=>s.id===f.sceneId);onPlanShots?.(at<0?undefined:at);return;}
     production.setError('');production.setStatus('');
@@ -73,7 +83,7 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
     if(next)fix({line:'approved',tab:'Motion & Animation',sceneId:next.sceneId,shotId:next.id,text:shotLabel(sheet,next.id)});else back();};
 
   const items=fixItems([...all.filter(f=>f.line!=='stock'||f.designId),...remarks]),failed=new Map(fixes.data?.run?.items.filter(i=>i.state==='not-fixed').map(i=>[i.key,i.reason])),busyNow=!!work||!!sending||looking||busy||!production.online;
-  const item=(key:string,f:Finding&{note?:string},remark?:Finding)=>{const key0=fixItems([remark??f])[0]?.key,ai=key0?items.find(i=>i.key===key0):undefined;return <li key={key}><span>{where(f)&&<strong>{where(f)}: </strong>}{f.text}{f.note&&<small className="muted"> {f.note}</small>}{ai&&failed.has(ai.key)&&<small className="warn-text"> Not fixed by the AI: {failed.get(ai.key)}</small>}</span>{ai&&<button type="button" className="ai-button" disabled={busyNow||fixes.running||!fixes.data} onClick={()=>setAskingFix([ai])}><AiMark/> Fix with AI</button>}<button type="button" onClick={()=>fix(f)}>{f.line==='approved'?'Review':f.line==='scenes'?'Open':'Fix'}</button></li>;};
+  const item=(key:string,f:Finding&{note?:string},remark?:Finding)=>{const key0=fixItems([remark??f])[0]?.key,ai=key0?items.find(i=>i.key===key0):undefined;return <li key={key}><span>{where(f)&&<strong>{where(f)}: </strong>}{f.text}{f.note&&<small className="muted"> {f.note}</small>}{ai&&failed.has(ai.key)&&<small className="warn-text"> Not fixed by the AI: {failed.get(ai.key)}</small>}</span>{ai&&<button type="button" className="ai-button" disabled={busyNow||fixes.running||!fixes.data} onClick={()=>setAskingFix([ai])}><AiMark/> Fix with AI</button>}<button type="button" onClick={()=>fix(f)}>{f.line==='approved'?'Review':f.line==='scenes'?'Open':'Fix'}</button>{keepable(f)&&<button type="button" disabled={!!work} onClick={()=>void keep([...kept,findingKey(f)])}>Keep as it is</button>}</li>;};
   /** What can be done about a whole line at once. */
   const together=(id:LineId)=>{
     if(id==='fits'&&plan.some(f=>f.line==='fits'&&f.cueId)){const waiting=sheet.audio.some(a=>a.pending?.overlong&&!a.pending.trimmed),kept=sheet.audio.some(a=>a.hasAudio&&a.overlong&&!a.pending);
@@ -105,6 +115,7 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
         return row(l.id,l.label,!saved&&!result||!result&&!planLines.has(l.id)?'todo':own.length?l.must?'fail':'warn':off?'skip':'pass',own.length?'':off??(result&&l.id==='music'&&!sheet.placements?.length&&!sheet.stickSounds?.music?'No music added':''),saved||result?own.map((f,i)=>item(l.id+i,f)):[],together(l.id));})}</ul></section>)}
       {result&&<details className="check-shots"><summary><strong>Each shot</strong><small className="muted">{count('Good')} good · {count('Look again')} to look at · {count('Must fix')} to fix</small></summary>
         <ul>{ratings.map(({q,rating})=><li key={q.id}><button type="button" onClick={()=>{const worst=all.filter(f=>f.shotId===q.id&&f.line!=='approved'&&f.line!=='recorded').sort((a,b)=>Number(isMust(b))-Number(isMust(a)))[0];fix(worst??{line:'approved',tab:'Motion & Animation',sceneId:q.sceneId,shotId:q.id,text:q.title});}}><span>{shotLabel(sheet,q.id)} · {q.title}</span><span className="vi-pill" data-rating={rating}>{rating}</span></button></li>)}</ul></details>}
+      {hidden.length>0&&<button type="button" disabled={!!work} onClick={()=>void keep(kept.filter(k=>!hidden.includes(k)))}>Show what I kept ({hidden.length})</button>}
       <FixAll fixes={fixes} items={items} blocked={busyNow} onAsk={setAskingFix} base={base} fps={fps} format={project.format} sheet={sheet}/>
       {error&&<p role="alert" className="error">{error}</p>}
       {work?<Progress label={work.label} done={work.done} total={work.total}/>:<button type="button" className={result?'':'primary'} disabled={fixes.running} onClick={()=>void check()}>{result?'Check again':'Check shots'}</button>}
