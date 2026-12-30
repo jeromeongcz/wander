@@ -26,12 +26,12 @@ const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|f
 // What a cut may become when somebody of the same kind already has it. Only cuts that keep to what the words say.
 const others={messy:['messy','side','crew','undercut','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
 // "Dressed in", "dress shirt", "on top of" and "investor" name no dress, top or vest.
-const dresses=/\b(?:sun|night|house)?dress(?:es)?\b(?![- ]shirt)|gown/,tops=new RegExp(dresses.source+/|blouse|shirt|(?<!\bon )\btop\b(?![- ]?knot| of)|jacket|coats?\b|sweater|cardigan|hoodie|\bpolo|uniform|\bvests?\b|barong|tunic/.source),lowers=/trousers|pants|jeans|slacks|leggings|shorts|skirt/;
+export const dresses=/\b(?:sun|night|house)?dress(?:es)?\b(?![- ]shirt)|gown/,tops=new RegExp(dresses.source+/|blouse|shirt|(?<!\bon )\btop\b(?![- ]?knot| of)|jacket|coats?\b|sweater|cardigan|hoodie|\bpolo|uniform|\bvests?\b|barong|tunic|\bsando\b/.source),lowers=/trousers|pants|jeans|slacks|leggings|shorts|skirt/;
 // "No jacket" and "instead of a jacket" name what is not worn.
 const kept=text=>text.replace(/\b(?:no|not|without|instead of|rather than)\b(?:(?! (?:but|and|with|in) )[^,.;])*/g,'');
-const shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
+export const shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
 /** The clothes some words describe, already in English. A colour the words do not give is left out. */
-function garments(words,fem){
+export function garments(words,fem){
   const clothes=kept(words);
   // "Damit" is a dress when a woman wears it, and otherwise just clothes.
   const gown=fem&&!tops.test(clothes)&&/\bdamit\b/.test(clothes),topText=clause(clothes,gown?/\bdamit\b/:tops),lowText=clause(clothes,lowers),full=gown||dresses.test(topText),pattern=/sleeve/.test(topText)?undefined:first(topText,patterns);

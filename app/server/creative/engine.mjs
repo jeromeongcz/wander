@@ -1,6 +1,6 @@
 import {createReferencePhotos} from './reference-photos.mjs';
 import {designTargets} from './stick-design.mjs';
-import {canPick} from './saved-homes.mjs';
+import {canPick,outOfRoom} from './saved-homes.mjs';
 import {placeStep} from '../../shared/stick/picks.mjs';
 import {assertReadablePlan,assertReadableConfig} from './readable-plan.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
@@ -56,6 +56,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const {draft}=read(id),library=savedDesigns(),designs=draft?.stickDesigns,models=designTargets(draft).models,own=one=>models.some(t=>t.id===one),pick=ids.filter(one=>own(one)&&!designs?.picks?.[one]&&!designs?.models?.some(m=>m.id===one)&&canPick(library,[one]));
     return pick.length?[{pick:true,ids:pick}]:ids.flatMap(one=>{const step=own(one)?placeStep(designs,one):'draw';return step?[{ids:[one],...(step==='view'?{view:true}:{})}]:[];});
   }
+  const outdoors=(draft,placeId)=>outOfRoom(draft,placeId,savedDesigns());
   const recoveryChecks=new Map();
   const notice=(job,title,detail)=>run('INSERT INTO creative_notices VALUES (?,?,?,?,?,0)',randomUUID(),job,title,detail,now());
   const projectBy=id=>{
@@ -357,7 +358,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const {retry,generate}=createGeneration({store,savedDesigns,designing,read,publish,notice,routes,projectBy,requireVersion,photos,validation,assertFree,seriesContext,persist,active,catalog,adapters,conflict,
     drawReference});
   const {runReview,askOnce,suggestEffects,effectProposal}=createAiQuestions({store,projectBy,assertFree,active,publish,notice,catalog,adapters,routeOf,read,routes,conflict});
-  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {designSteps,outdoors,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

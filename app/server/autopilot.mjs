@@ -19,6 +19,7 @@ import {migrateVisualConfig} from '../shared/image-generation-v2.ts';
 import {readyPlaceOf} from '../shared/stick/ready-places.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 import {createVideoCheck} from './video-check.mjs';
+import {roomedIn} from '../shared/stick/design-check.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
 
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','approve','export'];
@@ -365,11 +366,17 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const placesOf=ctx=>{const {draft}=read(ctx.id),models=draft.stickDesigns?.models??[];return new Map(sheetOf(ctx).shots.filter(q=>models.some(m=>m.id===q.stage?.place)).map(q=>[q.id,q.stage.place]));};
   /** Draws again what the check or the AI look found wrong with a drawing: each drawing once in the life of the project, however often the run is continued. */
   async function redraw(ctx,remarks){
-    const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew “${things.get(id).name}” again`;
+    const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew “${things.get(id).name}” again`,outside=id=>`“${things.get(id).name}” is outdoors, so it is no longer drawn as a room`,once=id=>roomedIn(designOf(c.draft,id))?outside(id):said(id);
     const meant=kept(ctx.id).map(k=>k.slice(k.indexOf(' ')+1)),faults=planFindings(sheetOf(ctx),[]).filter(f=>f.line==='drawn'&&!meant.includes(f.text)&&c.draft.stickDesigns?.models?.some(m=>m.id===f.designId));
-    const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(said(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,ctx.budget-ctx.requests)));
+    const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(once(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,ctx.budget-ctx.requests)));
     for(const i of todo){
       say(ctx,'Drawing '+things.get(i.designId).name+' again');const old=designOf(read(ctx.id).draft,i.designId);
+      // Changing such a drawing would leave its walls, so it is made from the front of the house instead.
+      if(roomedIn(old)){
+        edit(ctx,d=>creative.outdoors(d,i.designId));await references(ctx);
+        const made=designOf(read(ctx.id).draft,i.designId),ok=made&&!roomedIn(made);if(!ok)edit(ctx,d=>withDesign(d,i.designId,old));
+        note(ctx,outside(i.designId)+(ok?'':', but the new drawing could not be used and the old one was kept'));continue;
+      }
       const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[i.designId],instruction:('Fix this: '+i.text).slice(0,490)}));
       const made=designOf(read(ctx.id).draft,i.designId),worse=out.ok&&worseDrawing(old,made,things.get(i.designId).use);
       if(worse)edit(ctx,d=>withDesign(d,i.designId,old));

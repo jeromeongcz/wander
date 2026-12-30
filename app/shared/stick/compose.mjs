@@ -67,8 +67,8 @@ export function cellsOf(nodes,into=new Set(),m=[1,0,0,1,0,0]){
 /** The drawing without its pools of light and smoke: they lie over people, but hide nobody. */
 export const withoutGlow=nodes=>nodes.flatMap(n=>n.kind==='group'?[{...n,children:withoutGlow(n.children)}]:n.kind==='art'&&n.items.length&&n.items.every(i=>i?.f?.q)?[]:[n]);
 
-/** From here on a face, or the food, counts as hidden. */
-export const HIDDEN={face:.35,meal:.55};
+/** From here on a face, the food, or a whole person behind a thing counts as hidden. */
+export const HIDDEN={face:.35,meal:.55,body:.6};
 const STEP=.15,FAR=6,small=a=>(a.scale??1)<.85;
 /** Food on a table somebody sits at; what stands on a shelf is only decoration. */
 const meal=t=>t.meal;
@@ -92,6 +92,15 @@ function overlaps(people,things,at=()=>0){
 export function blockersOf(built){
   const seen=overlaps(cut(built),built.things.map(t=>({...t,cells:boxed(t.box)})).filter(t=>t.cells.length)),out=new Map();
   for(const {p,face} of seen.people)if(face?.by)out.set(p.id,face.by);for(const {t,by} of seen.things)if(by)out.set(t.id,by);return out;
+}
+/** Of everybody on foot, how much of what the picture shows below their chin stands behind a vehicle or a thing of the place. Behind a table or a counter is where people sit and work, and whoever rides or lies down is covered on purpose. */
+export function coveredBodies(built,stage,{x,y,w,h}){
+  const own=new Set([...built.sitters.keys(),...(stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor)),...(stage.actions??[]).filter(a=>a.kind==='lie').map(a=>a.subject)]);
+  return built.faces.filter(f=>!own.has(f.id)).flatMap(f=>{
+    const chin=f.y-.5*f.size,seen=[...cellsOf(f.nodes())].filter(c=>{const u=(c%WIDE-WIDE/2+.5)*CELL,v=LOW+(Math.floor(c/WIDE)+.5)*CELL;return v<chin&&Math.abs(u-x)<w/2&&Math.abs(v-y)<h/2;});if(seen.length<30)return [];
+    const near=built.front.filter(i=>i.base<f.foot-.01&&i.item.kind!=='furniture').map(i=>({item:i.item,cells:itemCells(i)})),count=has=>seen.reduce((n,c)=>n+(has(c)?1:0),0)/seen.length,share=count(c=>near.some(i=>i.cells.has(c)));
+    return [{id:f.id,share,by:share?near.map(i=>({item:i.item,n:count(c=>i.cells.has(c))})).sort((a,b)=>b.n-a.n)[0].item:null}];
+  });
 }
 /** Food on a table somebody sits at, and what is used in this shot. */
 export const mattersOf=(built,stage)=>built.things.filter(t=>['food','cover'].includes(t.kind)&&[...built.sitters.values()].some(s=>s.table?.id===t.on)||(stage.actions??[]).some(a=>a.object===t.id));

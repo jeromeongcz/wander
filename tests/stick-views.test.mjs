@@ -3,8 +3,9 @@ import {existsSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {coveredBodies} from '../app/shared/stick/compose.mjs';
 import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
-import {around,cutOff,describeView,fitted,followView,frameOf,ofShape,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
+import {around,cutOff,describeView,fitted,followView,frameOf,liesFlat,ofShape,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
@@ -50,6 +51,14 @@ test('people get their own places, smaller the farther away, and a place given b
   const stands=standsOf(stage(),view,4),[a,b]=['a','b'].map(id=>stands.get(id));
   assert.ok(a.x<b.x&&Math.hypot(a.x-b.x,a.y-b.y)>.5);assert.ok(sizeAt(view,1)>sizeAt(view,3));
   const moved=standsOf(stage({matchView:{at:{a:{x:2,y:2.5}}}}),view,4).get('a');assert.deepEqual([moved.x,moved.y],[2,2.5]);
+});
+test('the ground lies under whoever stands on it, and a big thing in front of somebody is noticed',()=>{
+  const flat=['Concrete street','Damuhan sa bakuran','Yard of brown earth and grass','Woven mat'],up=['Concrete post street lamp','Tree over the yard','Old chest with a woven mat','Gate ng bakuran'],decor=name=>({on:'floor',kind:'decor',name}),sky=designs().models[0];
+  assert.ok(flat.every(n=>liesFlat(decor(n))));assert.ok(!up.some(n=>liesFlat(decor(n))));assert.ok(!liesFlat({...decor('Yard'),on:'back'}));
+  const seen=(name,props={})=>{const place={id:'place-sala',name:'Sala',category:'object',shapes:sky.shapes,parts:[],seats:[],views:[{...sala,use:undefined,items:[{id:'big',name,kind:'decor',on:'floor',base:-1,shapes:[{type:'rect',color:'#3f7f3f',points:[-8,-1,8,4.6]}]}]}]},s=stage({matchView:{view:sala.id},...props}),built=buildStage(s,cleanDesigns({models:[place]}),'Cinematic Cartoon 3D',1,4,[],16,9,false,true);return coveredBodies(built,s,{x:0,y:5,w:18,h:10});};
+  assert.ok(seen('Damuhan').every(p=>p.share<.05),JSON.stringify(seen('Damuhan')));
+  const hidden=seen('Hedge');assert.equal(hidden.length,2);assert.ok(hidden.every(p=>p.share>.6&&p.by.name==='Hedge'),JSON.stringify(hidden));
+  assert.deepEqual(seen('Hedge',{actions:[{subject:'a',kind:'lie',start:0,duration:4}]}).map(p=>p.id),['b'],'whoever lies down is covered on purpose');
 });
 test('without the option nothing changes: same drawing, same approval for places without a view',()=>{
   const draw=(s,d)=>JSON.stringify(buildStage(s,d,'Cinematic Cartoon',1,4,[],900,1600));

@@ -1,7 +1,7 @@
 // A place of a story takes a saved home that fits, or a changed copy of the closest one. The saved design itself never changes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {baseFor,canPick,compileChange,compilePick,mainThings,pickPrompt,pickSchema,recolour} from '../app/server/creative/saved-homes.mjs';
+import {baseFor,canPick,compileChange,compilePick,mainThings,outOfRoom,pickPrompt,pickSchema,recolour} from '../app/server/creative/saved-homes.mjs';
 import {cleanDesigns} from '../app/shared/stick/designs.mjs';
 import {placeStep} from '../app/shared/stick/picks.mjs';
 
@@ -25,6 +25,17 @@ test('a home that fits is copied as it is, a second home is changed, and an offi
   assert.deepEqual(targets.map(t=>placeStep(d,t.id)),[null,null,'draw','draw']);
   assert.equal(JSON.stringify(library),before);
   assert.deepEqual(cleanDesigns(JSON.parse(JSON.stringify(d))).picks,d.picks,'the choice is saved with the project');
+});
+test('a yard or a doorway is never a room: it is made from the front of the house, or drawn new',()=>{
+  const open=saved('Harap ng asul na bahay');open.design.views[0].walls=[];const all=[...library,open],yard=[{id:'place-e0',name:'Bakuran ni Ana',use:'place'},{id:'place-e1',name:'Pintuan ng bahay ni Ana',use:'place'},{id:'place-e2',name:'Bakuran ni Ben',use:'place'}];
+  const homes=[...answer.homes.slice(0,1),{home:'Ben',house:'Lumang bahay',fit:'as-is',paint}],places=[{id:'place-e0',home:'Ana',saved:'Asul na bahay: Sala'},{id:'place-e1',home:'Ana',saved:'Asul na bahay: Kusina'},{id:'place-e2',home:'Ben',saved:'Lumang bahay: Sala'}];
+  const mine=draft();mine.environments.forEach((e,i)=>{if(yard[i])e.name=yard[i].name;});
+  const d=compilePick({homes,objects:[],places},mine,yard,all).stickDesigns;
+  assert.deepEqual(['place-e0','place-e1','place-e2'].map(id=>[d.picks[id].saved,!!d.picks[id].change]),[['Harap ng asul na bahay',false],['Harap ng asul na bahay',true],['',false]]);
+  // One that was made from a room before this rule is taken out of it; a room stays.
+  const room=name=>({...draft(),stickDesigns:cleanDesigns({models:[{...library[0].design,id:'place-e0',name}],picks:{'place-e0':{saved:'Asul na bahay: Sala',home:'Ana'}}})}),old=room('Bakuran ni Ana'),out=outOfRoom(old,'place-e0',all);
+  assert.equal(out.stickDesigns.models.length,0);assert.deepEqual(out.stickDesigns.picks['place-e0'],{saved:'Harap ng asul na bahay',home:'Ana',change:true});assert.equal(baseFor(out.stickDesigns,'place-e0',all).name,'Harap ng asul na bahay');
+  assert.equal(outOfRoom(old,'place-e0',library).stickDesigns.picks['place-e0'].saved,'');const inside=room('Sala ni Ana');assert.equal(outOfRoom(inside,'place-e0',all),inside);
 });
 test('an eatery is no home: a story place takes one of its views, and another eatery is drawn new',()=>{
   const all=[...library,...['Karinderya: Mula sa harap','Karinderya: Mula sa mesa','Harap ng karinderya'].map(saved)],pick=(id,name)=>({id,home:'',saved:name});

@@ -8,7 +8,7 @@ import {faceBox,facesOnScreen} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
 import {cutOff,frameOf,viewOf} from '../../shared/stick/views.mjs';
 import {sayProblems} from '../../shared/stick/seating.mjs';
-import {HIDDEN,blockersOf,mattersOf,withoutGlow} from '../../shared/stick/compose.mjs';
+import {HIDDEN,blockersOf,coveredBodies,mattersOf,withoutGlow} from '../../shared/stick/compose.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
@@ -58,7 +58,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
   let dark=0,blank=0,looked=0,seen=0,most=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
   // The opening, the middle and the end, and while each line is spoken.
-  const said=(stick?.speech??[]) as {speakerId?:string;start:number;duration:number}[],talking=(id:string,t:number)=>said.some(s=>s.speakerId===id&&t>=s.start&&t<=s.start+s.duration),talks=new Map<string,[number,number]>(),blocked=new Map<string,string>(),goods=new Map<string,number>();
+  const said=(stick?.speech??[]) as {speakerId?:string;start:number;duration:number}[],talking=(id:string,t:number)=>said.some(s=>s.speakerId===id&&t>=s.start&&t<=s.start+s.duration),talks=new Map<string,[number,number]>(),blocked=new Map<string,string>(),goods=new Map<string,number>(),bodies=new Map<string,number[]>(),standing=new Map<string,string>();
   const times=[...new Set([Math.min(.7,shot.seconds*.45),...moments(shot.seconds),...said.filter(s=>actors.some(a=>a.id===s.speakerId)).slice(0,4).map(s=>Math.min(shot.seconds-.05,s.start+s.duration/2))])].sort((a,b)=>a-b);
   for(const t of times){
     drawSequence(full,w,h,shot as never,new Map(),t);
@@ -67,12 +67,13 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     // A card laid over the picture hides the people on purpose.
     if(!flat||!main||(stage?.inserts??[]).some(o=>phase(o as never,t)>0))continue;
     looked++;
-    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech,w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
+    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech,w,h,false,true),/* A shot in its reference view is checked in the framing it shows, not in the whole place. */view=framedView(built.things?buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech,w,h,false,'faces').view:built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
     const by=built.things?blockersOf(built):null;let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
+    let shown=false;
     for(const face of built.faces){
       const {cx,cy,rx,ry}=faceBox(face,view,w,h);
       const inside=cx-rx>=-2&&cx+rx<=w+2&&cy-ry>=-2&&cy+ry<=h+2;
-      if(face.id===main.id&&inside)seen++;
+      /* A close shot in its reference view cuts to whoever speaks, so their face is what it is about just then. */if(inside&&!shown&&(face.id===main.id||built.things&&talking(face.id,t))){shown=true;seen++;}
       if(!inside||face.back||actors.find(a=>a.id===face.id)?.view==='back')continue;
       visible.set(face.id,(visible.get(face.id)??0)+1);
       const x=clamp(cx-rx,w-1),y=clamp(cy-ry,h-1),bw=Math.max(1,clamp(cx+rx,w)-x),bh=Math.max(1,clamp(cy+ry,h)-y);
@@ -89,6 +90,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
       const text=ink/(c.length/4);if(text>.15)words.set(face.id,(words.get(face.id)??0)+1);
       facts.push({t,face:nameOf(face.id),share:+share.toFixed(2),text:+text.toFixed(2)});
     }
+    for(const {id,share,by} of built.things?coveredBodies(built,stage as never,{x:view.x,y:view.y,w:w/view.zoom,h:h/view.zoom}):[]){facts.push({t,body:nameOf(id),share:+share.toFixed(2)});bodies.set(id,[...(bodies.get(id)??[]),share]);if(share>HIDDEN.body)standing.set(id,by?.name??(by?nameOf(by.id):'Something'));}
     // The food they share and the things they use have to be seen as well.
     for(const thing of built.things?mattersOf(built,stage as never):[]){
       const [x1,y1,x2,y2]=thing.box,at=(u:number,v:number)=>[w/2+(u-view.x)*view.zoom,h/2-(v-view.y)*view.zoom],[a,b]=at(x1!,y2!),[c,d]=at(x2!,y1!),x=clamp(a!,w-1),y=clamp(b!,h-1),bw=Math.max(1,clamp(c!,w)-x),bh=Math.max(1,clamp(d!,h)-y);
@@ -107,6 +109,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     const [bad,spoken]=talks.get(id)??[0,0],speaks=bad>0&&bad>=spoken/2;
     if(speaks||n>=2&&n>=visible.get(id)!/2)add('covered',blocked.has(id)?`${nameOf(blocked.get(id)!)} hides ${nameOf(id)}’s face${speaks?' while they speak':''}.`:`${nameOf(id)}’s face is behind something${speaks?' while they speak':''}.`);
   }
+  for(const [id,shares] of bodies)if(!out.some(f=>f.line==='covered'&&f.text.includes(nameOf(id)))&&shares.filter(s=>s>HIDDEN.body).length>=Math.max(2,shares.length/2))add('covered',`“${standing.get(id)}” stands in front of ${nameOf(id)}.`);
   for(const [name,n] of goods)if(n>=2&&n>=looked/2)add('covered',`${blocked.has(name)?nameOf(blocked.get(name)!)+' hides':'Something hides'} “${name}”.`);
   for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
   return {findings:out,facts,faces:flat,main:main?.id,seen:looked?seen/looked:0,hidden:most};

@@ -246,7 +246,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     const boards=use.tables.filter(q=>q.kind==='table'&&q.state!=='rejected').map(q=>byId(q.item)?.base??9),board=Math.min(9,...boards);
     parts={faces:heads.flatMap(f=>{const p=alone.get(f.id),s=sitters.get(f.id);return p?[{...f,face:1,look:moved(f.id).way||({left:-1,right:1}[s?.face]??0),back:!moved(f.id).way&&(s?s.face==='back'&&s.turns:(stage.actors??[]).find(a=>a.id===f.id)?.view==='back'),over:s&&figures.find(q=>q.id===f.id).sitting>.3?!s.behind:f.foot<board,nodes:()=>resolve(jsx('group',{position:[p.x,p.y,0],scale:p.k},p.content())).nodes}]:[];}),
       things:use.things.filter(x=>x.state!=='rejected'&&!play.things.get(x.id)?.by).map(x=>{const q=play.things.get(x.id),dx=q?q.at[0]-x.base[0]:0,dy=q?q.at[1]-x.base[1]:0,own=byId(x.item);return {id:x.id,name:x.name,kind:x.kind,on:x.on,box:[x.box[0]+dx,x.box[1]+dy,x.box[2]+dx,x.box[3]+dy],nodes:()=>resolve(jsx('group',{position:[dx,dy,0]},still(['alone',view.items.indexOf(own),x.id].join(),()=>jsx(Props,{models:[{id:own.id,shapes:x.shapes.map(n=>own.shapes[n])}],props:[{model:own.id,x:0,y:0,scale:1}]}))())).nodes};}),sitters,
-      front:view.items.filter(i=>i.on==='floor').map(item=>({item,base:item.base,nodes:()=>resolve(raw(stillOf(view,look,['alone',item.id].join(),()=>jsx(Props,{models:[{id:item.id,shapes:item.shapes}],props:[{model:item.id,x:0,y:0,scale:1}]})))).nodes}))};
+      front:view.items.filter(i=>i.on==='floor').map(item=>({item,base:item.base,nodes:()=>resolve(raw(stillOf(view,look,['alone',item.id].join(),()=>jsx(Props,{models:[{id:item.id,shapes:item.shapes}],props:[{model:item.id,x:0,y:0,scale:1}]})))).nodes})).concat(things.filter(q=>riding.has(q.id)).map(q=>{const p=personAt(q.id,q.x);return {item:{id:q.id,kind:'vehicle'},base:p.y+.02,nodes:()=>resolve(jsx('group',{position:[p.x,p.y,0],scale:p.k},raw(q.nodes()))).nodes};}))};
     if(checking==='parts')return parts;
   }
   const shown=stage.props??[],doer=thing=>{const model=shown[Number(thing.id.slice(4))]?.model;return (stage.actions??[]).find(a=>a.object===model)?.subject;},top=view.items.filter(i=>i.top).sort((a,b)=>a.base-b.base)[0];
@@ -301,5 +301,5 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const step=Math.min(3,186/layers.length),{nodes}=resolve(layers.map((l,i)=>jsx('group',{key:i,position:[l.x,l.y,-95+i*step],scale:l.k,soft:l.soft,alive:!!l.whose},l.content())).concat(jsx('group',{key:'marks',position:[0,0,93]},comicElements(stage.comic,heads,t,style))));
   const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
   return {view:{...camera,background:look.color(view.ceiling.color)},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:heads.length},{x:0,y:0}),stands:[...places].map(([id,{x,y}])=>({id,x,y,...(sitters.has(id)?{seat:sitters.get(id).place.seat,n:sitters.get(id).place.n}:{})})),
-    frame,...(steam.length?{steam}:{}),...(parts?{faces:parts.faces,things:parts.things,sitters}:{})};
+    frame,...(steam.length?{steam}:{}),...(parts?{faces:parts.faces,things:parts.things,front:parts.front,sitters}:{})};
 }
