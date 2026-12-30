@@ -535,11 +535,13 @@ export function Studio() {
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           const thumbnail=state.publish[p.id]?.thumbnail;
+          const plan=state.creative[p.id],synopsis=[...new Set(plan?.draft?[plan.draft.logline,plan.draft.storyArc]:[plan?.synopsis?.logline,plan?.synopsis?.storyArc])].filter(text=>text?.trim());
           return <article className="project-tile" key={p.id} hidden={!shownProjects.has(p)}>
             <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
+            {!!synopsis.length&&<details className="project-tile-synopsis"><summary aria-label={'Synopsis of '+p.title}>Synopsis</summary>{synopsis.map(text=><p key={text}>{text}</p>)}</details>}
             <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;

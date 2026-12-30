@@ -15,7 +15,7 @@ import {randomUUID} from 'node:crypto';
 import {guardVisual,validateProduction} from './production.mjs';
 import {providers,createProviders} from './providers.mjs';
 import {dropOldVersions,readVersion,saveVersion} from './saved-versions.mjs';
-import { sharedDraft, sharedApproved, forgetDraft, planVersion } from './plan-cache.mjs';
+import { sharedDraft, sharedApproved, forgetDraft, planSynopsis, planVersion } from './plan-cache.mjs';
 import {configDefault,processes,settingsInput,storyLength,validatePlan} from './schema.mjs';
 import {error,parse,stringify,hash,now,isObject,exactRoute,routeFor} from './common.mjs';
 import {createCreativeTables} from './tables.mjs';
@@ -129,7 +129,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const row={...get('SELECT config FROM creative_plans WHERE project_id=?',id),...planVersion(store,id)};
     try{
       const config=parse(row.config);assertReadableConfig(config);delete config.minActionsPerShot;withKnownStyle(config);
-      return {config,draft:null,approved:row.approved,version:row.version,summary:true};
+      return {config,draft:null,approved:row.approved,version:row.version,summary:true,synopsis:planSynopsis(store,id)};
     }catch{return readForState(id,false);}
   };
   // The studio's review compares scenes and requirements of the approved plan, never its stick designs: those are large and left out of the reply.
