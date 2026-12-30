@@ -1,3 +1,10 @@
+## 2026-12-30: Ground that is drawn again stays behind the people (merged 2026-12-30)
+
+- In "Ang Bahay sa Kabilang Kanto" the street of Scene 1 cut the picture in two and hid the lower half of everybody. The AI had drawn the path of the saved house again as a concrete street that stands on the floor at the very front, and the app put it there.
+- A thing that was painted behind everybody now stays there when it is drawn again, whatever the answer says. Only furniture says itself where it stands.
+- The street in that project was moved behind the people and otherwise kept as it was. The place and four shots of Scene 1 have to be approved again.
+- The yard of "Bangko sa Harap ng Bahay ni Aling Pilar" in the same project has the same mistake and was not changed. No video was exported.
+
 ## 2026-12-30: A baby and a toddler for Cinematic Cartoon 3D (merged 2026-12-30)
 
 - Two people after the sheets of the user, drawn as shapes in four views: a baby wrapped in a blue blanket, and a barefoot toddler in yellow dungarees. Next to a boy (0.75) the toddler is 0.6 and the baby 0.45 of a grown-up's scale.
