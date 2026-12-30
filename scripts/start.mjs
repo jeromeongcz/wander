@@ -46,7 +46,8 @@ async function stopOwnedServer(){
   if(!livePage.ok||(await livePage.text()).trim()!==localPage.trim())
     throw new Error(`Port ${port} is serving a different WanderHub checkout. Start that checkout instead; this one will not stop it.`);
   console.log(`Stopping this WanderHub server (${pid})…`);
-  if(windows){const [cmd,args]=stopCommand(pid,'win32');await exec(cmd,args);}else process.kill(pid,'SIGTERM');
+  // taskkill fails when one of the old server's helpers is already on its way out, though the server is stopped. What counts is the port, checked below.
+  if(windows){const [cmd,args]=stopCommand(pid,'win32');await exec(cmd,args).catch(error=>console.warn(error.stderr?.trim()||error.message));}else process.kill(pid,'SIGTERM');
   for(let attempt=0;attempt<60;attempt++){
     if(!await listener())return;
     await delay(250);
