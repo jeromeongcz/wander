@@ -1,3 +1,9 @@
+## 2026-12-30: A synopsis on every project card (on `feature/project-synopsis`, not merged)
+
+- A card in Projects has a "Synopsis" that folds open: the hook and the story arc of the plan, ending included. It follows the plan and is changed there, in Creative Studio. A project without a plan has none.
+- No AI request. The text of projects that are not open is read once for each version of their plan.
+- Looked at in a temporary app with copies of three plans, at 1280 and 390 wide.
+
 ## 2026-12-30: Stories are told, not only summarised (merged 2026-12-30)
 
 - The script instructions now ask drama, family, romance, mystery and horror stories for a first-person teller, short lines, a repeated sign, planted clues, two turns and an ending that answers the opening. A brief that asks otherwise comes first.

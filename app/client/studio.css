@@ -114,6 +114,7 @@ main{grid-column:2;padding:22px clamp(14px,2.6vw,32px) 38px;min-width:0;width:10
 .project-tile-footer{display:grid;gap:3px;margin-top:7px;color:var(--muted)}
 .project-tile-footer small{font-size:11px}
 .project-tile-open{display:grid;place-items:center;padding:0 17px;color:var(--accent)}
+.project-tile-synopsis{grid-column:1/-1;padding:0 18px;border-top:1px solid var(--border);font-size:13px}.project-tile-synopsis summary{padding:13px 0;font-weight:650;cursor:pointer}.project-tile-synopsis p{margin:0 0 12px;line-height:1.5;overflow-wrap:anywhere}
 .project-menu{position:absolute;top:10px;right:10px;z-index:1}
 .project-menu-trigger{display:grid;place-items:center;width:34px;min-height:34px;padding:6px;border-color:color-mix(in srgb,var(--border) 72%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--muted)}
 .project-menu-items{position:absolute;top:40px;right:0;display:grid;gap:2px;min-width:128px;padding:5px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 12px 30px color-mix(in srgb,#000 30%,transparent)}

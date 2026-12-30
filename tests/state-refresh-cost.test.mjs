@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createRequirements} from '../app/server/references/requirements.mjs';
 import {renderingStyles} from '../app/shared/rendering-styles.ts';
 import {createGates} from '../app/server/gates.mjs';
-import {forgetDraft,sharedApproved,sharedDraft} from '../app/server/creative/plan-cache.mjs';
+import {forgetDraft,planSynopsis,sharedApproved,sharedDraft} from '../app/server/creative/plan-cache.mjs';
 import {app} from './helpers/app-fixtures.mjs';
 
 test('listing references reads the plan of a project a fixed number of times, however many references it has',t=>{
@@ -47,6 +47,17 @@ test('a plan is parsed once for each version, and a changed plan is read again',
   db.exec(`INSERT INTO creative_history VALUES('p',1,'{"title":"Old"}',5),('p',2,'{"title":"Newer"}',6),('p',3,'{"title":"Not approved"}',NULL)`);
   assert.equal(sharedApproved(store,'p',4).title,'Newer');assert.equal(sharedApproved(store,'p',2).title,'Old');
   db.exec("DELETE FROM creative_plans WHERE project_id='p'");assert.equal(sharedDraft(store,'p'),null);
+});
+
+test('the synopsis of a project that is not open is read once for each version, and a damaged plan has none',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());let reads=0;
+  const store={get:(q,...a)=>{if(/logline/.test(q))reads++;return db.prepare(q).get(...a);}};
+  db.exec(`CREATE TABLE creative_plans(project_id TEXT PRIMARY KEY,config TEXT,draft TEXT,approved INTEGER,version INTEGER);CREATE INDEX creative_plans_state ON creative_plans(project_id,version,approved);
+    INSERT INTO creative_plans VALUES('p','{}','{"logline":" One day. ","storyArc":"They go home."}',NULL,1),('empty','{}',NULL,NULL,0),('bare','{}','{"logline":"","storyArc":""}',NULL,1),('damaged','{}','{"logline":',NULL,1)`);
+  assert.deepEqual(planSynopsis(store,'p'),{logline:'One day.',storyArc:'They go home.'});planSynopsis(store,'p');assert.equal(reads,1);
+  db.exec(`UPDATE creative_plans SET draft='{"logline":"Two days.","storyArc":"They go home."}',version=2 WHERE project_id='p'`);
+  assert.equal(planSynopsis(store,'p').logline,'Two days.');
+  for(const id of ['empty','bare','damaged','nobody'])assert.equal(planSynopsis(store,id),null,id);
 });
 
 test('pages that ask together get the same state, and a change shows at once',async t=>{
