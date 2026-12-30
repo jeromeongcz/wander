@@ -331,7 +331,7 @@ export function Studio() {
   const dirty=!!project&&!isNew&&draft!==project.premise;
   const scenes=state.scenes.filter(s=>s.project_id===project?.id);
   // Cards outside the tab or filters are hidden, not removed, so their covers are not drawn again.
-  const shownProjects=new Set(filterProjects(state.projects,projectTab,projectFilter,state));
+  const inTab=(tab:ProjectTab)=>filterProjects(state.projects,tab,projectFilter,state),shownProjects=new Set(inTab(projectTab));
   const running=state.jobs.filter(j=>j.state==='running');
   // Jobs waiting for their turn count in the header too, so one running and one waiting shows 2.
   const waiting=state.jobs.filter(j=>j.state==='queued');
@@ -530,7 +530,7 @@ export function Studio() {
         {state.projects.length? <div className="cards">{state.projects.slice(0,6).map(p=><button className="panel project-card" key={p.id} onClick={()=>open(p)}><Clapperboard size={21}/><strong>{p.title}</strong><small>{p.format}</small></button>)}</div>:<p className="muted">No projects yet. Start with a story or bring your own video.</p>}
       </section>}
       {page==='Projects'&&<section className="projects-page"><div className="line"><div><span className="eyebrow">YOUR LIBRARY</span><h1>Projects</h1></div><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>
-        {state.projects.length?<ProjectFilters tab={projectTab} setTab={setProjectTab} filter={projectFilter} setFilter={setProjectFilter} found={shownProjects.size}><div className="project-gallery">{state.projects.map(p=>{
+        {state.projects.length?<ProjectFilters tab={projectTab} setTab={setProjectTab} filter={projectFilter} setFilter={setProjectFilter} counts={Object.fromEntries(projectTabs.map(([id])=>[id,inTab(id).length])) as Record<ProjectTab,number>}><div className="project-gallery">{state.projects.map(p=>{
           const projectScenes=state.scenes.filter(scene=>scene.project_id===p.id);
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';

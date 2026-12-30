@@ -1,3 +1,10 @@
+## 2026-12-30: Project filters fit a phone and tell every state (merged 2026-12-30)
+
+- The tabs of Projects are now Running, Continue, Review, Drafts, Finished and All, each with its number of videos in a colour of its own. The numbers follow the name and date filters. "In progress" is gone: it is split into Running, Continue and Drafts.
+- Continue holds what stopped, was paused or was cancelled, also when every shot is approved. An exported video stays under Finished until it changes.
+- The six tabs share one row and the search shares one with a Dates button, which unfolds the two dates. On a phone this is about 106 pixels high instead of 193. An empty date says "Any day".
+- Not checked on a real iPhone.
+
 ## 2026-12-30: A lost reply no longer leaves "Load failed" on a project (merged 2026-12-30)
 
 - When a phone lost the reply to Continue, Pause or Cancel, the card kept the raw browser error ("Load failed") until the page was reloaded, although the press had arrived.
