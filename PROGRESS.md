@@ -1,3 +1,9 @@
+## 2026-12-30: A hug looks like a hug (merged 2026-12-30)
+
+- In a drawn place (Cinematic Cartoon 3D) two who hug now stand body to body, face the viewer and have their near arm across the other. Before, they held their hands out without touching.
+- With something in the hands they stay at arm's length, as before.
+- Arms cross in front; they do not go behind the back.
+
 ## 2026-12-30: Feelings, clothes, outdoor places and big things, for every video (merged 2026-12-30)
 
 - Faces: a person keeps the feeling the plan gives them for the whole shot, also while they do something else or speak. Whoever is sad, afraid or angry no longer smiles in between and has a small speaking mouth. Without a planned feeling the face stays as it was. Only in the 3D styles (`app/shared/stick/shot-people.mjs`).

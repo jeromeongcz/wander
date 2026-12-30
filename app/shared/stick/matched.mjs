@@ -239,6 +239,9 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     const p=personAt(f.id,f.x),content=()=>[!riding.has(f.id)&&shadow(f.wide?2.3:.95),raw(f.nodes())];alone.set(f.id,{...p,content});
     // On a sofa of the place somebody sits in front of its back, not of the floor before it.
     put(p.y,p.x,p.y,p.k,content);
+    // In a hug the near arm of each lies on the other, over whoever is drawn later.
+    const hug=(stage.actions??[]).find(a=>a.kind==='hug'&&!(stage.props??[]).some(p=>p.holder===a.subject||p.holder===a.with)&&[a.subject,a.with].includes(f.id)&&t>a.start+a.duration*.2&&t<a.start+a.duration*.85);
+    if(hug){const o=figures.find(q=>q.id===(hug.subject===f.id?hug.with:hug.subject));if(o&&!sitters.has(o.id)&&!sitters.has(f.id)&&!(f.lying>0||o.lying>0))put(Math.min(p.y,personAt(o.id,o.x).y)-.03,p.x,p.y,p.k,()=>raw(partOf(f.nodes(),'arms')),1);}
     if(f.grips)put(p.y-.04,p.x,p.y,p.k,()=>raw(partOf(f.nodes(),'grip')),1);
   }
   whose=null;
