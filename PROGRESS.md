@@ -9,6 +9,13 @@
 - A paragraph that begins with "Synopsis:" in the notes of a project is what its card shows, also before there is a plan. Without one the card shows the hook and the story arc of the plan, as before.
 - Looked at with the real projects, without changing them: 18 of 20 have one; the other two have neither a plan nor a synopsis in their notes.
 
+## 2026-12-30: No blur (merged 2026-12-30)
+
+- The whole picture is always sharp. Before, the 3D styles showed the place behind a medium or close shot out of focus, and in a change of focus also whoever was not looked at. The user found that it looks off, and the AI look called people "blurred and faded".
+- Removed with it: "Focus moves to" in the shot settings, and the rule that told the AI to plan it. Plans that have one stay valid and keep both people in one picture.
+- The cooler colour behind the people, the glow and the darker corners stay.
+- Compared in four shots of "Bawal Umutang". No video was exported.
+
 ## 2026-12-30: A synopsis on every project card (merged 2026-12-30)
 
 - A card in Projects has a "Synopsis" that folds open: the hook and the story arc of the plan, ending included. It follows the plan and is changed there, in Creative Studio. A project without a plan has none.

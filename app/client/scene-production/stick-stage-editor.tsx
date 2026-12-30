@@ -84,9 +84,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       {matched?<>{moves&&chips('Camera',['push','reveal'].includes(stage.camera)?stage.camera:'static',['static','push','reveal'],camera=>setStage({...stage,camera}),cameraName)}<small className="muted">The place stays as the reference shows it. Choose how close it is under Reference view.</small></>:<>{chips('Camera',stage.camera,['static','track','pan','zoom',...(moves?['push','reveal']:[])],camera=>setStage({...stage,camera}),cameraName)}
       {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}</>}
       {moves&&stage.actors.length>1&&<div className="stage-fields">
-        {select(stage.camera==='reveal'?'Starts close on':'In focus',first,stage.actors.map(a=>a.id),focus=>{const {refocus,...rest}=stage;setStage({...rest,focus,...(refocus&&refocus.to!==focus?{refocus}:{})});},name)}
-        {select('Focus moves to',stage.refocus?.to??'',['',...others(first)],to=>{const {refocus,...rest}=stage;setStage(to?{...rest,focus:first,refocus:{to,start:refocus?.start??Math.round(shot.seconds*2)/4}}:rest);},id=>id?name(id):'Nobody else')}
-        {stage.refocus&&number('Focus moves at (s)',stage.refocus.start,start=>setStage({...stage,refocus:{to:stage.refocus!.to,start:Math.max(0,Math.min(shot.seconds-.3,start))}}))}
+        {select(stage.camera==='reveal'?'Starts close on':'In focus',first,stage.actors.map(a=>a.id),focus=>setStage({...stage,focus}),name)}
       </div>}
       {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
       {chips('People in the background',!stage.crowd?'automatic':stage.crowd.count===0?'none':stage.crowd.count<=4?'a few':'many',['automatic','none','a few','many'],value=>{const {crowd,...rest}=stage;

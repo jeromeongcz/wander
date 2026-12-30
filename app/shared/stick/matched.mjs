@@ -13,7 +13,7 @@ import {arrange} from './compose.mjs';
 import {partOf} from './paint.mjs';
 import {shade} from './dressing.mjs';
 import {standard} from './rig.mjs';
-import {lensOf,pulled,pushIn,surge} from './camera.mjs';
+import {pulled,pushIn,surge} from './camera.mjs';
 import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf,worktop} from './views.mjs';
 
 /** How far the fingers of a resting hand reach past the wrist, by the length of the forearm. */
@@ -117,7 +117,7 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(room>0&&(left>0)!==(right>0))frame.x=Math.min(room,Math.max(-room,left>0?Math.max(frame.x-left,hi-frame.w/2):Math.min(frame.x+right,lo+frame.w/2)));
   }
   // `steady`: the widest this moment gets. What stands still is painted once that way, however the camera leans.
-  let steady;const full=frame.h,frameZoom=f=>h/f.h;
+  let steady;const frameZoom=f=>h/f.h;
   const cut=!checking||checking==='faces'?buildStage(bare,designs,style,t,seconds,cues,w,h,'match','framing'):null;
   if(cut&&(match.follow||['push','reveal'].includes(stage.camera))&&!match.zoom&&!match.x&&!match.y){
     const known=plan.near??=new Map(),whole={...frame},headsAt=at=>buildMatched(given,designs,style,at,seconds,cues,w,h,'heads',buildStage,look,lamps,plan).faces,once=(key,make)=>{if(!known.has(key))known.set(key,make());return known.get(key);};
@@ -295,13 +295,8 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   if(crowd&&(stage.crowd?.count>0||!view.walls.length)){const y=Math.max(...view.floor.map(p=>p[1])),k=sizeAt(view,y);put(y,0,y,k,()=>raw(crowd.nodes()),1);}
   if(!steam.length&&view.walls.length)for(const i of view.items.filter(i=>/\bstove|\bkalan\b|\boven\b|pugon/i.test(i.name)).slice(0,1)){const b=around(i);steam.push({x:(b[0]+b[2])/2,y:b[3],k:sizeAt(view,i.base??lineOf(view))});}
   layers.sort((a,b)=>b.base-a.base||b.order-a.order);
-  // The room behind the first person is as soft as the lens says, less in a picture from farther away. A thing in front of somebody, or right behind them such as their bed or bench, is as sharp as they are.
-  const lens=cut&&lensOf(cut,t);if(lens){
-    const near=cut.refocus?1:Math.max(0,Math.min(1,(full/frame.h-1.15)/.5));let soft=lens.soft*near;
-    layers.forEach((l,i)=>{const own=l.whose??layers.slice(i+1).find(o=>o.whose&&l.base-o.base<.4)?.whose;if(own)soft=lens.people[own]??0;l.soft=soft;});
-  }
   // shortcut: a figure is up to 3 deep, so 60 layers keep apart; beyond that neighbours may mix. Draw layer by layer if a shot ever needs more.
-  const step=Math.min(3,186/layers.length),{nodes}=resolve(layers.map((l,i)=>jsx('group',{key:i,position:[l.x,l.y,-95+i*step],scale:l.k,soft:l.soft,alive:!!l.whose},l.content())).concat(jsx('group',{key:'marks',position:[0,0,93]},comicElements(stage.comic,heads,t,style))));
+  const step=Math.min(3,186/layers.length),{nodes}=resolve(layers.map((l,i)=>jsx('group',{key:i,position:[l.x,l.y,-95+i*step],scale:l.k,alive:!!l.whose},l.content())).concat(jsx('group',{key:'marks',position:[0,0,93]},comicElements(stage.comic,heads,t,style))));
   const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
   return {view:{...camera,background:look.color(view.ceiling.color)},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:heads.length},{x:0,y:0}),stands:[...places].map(([id,{x,y}])=>({id,x,y,...(sitters.has(id)?{seat:sitters.get(id).place.seat,n:sitters.get(id).place.n}:{})})),
     frame,...(steam.length?{steam}:{}),...(parts?{faces:parts.faces,things:parts.things,front:parts.front,sitters}:{})};

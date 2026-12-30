@@ -2,15 +2,14 @@
 import * as THREE from 'three';
 import {figureScene,disposeFigureScene,inOrder,releaseSharedShapes,type Node} from '../stick/render.ts';
 import {needsPaint,paintNodes} from '../stick/paint.mjs';
-import {defocus} from '../stick/cinema-look.mjs';
 import {figureEntry,peekFigure,trimFigures,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
-type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture;/** How far out of focus it is, 0 to 1. */blur?:number};
+type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Figure3d={mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
-export type World3d={/** How far out of focus the set is, 0 to 1. */blur?:number;figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
+export type World3d={figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
 type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
 type Slot={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;depth:THREE.MeshDepthMaterial;rims:{mesh:THREE.Mesh;material:THREE.MeshBasicMaterial}[]};
 type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THREE.Points|null;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
@@ -84,33 +83,6 @@ function treat(material:THREE.MeshBasicMaterial,f:Figure3d,solid?:THREE.Color){
   };
 }
 
-type Layer={blur:number;ids:Set<string>};
-/** What is equally sharp and stands together, from back to front. The first layer has the set in it. */
-function layersOf(world:World3d):Layer[]{
-  const layers:Layer[]=[{blur:world.blur??0,ids:new Set()}];
-  for(const c of [...world.cutouts].sort((a,b)=>a.position[2]-b.position[2])){
-    if(Math.abs(layers.at(-1)!.blur-(c.blur??0))>.01)layers.push({blur:c.blur??0,ids:new Set()});
-    layers.at(-1)!.ids.add(c.id);
-  }
-  return layers;
-}
-/** Draws every layer by itself and lays it down as sharp as it should be. In the layers after the first the set is there but not seen, so it still hides what stands behind it; everybody casts their shadow in the first. */
-function drawLayers(ctx:CanvasRenderingContext2D,w:number,h:number,s:State,camera:THREE.Camera,layers:Layer[]){
-  const people=new Set<THREE.Object3D>(),set:THREE.Material[]=[],{scene,renderer}=s,background=scene.background;
-  for(const slot of s.slots.values()){people.add(slot.mesh);for(const r of slot.rims)people.add(r.mesh);}
-  scene.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh&&!people.has(m))for(const material of Array.isArray(m.material)?m.material:[m.material])if(material.colorWrite)set.push(material);});
-  try{
-    layers.forEach((layer,i)=>{
-      for(const [id,slot] of s.slots){const shown=layer.ids.has(id);slot.material.colorWrite=shown;for(const r of slot.rims)r.material.colorWrite=shown;}
-      if(i===1){for(const m of set)m.colorWrite=false;scene.background=null;if(s.points)s.points.visible=false;renderer.shadowMap.autoUpdate=false;}
-      renderer.render(scene,camera);
-      defocus(ctx,renderer.domElement,w,h,layer.blur);
-    });
-  }finally{
-    for(const m of set)m.colorWrite=true;scene.background=background;if(s.points)s.points.visible=true;renderer.shadowMap.autoUpdate=true;
-    for(const slot of s.slots.values()){slot.material.colorWrite=true;for(const r of slot.rims)r.material.colorWrite=true;}
-  }
-}
 export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,world:World3d):void{
   if(state?.renderer.getContext().isContextLost())lost=true;
   if(lost){
@@ -159,9 +131,7 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
   }
   for(const [id,slot] of s.slots)if(!used.has(id)){slot.mesh.visible=false;for(const r of slot.rims)r.mesh.visible=false;}
   s.renderer.setSize(w,h,false);
-  const layers=layersOf(world);
-  if(layers.length===1&&!layers[0]!.blur){s.renderer.render(s.scene,camera);ctx.drawImage(s.renderer.domElement,0,0,w,h);}
-  else drawLayers(ctx,w,h,s,camera,layers);
+  s.renderer.render(s.scene,camera);ctx.drawImage(s.renderer.domElement,0,0,w,h);
   trimFigures(world.cutouts.length);
 }
 

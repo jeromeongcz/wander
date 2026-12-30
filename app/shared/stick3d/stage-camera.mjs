@@ -1,6 +1,6 @@
 /** The 3D camera of a shot at one moment, with the same framing as the flat picture: an action's own, or whoever is speaking. */
 import {cameraAt} from './camera.mjs';
-import {framing,lensOf,pulled,pushIn,touching} from '../stick/camera.mjs';
+import {framing,pulled,pushIn,touching} from '../stick/camera.mjs';
 import {isBook} from '../stick/treatment.mjs';
 import {linesOf} from '../stick/acting.mjs';
 import {naturalMoves,typesOf} from '../stick/natural.mjs';
@@ -28,7 +28,7 @@ function phoneCamera({stage,designs},push,aspect){
   const x=prop.x*S+(x1+x2)/2*k,y=prop.y*S+(y1+y2)/2*k,z=STREET_Z-(prop.depth??(prop.front?-.4:.5));
   return {position:[x,y,z+Math.max((y2-y1)*k,(x2-x1)*k/aspect)*.6/half/push],target:[x,y,0],fov:40,warnings:[]};
 }
-/** `actors` are where the figures stand: [{id,x,z}] in world units. `lens` in the answer is what is out of focus, if anything. */
+/** `actors` are where the figures stand: [{id,x,z}] in world units. */
 export function stageCamera(stick,actors,seconds,time,aspect,adjust){
   const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:stage.focus,refocus:stage.refocus,book:isBook(stick.style),duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time),phone=phoneCamera(stick,pushIn(framed,time),aspect);
   if(phone&&!adjust?.zoom&&!adjust?.pan&&!adjust?.tilt)return phone;
@@ -38,6 +38,5 @@ export function stageCamera(stick,actors,seconds,time,aspect,adjust){
     const still={...framed,camera:'static',auto:false,drift:false},a=seen({...still,shot:'close',focus:framed.first}),b=seen(still),k=pulled(framed,time),between=key=>a[key].map((v,i)=>v+(b[key][i]-v)*k);
     cam={...b,position:between('position'),target:between('target')};
   }else cam=seen(framed);
-  const lens=lensOf(framed,time);if(lens)cam={...cam,lens};
   return stick.style===cinema3d?cinemaCamera(cam):cam;
 }
