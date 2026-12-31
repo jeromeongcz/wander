@@ -1,3 +1,4 @@
+import {spotFor} from '../../shared/worlds/spots.mjs';
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
@@ -28,7 +29,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null,castNotes={},roomOf=()=>null}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null,town=null,castNotes={},roomOf=()=>null}={}){
   // The drawings are only read here. They are most of a long plan, and this runs once for every shot, so they are not copied.
   const {stickDesigns,...plain}=draft,source={...structuredClone(plain),stickDesigns};
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
@@ -197,7 +198,9 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       actors=new Set([...(stage.actors??[]).map(a=>a.id),...(stage.props??[]).filter(p=>p.side==='video').flatMap(p=>Object.values(onVideo(p,stage.actors,cast,stage.actions)))]),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
+    // Where in the story's town this scene is played, when the town has such a place.
+    const scene=town&&sceneOf.get(shot.id),chosen=scene&&(town.spots?.[scene.production?.id]??spotFor(scene.environment,town.places)??(scene.environment?null:spotFor(stage.environment,town.places))),at=chosen&&town.places.find(p=>p.key===chosen);
+    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(at?{town:{id:town.id,at,...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

@@ -124,8 +124,8 @@ export function textHash(text:string):string{
   return text.length+':'+(hash>>>0).toString(16);
 }
 /** Changes whenever something the check drew or listened to changes. Approving something changes nothing that is seen or heard. */
-export function checkSignature(sheet:CheckSheet&{levels?:unknown;world3d?:string|null}):string{
+export function checkSignature(sheet:CheckSheet&{levels?:unknown;world3d?:string|null;town?:string;townScenes?:unknown}):string{
   const cues=sheet.audio.map(a=>{const c=a as Cue&{assetId?:string|null;pending?:{assetId?:string}|null;mix?:{gain?:number}};return [c.id,c.pending?.assetId??c.assetId??null,c.mix?.gain??1];});
   const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
-  return textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,sheet.shots.map(q=>[q.id,(q as {seconds?:number}).seconds,q.stage]),designs,cues,sheet.placements??[],sheet.captions??null,sheet.levels??null]));
+  return textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,...(sheet.town?[sheet.town,sheet.townScenes]:[]),sheet.shots.map(q=>[q.id,(q as {seconds?:number}).seconds,q.stage]),designs,cues,sheet.placements??[],sheet.captions??null,sheet.levels??null]));
 }

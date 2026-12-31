@@ -1,5 +1,7 @@
 // Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
+import {worldById} from './worlds/library.mjs';
+import {coveredByTown,placesIn} from '../shared/worlds/spots.mjs';
 import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
 import {cardSeconds} from './creative/speech-rebalance.mjs';
@@ -65,15 +67,16 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title,shotIds:s.production.shots.map(q=>q.id)}));
 
   /** What the planned shots draw that nobody has designed yet. */
-  function undesigned(draft,style){
+  function undesigned(draft,style,config={}){
+    const town=config.town&&worldById(store,config.town),inTown=town?coveredByTown(draft,config,placesIn(town)):new Set();
     const used=JSON.stringify(stagesOf(draft)),designs=draft.stickDesigns??{},targets=designTargets(draft);
     const places=new Set(draft.scenes.map(s=>draft.environments.find(e=>e.name===s.environment)?.identity?.id).filter(Boolean).map(id=>'place-'+id));
     const have=new Set([...(designs.characters??[]),...(designs.models??[])].map(d=>d.id));
     return [...(drawsPeople(style)?[]:targets.characters.filter(t=>designs.looks?.[t.id]===undefined&&used.includes(t.id))),
-      ...targets.models.filter(t=>readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
+      ...targets.models.filter(t=>!inTown.has(t.id)&&readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
   }
   /** Places and objects a person can still choose a saved design for. */
-  const choosable=draft=>{const designs=draft.stickDesigns??{};return designTargets(draft).models.map(t=>t.id).filter(id=>!designs.models?.some(m=>m.id===id)&&readyPlaceOf(id,designs)===undefined);};
+  const choosable=(draft,config={})=>{const designs=draft.stickDesigns??{},world=config.town&&worldById(store,config.town),inTown=world?coveredByTown(draft,config,placesIn(world)):new Set();return designTargets(draft).models.map(t=>t.id).filter(id=>!inTown.has(id)&&!designs.models?.some(m=>m.id===id)&&readyPlaceOf(id,designs)===undefined);};
   const asked=id=>JSON.parse(get('SELECT log FROM autopilot_runs WHERE project_id=?',id)?.log??'[]').some(l=>l.text===CHOOSE);
   /** How many AI requests a run may use, and anything that stops it from starting. `again` counts a new version, made from nothing but the brief. */
   function estimate(id,again=false){
@@ -87,11 +90,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       :c.draft&&!c.draft.stagedPlanning?'This project was planned in the older way. Create it step by step.':'';
     const scenes=c.draft?.scenes.length||c.config.sceneCount||(c.config.autoLength?12:Math.max(3,Math.min(24,Math.round(c.config.duration/12))));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
-    const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
+    const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).length:Math.min(24,Math.ceil(scenes*1.5));
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
-    const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
+    const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
     const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
-    return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
+    return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft,c.config).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
   const save=(ctx,values)=>{
@@ -215,7 +218,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** Every place comes from a saved design that fits, or is made from the closest one, or is drawn new and then from a corner. With `only` just the places, before any shot is planned, so the shots know the room. */
   async function references(ctx,only=false){
     if(ctx.choose){
-      ctx.choose=false;const ids=choosable(read(ctx.id).draft);
+      ctx.choose=false;const now_=read(ctx.id),ids=choosable(now_.draft,now_.config);
       if(ids.length){
         // An empty choice: what the person leaves open is drawn new, not taken from the saved designs they just looked through.
         edit(ctx,d=>({...d,stickDesigns:{characters:[],models:[],movements:[],effects:[],approved:{},...d.stickDesigns,picks:{...Object.fromEntries(ids.map(id=>[id,{saved:''}])),...d.stickDesigns?.picks}}}));
@@ -223,7 +226,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       }
     }
     const open=()=>{const c=read(ctx.id),designs=c.draft.stickDesigns,places=c.draft.environments.flatMap(e=>e.identity&&designs?.picks?.['place-'+e.identity.id]?['place-'+e.identity.id]:[]);
-      return creative.designSteps(ctx.id,[...new Set([...undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle),...places])].filter(id=>!only||id.startsWith('place-')).slice(0,24));};
+      return creative.designSteps(ctx.id,[...new Set([...undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config),...places])].filter(id=>!only||id.startsWith('place-')).slice(0,24));};
     const tried=new Map();
     for(;;){
       const steps=open(),step=steps.find(s=>(tried.get(JSON.stringify(s))??0)<2);if(!step)break;
@@ -237,7 +240,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       // Without an answer about the saved designs nothing is drawn in their place.
       if(step.pick&&!out.ok&&tried.get(key)>1)throw new Stop('Your saved designs could not be looked through: '+out.detail);
     }
-    const c=read(ctx.id),left=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length;
+    const c=read(ctx.id),left=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).length;
     if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app’s own drawing is used.`);
     edit(ctx,d=>{
       const s=d.stickDesigns;if(!s)return null;

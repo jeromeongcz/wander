@@ -1,3 +1,4 @@
+import {worldById} from '../worlds/library.mjs';
 import {createReferencePhotos} from './reference-photos.mjs';
 import {designTargets} from './stick-design.mjs';
 import {canPick,outOfRoom} from './saved-homes.mjs';
@@ -228,6 +229,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!c.draft)throw error(409,'Write the story first.');
     if(body?.renderingStyle!==undefined){if(!renderingStyles.includes(body.renderingStyle))throw error(400,'Choose an artwork style from the list.');next.renderingStyle=body.renderingStyle;}
     if(body?.world3d!==undefined){if(!body.world3d||!knownWorld(body.world3d))throw error(400,'Choose a 3D world from the list.');next.world3d=currentWorld(body.world3d);}
+    if(body?.town!==undefined){
+      if(body.town&&!worldById(store,body.town))throw error(400,'Choose a town from Assets → Worlds.');
+      next.town=body.town||undefined;delete next.townSpots;
+    }
+    // One scene's place in the town; no value goes back to the scene's own setting.
+    if(body?.spot){const {[String(body.spot.scene)]:_was,...others}=next.townSpots??{};next.townSpots={...others,...(body.spot.place?{[String(body.spot.scene)]:String(body.spot.place)}:{})};}
     if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for this project’s creative job to finish.');
     persist(id,{...c,config:settingsInput(next),draft:restyledDraft(c.draft,p,c.config,settingsInput(next)),version:c.version+1});
     publish();return {message:'Artwork changed. Your plan, recordings and approvals are kept.'};

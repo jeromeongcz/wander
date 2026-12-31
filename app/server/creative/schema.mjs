@@ -46,6 +46,9 @@ export function settingsInput(value){
   if(v.renderingStyle!==undefined&&typeof v.renderingStyle!=='string')throw bad('Invalid rendering style.');
   // The 3D world is stored by look name; absent or null means a project from before 3D, which needs no change.
   if(v.world3d!=null&&v.world3d!==''&&(typeof v.world3d!=='string'||!knownWorld(v.world3d)))throw bad('Unknown 3D world. Choose one of the listed looks by name.');
+  // The story's town, and for each scene the place in it where the person chose something else than the scene's own setting.
+  if(v.town!=null&&v.town!==''&&!(typeof v.town==='string'&&/^(built-in-[a-z]+|[0-9a-f-]{36})$/.test(v.town)))throw bad('Unknown story town.');
+  if(v.townSpots!=null&&Object.entries(object(v.townSpots)).some(([k,s])=>k.length>80||typeof s!=='string'||s.length>90))throw bad('Invalid places in the story town.');
   const g=visual.generation;
   for(const k of ['characterConsistency','environmentConsistency','frameContinuity','approveOpeningFrameFirst','inspection'])if(typeof g[k]!=='boolean')throw bad('Invalid generation preference '+k);
   for(const [k,allowed] of Object.entries({productionMode:['guided','fast'],poseGuidance:['auto','off'],referenceGeneration:['auto','manual'],quality:['project','Draft','Cinematic','Premium'],seedMode:['auto','sequence','manual']}))if(!allowed.includes(g[k]))throw bad('Invalid generation preference '+k);
@@ -56,7 +59,7 @@ export function settingsInput(value){
     const r=object(g.referenceConditioning);
     if(Object.keys(r).some(k=>!['weight','startAt','endAt'].includes(k))||!Number.isFinite(r.weight)||r.weight<.05||r.weight>1||!Number.isFinite(r.startAt)||!Number.isFinite(r.endAt)||r.startAt<0||r.endAt>1||r.startAt>=r.endAt)throw bad('Reference conditioning needs weight 0.05–1 and sampling start/end between 0 and 1, with end after start.');
   }
-  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
+  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.town?{town:v.town,...(v.townSpots?{townSpots:{...v.townSpots}}:{})}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
     style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),...(v.autoLength===true?{autoLength:true}:{}),

@@ -89,12 +89,12 @@ const SavedPicture=memo(function SavedPicture({kind,item,full,load,style,format}
   const designs=useMemo(()=>onlyDesign(kind,full?.design??null) as unknown as NonNullable<Draft['stickDesigns']>,[kind,full]);
   return <WhenNear id={item.id} name={item.name} full={full} load={load} format={format}>{({design})=><StickPreview kind={kind} designs={designs} id={design.id} style={style} label={item.name} format={format}/>}</WhenNear>;
 });
-export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
+export function StickReferences({draft,change,style,design,projectId,designing,format,inTown}:{inTown?:Set<string>;format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
     ...draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name,kind:'character' as Kind}]:[]),
     ...(draft.props??[]).map(p=>({id:p.id,name:p.name,kind:'object' as Kind})),
-    ...draft.environments.flatMap(e=>e.identity?[{id:'place-'+e.identity.id,name:e.name,kind:'place' as Kind}]:[]),
+    ...draft.environments.flatMap(e=>e.identity&&!inTown?.has('place-'+e.identity.id)?[{id:'place-'+e.identity.id,name:e.name,kind:'place' as Kind}]:[]),
   ];
   const designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};
   // The cast order picks each built-in look, the same way the shots do. It is for drawing only and is never saved.

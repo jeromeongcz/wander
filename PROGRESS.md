@@ -5939,3 +5939,11 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Added since the last entry: per-action camera and shot size; All scenes selection, playback and shot settings; scene, shot and action toggles (closed unless one shot is picked).
 - Full `npm test`: 1696 tests, 1514 pass, 34 fail, 148 skipped. Four hung test files were stopped by hand. Each failing file was rerun on the previous main and failed there too.
 - Not run: the older browser tests (`npm run test:browser`). Not checked: an exported video.
+
+## 2026-12-31: A story can be filmed in one town (on feature/3d-world, not merged)
+
+- A 3D story can take a town from Assets → Worlds (New story, or Scene Production → Story town). Each scene is played at the place its setting names (kitchen, living room, market, terminal…); Scene Production can move a scene or keep its own setting.
+- Preview and export draw those shots inside the town with the app's own acting: people drawn in to fit a room, the camera kept inside its walls, the room's own furniture used instead of the shot's drawing of it, and open ground for someone carrying something in.
+- References no longer lists an environment whose every scene is played in the town, and Automatic does not draw it. A place the town lacks is drawn as before.
+- Checked with tests (tests/town-story.test.mjs) and still pictures of the first story's scene 1 drawn by the app's renderer. Not checked: an exported video, the new pickers on screen, a real phone. The first frame of a town takes about 9 seconds here; later frames are fast.
+- Not done: walking and riding as scene actions, the fly-in through the window in videos, drawings on a saved town's buildings in videos.

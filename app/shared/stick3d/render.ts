@@ -9,7 +9,7 @@ type Cutout3d={id:string;position:[number,number,number];width:number;height:num
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Figure3d={mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
-export type World3d={figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
+export type World3d={figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number;far?:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
 type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
 type Slot={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;depth:THREE.MeshDepthMaterial;rims:{mesh:THREE.Mesh;material:THREE.MeshBasicMaterial}[]};
 type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THREE.Points|null;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
@@ -35,7 +35,7 @@ function create():State{
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;restored=false;});
   canvas.addEventListener('webglcontextrestored',()=>{restored=true;});
   let renderer:THREE.WebGLRenderer;
-  try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});}
+  try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,logarithmicDepthBuffer:true});}
   catch{throw new Error('WebGL is unavailable, so the 3D picture cannot be drawn.');}
   renderer.setClearColor(0x000000,0);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
@@ -100,7 +100,7 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
     }
   }
   if(s.points&&world.particles){const attribute=s.points.geometry.getAttribute('position') as THREE.BufferAttribute;world.particles.positions(world.time??0,attribute.array as Float32Array);attribute.needsUpdate=true;}
-  const camera=new THREE.PerspectiveCamera(world.camera.fov,w/h,.1,300);
+  const camera=new THREE.PerspectiveCamera(world.camera.fov,w/h,world.camera.far?.3:.1,world.camera.far??300);
   camera.position.set(...(world.camera.position as [number,number,number]));camera.lookAt(...(world.camera.target as [number,number,number]));
   const used=new Set<string>();
   for(const c of world.cutouts){

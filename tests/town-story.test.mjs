@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {builtInWorlds} from '../app/shared/worlds/world.mjs';
+import {coveredByTown,placesIn,spotFor} from '../app/shared/worlds/spots.mjs';
+import {townCamera,townCutouts} from '../app/shared/stick3d/town.mjs';
+import {settingsInput} from '../app/server/creative/schema.mjs';
+import {stickProject} from './helpers/stick-project.mjs';
+
+const places=placesIn(builtInWorlds[0].world),kitchen=places.find(p=>p.key==='kitchen'),town={id:'built-in-isidro',at:kitchen};
+test('a scene is played where its setting says, or keeps its own setting',()=>{
+  assert.equal(spotFor('Family kitchen at night',places),'kitchen');
+  assert.equal(spotFor('Bus terminal',places),'terminal');
+  assert.equal(spotFor('Shopping mall',places),null);
+});
+test('environments the town has need no drawing',()=>{
+  const env=(id,name)=>({identity:{id},name}),draft={environments:[env('a','Kitchen'),env('b','Shopping mall'),env('c','Market')],scenes:[{environment:'Kitchen',production:{id:'s1'}},{environment:'Market',production:{id:'s2'}}]};
+  assert.deepEqual([...coveredByTown(draft,{},places)],['place-a','place-c']);
+  assert.deepEqual([...coveredByTown(draft,{townSpots:{s2:'own'}},places)],['place-a']);
+});
+test('indoors the camera stays inside the wall and the room keeps its own furniture',()=>{
+  const cam=townCamera(town,{position:[0,1.6,8],target:[0,1.1,0],fov:40},0);
+  assert.ok(cam.position[2]<=kitchen.front+1e-9&&cam.fov>40);
+  const things=[{id:'prop0',thing:'t',position:[1,0,0]},{id:'prop1',thing:'t',of:'lia',position:[1,0,0]},{id:'prop2',thing:'b',position:[9,0,0]}];
+  const left=townCutouts(town,things,{models:[{id:'t',name:'Dining table'},{id:'b',name:'Paper bag'}]},{},0);
+  assert.deepEqual(left.map(c=>c.id),['prop1','prop2']);
+  assert.ok(left[1].position[0]<=kitchen.half);
+});
+test('the story keeps its town and its chosen places',()=>{
+  const base={renderingStyle:'Cinematic Cartoon 3D',genre:['Drama'],style:'Painterly',language:'Filipino',mode:'Automatic',dialogue:true,captions:true,sceneCount:4,sources:[],duration:60,quality:'Draft'};
+  const out=settingsInput({...base,town:'built-in-isidro',townSpots:{s1:'market'}});
+  assert.equal(out.town,'built-in-isidro');assert.equal(out.townSpots.s1,'market');
+});
+
+test('a story in a town: every shot knows its place, a scene can be moved, approvals stay',async t=>{
+  const f=await stickProject(t),base=`/projects/${f.id}/sequences`;await f.compose();
+  await f.ok(base+'/artwork-style',{world3d:'Soft Studio 3D',town:'built-in-isidro'});
+  let sheet=await f.ok(base);
+  assert.equal(sheet.town,'built-in-isidro');assert.ok(sheet.approvals.compose);
+  const [scene]=sheet.townScenes,shot=async()=>(await f.ok(base+'/preview',{all:true,fps:30,visualOnly:true})).shots[0].stick;
+  await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'market'}});
+  assert.equal((await shot()).town.at.key,'market');
+  await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'own'}});
+  assert.equal((await shot()).town,undefined);
+  await f.ok(base+'/artwork-style',{town:''});
+  sheet=await f.ok(base);assert.equal(sheet.town,'');assert.equal((await shot()).town,undefined);
+});

@@ -53,7 +53,7 @@ export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|nu
 export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean;main?:string;/** How much of the time the main face is fully in the picture, from 0 to 1. */seen:number;/** The largest part of a face that something hides. */hidden:number}{
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],out:Omit<Finding,'sceneId'>[]=[],facts:object[]=[];
   const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation',minor=false)=>out.push({line,text,tab,shotId:shot.id,...(minor?{minor}:{})});
-  const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&(!!viewOf(stick.stage,stick.designs)||!worldOf(stick.world3d));
+  const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&(!stick.town&&!!viewOf(stick.stage,stick.designs)||!worldOf(stick.world3d));
   const speakers=(stick?.speech??[]) as {speakerId?:string}[];
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
   let dark=0,blank=0,looked=0,seen=0,most=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();

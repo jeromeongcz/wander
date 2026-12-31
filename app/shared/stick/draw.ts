@@ -19,7 +19,7 @@ import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
 
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;heads?:Record<string,string>;hairs?:Record<string,number>;requests?:Record<string,string[]>;picks?:Record<string,import('./picks.mjs').Pick>;table?:{kind:string;n:number};cast?:(string|undefined)[]};
-export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
+export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;town?:{id:string;at:{key:string;x:number;y:number;z:number;front?:number;half?:number};world?:unknown};previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){
@@ -27,7 +27,7 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
   // A shot that matches its reference view is one drawing in both, since only that keeps the reference's lines.
   const matched=viewOf(stick.stage,stick.designs);
-  if(!matched&&worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
+  if((stick.town||!matched)&&worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const ready=readyPlaceOf(stick.stage.place as string|undefined,stick.designs,stick.stage.homeView as string|undefined)!==undefined;
   stick={...stick,stage:withReadyPlace(stick.stage,stick.designs)};
   const {view,nodes,steam}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);

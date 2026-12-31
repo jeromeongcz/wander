@@ -161,6 +161,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const repairRouteLimited=!!aiRepair?.route&&limits.includes(aiRepair.route.provider);
   const [repairShots,setRepairShots]=useState<string[]>([]);
   const [batchRepairMode,setBatchRepairMode]=useState(false);
+  const [towns,setTowns]=useState<{id:string;world:{name:string}}[]>([]);
+  useEffect(()=>{request<{id:string;world:{name:string}}[]>('/worlds').then(setTowns,()=>{});},[]);
   useEffect(()=>{setBatchRepairMode(false);setRepairShots([]);},[project.id]);
   const [stillReview,setStillReview]=useState<{shotId:string;reason:string}|null>(null);
   const [seenVersion,setSeenVersion]=useState(restored?.version??persisted.version);
@@ -968,6 +970,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <SampleGrid label="3D world" items={worlds3d.map(l=>l.name)} art={name=>worldThumbnail(visual.renderingStyle,name)}
               selected={config.world3d?[config.world3d]:[]} onPick={name=>patch('world3d',name)}/>
             <p>{config.world3d?<strong>{config.world3d}</strong>:'This project was made without 3D and stays that way until you choose a world.'}</p>
+            {!!config.world3d&&<label>Story town<select value={config.town??''} onChange={e=>patch('town',e.target.value)}><option value="">No town: each scene gets its own setting</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select><small className="muted">The whole story happens in this one town. You choose its places in Scene Production.</small></label>}
           </div>
         </fieldset>
         </div>

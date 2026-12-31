@@ -5,6 +5,13 @@ import {townWorld} from '../../shared/worlds/town.mjs';
 import {partsUsed,placeable,recipes,vehicles} from '../../shared/worlds/places.mjs';
 import {Fault} from '../http.mjs';
 
+/** One world by id, or null: a built-in one or one saved in Assets. */
+export function worldById(store,id){
+  const built=builtInWorlds.find(b=>b.id===id);if(built)return built.world;
+  const row=store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='story_worlds'")&&store.get('SELECT data FROM story_worlds WHERE id=?',id);
+  return row?JSON.parse(row.data):null;
+}
+
 export function createWorlds({store}){
   const {run,get,all}=store;
   store.exec('CREATE TABLE IF NOT EXISTS story_worlds (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)');

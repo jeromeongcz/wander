@@ -1,5 +1,6 @@
+import {coveredByTown,placesIn} from '../shared/worlds/spots.mjs';
 import {follows} from './follows.ts';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {Creative,Routes,Provider} from '../shared/creative.ts';
 import type {Job,Project} from '../shared/model.ts';
 import {request} from './api.ts';
@@ -17,6 +18,10 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   const [withPhoto,setWithPhoto]=useState(false),[finding,setFinding]=useState(false);
   // The answer to a save is newer than the studio's copy until the studio catches up.
   const document=saved&&saved.version>desk.document.version?saved:desk.document;
+  // With a story town, the environments it already has are not asked for.
+  const [towns,setTowns]=useState<{id:string;world:{name:string;items:object[]}}[]>([]),townId=document.config.town;
+  useEffect(()=>{if(townId)request<typeof towns>('/worlds').then(setTowns,()=>{});},[townId]);
+  const town=towns.find(t=>t.id===townId),inTown=town?coveredByTown(document.draft,document.config,placesIn(town.world)):undefined;
   const job=desk.jobs.find(j=>j.project_id===project.id&&(j.state==='running'||j.state==='queued'));
   const send=(label:string,path:string,body:object)=>void runLifecycle({begin:()=>{setBusy(label);setError('');},fail:setError,end:()=>{setBusy('');desk.refresh();}},async()=>{
     const answer=await request<Creative>(`/projects/${project.id}/creative/${path}`,{version:document.version,...body});
@@ -38,7 +43,8 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   return <div className="form vi stick-references">
     {busy&&<Progress label={busy}/>}{job&&<Progress label={job.stage||'Working'}/>}
     {error&&<p role="alert" className="error">{error}</p>}
-    <StickReferences designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
+    {!!inTown?.size&&<p className="muted">{inTown.size===1?'One environment comes':inTown.size+' environments come'} from {town!.world.name}, so {inTown.size===1?'it is':'they are'} not listed.</p>}
+    <StickReferences inTown={inTown} designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
     {asking&&!finding&&<AiConfirmDialog ask={asking.ask} confirmLabel={withPhoto?'Find photos':undefined} onCancel={()=>setAsking(undefined)} onConfirm={()=>{if(withPhoto){setFinding(true);return;}const {run}=asking;setAsking(undefined);run();}}>
       {asking.photoFor&&<label className="checkline"><input type="checkbox" checked={withPhoto} disabled={asking.ask.provider==='OpenRouter Free'} onChange={e=>setWithPhoto(e.target.checked)}/> <span>Search the internet for a reference<small className="muted">{asking.ask.provider==='OpenRouter Free'?'OpenRouter Free cannot look at pictures. Choose Codex or Claude Code for References.':'You choose a photo first, then the AI looks at it and draws. Searching uses no AI.'}</small></span></label>}</AiConfirmDialog>}
     {asking?.photoFor&&finding&&<ReferencePhotos projectId={project.id} target={asking.photoFor.id} name={asking.photoFor.name} route={asking.ask.route} close={()=>{setFinding(false);setAsking(undefined);}} draw={photo=>{const {run}=asking;setFinding(false);setAsking(undefined);run(photo);}}/>}

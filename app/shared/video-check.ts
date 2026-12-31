@@ -30,8 +30,8 @@ export const blocking=(findings:VideoFinding[])=>findings.filter(f=>!f.minor);
 export const findingKey=(f:{shotId?:string;text:string})=>f.shotId+' '+f.text;
 /** One for each shot. It changes when something that is seen or heard in the shot changes; approving changes nothing. */
 export function shotSigns(input:object){
-  const sheet=input as {stickDesigns?:object;renderingStyle?:string;world3d?:string|null;captions:{enabled:boolean;styles:unknown;cues:{shotId?:string}[]};audio:{id:string;shotId?:string;pending?:{assetId?:string}|null;assetId?:string|null;duration?:number|null;mix?:{gain?:number}|null}[];shots:(Omit<VideoShot,'sequences'>&{sequences:{id:string;start:number;end:number;description?:string}[]})[]};
-  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown},all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,designs,sheet.captions.enabled,sheet.captions.styles]));
+  const sheet=input as {stickDesigns?:object;renderingStyle?:string;world3d?:string|null;town?:string;townScenes?:unknown;captions:{enabled:boolean;styles:unknown;cues:{shotId?:string}[]};audio:{id:string;shotId?:string;pending?:{assetId?:string}|null;assetId?:string|null;duration?:number|null;mix?:{gain?:number}|null}[];shots:(Omit<VideoShot,'sequences'>&{sequences:{id:string;start:number;end:number;description?:string}[]})[]};
+  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown},all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,...(sheet.town?[sheet.town,sheet.townScenes]:[]),designs,sheet.captions.enabled,sheet.captions.styles]));
   return new Map(sheet.shots.map(q=>[q.id,textHash(JSON.stringify([all,q.stage,q.seconds,q.sequences.map(s=>[s.id,s.start,s.end,s.description]),sheet.audio.filter(a=>a.shotId===q.id).map(a=>[a.id,a.pending?.assetId??a.assetId,a.duration,a.mix?.gain]),sheet.captions.cues.filter(c=>c.shotId===q.id)]))]));
 }
 
