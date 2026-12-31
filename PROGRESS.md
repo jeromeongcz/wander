@@ -7,6 +7,13 @@
 - Bound 3D scene resources to renderer lifetime. Load Creative Studio and the Worlds picker on demand. Recover ambiguous Facebook uploads conservatively and require encrypted production upload connections.
 - Verified with mocked providers and publishing, local Chromium, and native HyperFrames export. No live provider calls or Facebook posts were used for acceptance. Fully rigged characters, persistent navigation between scenes and a full user-project acceptance run remain separate work.
 
+## 2026-12-31: Bayan ng San Isidro — status check
+
+- Checked the current checkout on `main` (`a2c3c50`): San Isidro is the first built-in world. Its validated data contains 963 items, including 201 houses (two story houses), 40 vehicles (29 marked for traffic), two waterways and 12 fields. Revalidating that data leaves it unchanged.
+- `node --test tests/worlds.test.mjs`: all three tests passed. These cover world validation, built-in protection/copying and selected buildings/vehicles in new towns; they do not establish visual quality or collision correctness.
+- Live visual inspection was blocked: Computer Use denied access to the Chrome window. A read of the default local worlds endpoint (`127.0.0.1:4318/api/worlds`) also failed to connect. No live rendering, performance, walking, dialogue or video export was verified in this check.
+- The app still describes worlds as unavailable for videos. No implementation changed; no provider requests, builds or exports were run. Earlier branch labels below are historical notes.
+
 ## 2026-12-31: Bayan ng San Isidro (on `feature/world-sample`, not merged)
 
 - A second world that comes with WanderHub, laid out after the person's own map and listed first: river, creek, two bridges, national road, plaza with gazebo and flag, church, market, barangay and municipal halls, cemetery, health center, police, fire station, school and playground, terminal, bus stop, waiting shed, gas station, about 125 houses, and the province side with huts, chapel, farms, rice fields, lookout and mountains. All stories are meant to share it.
@@ -5980,3 +5987,7 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 - Not checked: any real AI request, the new screens in the app, playback, export.
 - Added 2026-12-31: Check shots flags a thing that vanishes from, or appears on, a table between shots; a sweep action draws a broom, and the town camera shows the sweeper down to the floor. Checked with still pictures only.
 - Added 2026-12-31: Concept offers only the two 3D character styles; 3D Worlds cards with a picture and a full-screen preview replace the look tiles and the town list; new videos start with Cinematic Cartoon 3D in San Isidro. The 2D styles still draw older projects. Old browser click tests of this page were not updated.
+
+## 2026-12-31 San Isidro refinement
+
+Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
