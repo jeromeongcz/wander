@@ -1,5 +1,6 @@
 /** How far the living room and then the bedroom reach to the left of the kitchen. */
-export {LIVING,BEDROOM} from './room-layout.mjs';
+import {LIVING,BEDROOM} from './room-layout.mjs';
+export {LIVING,BEDROOM};
 
 /** The story's own house, a green wooden home with capiz windows and a porch: bedroom, living room, and dining table with the kitchen. The characters stand
  * behind the table, between it and the back counter, so the table keeps its place and nothing tall stands in front of it. */

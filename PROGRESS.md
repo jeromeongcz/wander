@@ -1,3 +1,11 @@
+## 2026-12-31: Two-family video check — phase 4 review
+
+- The native export exposed a missing import in the shared house drawing. Fixed it so rooms render without a browser error.
+- A local two-family story fixture uses the script compiler and town placement to assign Ben to Amber 1 and Mia to Amber 3. It checks each room and that a returning scene resolves to the same home.
+- Native HyperFrames exported an eight-second, 1280 × 720, 24 fps H.264 video with 192 frames. Reviewed frames show the kitchen and living room in the selected homes and the window entrances.
+- The fixture supplies the story and simple shot staging locally. A live Create with AI run, provider routing and a full automatically planned production were not tested. No provider requests or dependencies were added.
+- Output on this computer is `C:/Awesome/family-homes-story-check/render/result.mp4`. Ready for review on the feature branch.
+
 ## 2026-12-31: Midday lighting in 3D towns
 
 - Mapped the shot editor's midday time to the 3D town's day palette; sunset continues to use afternoon. Unknown times now use day rather than night. Removed the separate sunset remapping in the town adapter so the renderer owns the mapping.
