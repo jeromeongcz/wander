@@ -46,6 +46,10 @@ export function createWorlds({store}){
       full();return read(keep(cleanWorld({...source,name:(source.name+' (copy)').slice(0,80)})));
     },
     rename(id,name){own(id);run('UPDATE story_worlds SET name=? WHERE id=?',named(name),id);return read(id);},
-    remove(id){own(id);run('DELETE FROM story_worlds WHERE id=?',id);return {removed:true};},
+    remove(id){
+      own(id);
+      if(get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='creative_plans'")&&get("SELECT 1 FROM creative_plans WHERE json_extract(config,'$.town')=? LIMIT 1",id))throw new Fault(409,'This world is used by a story. Choose another world for that story before deleting it.');
+      run('DELETE FROM story_worlds WHERE id=?',id);return {removed:true};
+    },
   };
 }

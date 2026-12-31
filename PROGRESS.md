@@ -1,3 +1,11 @@
+## 2026-12-31: Main review fixes — request budgets, usage and saved worlds
+
+- On `fix/main-review-budget-worlds-usage`: story planning, its optional improvement, script writing and viewer reading each consume one request before provider dispatch. The Autopilot estimate includes the extra requests; reaching the agreed budget stops the run without sending another request.
+- Creative jobs persist aggregate reported usage with each response receipt, including partial and failed jobs. Missing token fields remain unknown; individual receipts retain their own reported metadata. An ordinary optional-reader failure still saves the script.
+- A world used by a saved story cannot be deleted. An already-missing saved town blocks preview/export with an explicit error, while Scene Production stays available to choose a replacement.
+- Checked: 37/37 affected integration tests and 56/56 accounting/staged-planning/world tests passed (the groups overlap), plus the existing story-plan, continuity, follow and sweep tests. TypeScript and whitespace checks passed. All provider responses used offline fixtures.
+- No live provider request, dependency install, video export or merge. Actual video output and live browser display of the missing-town message were not checked. The fixes are ready locally; PR upload was blocked by automatic approval review pending explicit authorization to push to the GitHub remote.
+
 ## 2026-12-31: Bayan ng San Isidro — status check
 
 - Checked the current checkout on `main` (`a2c3c50`): San Isidro is the first built-in world. Its validated data contains 963 items, including 201 houses (two story houses), 40 vehicles (29 marked for traffic), two waterways and 12 fields. Revalidating that data leaves it unchanged.

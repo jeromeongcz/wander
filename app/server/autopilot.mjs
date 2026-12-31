@@ -93,7 +93,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).length:Math.min(24,Math.ceil(scenes*1.5));
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
     const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
-    const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
+    const likely=(c.draft?0:c.config.storyPlan===true?4:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft,c.config).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
@@ -141,8 +141,15 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     // What the other run records or exports does not hold up a question to the AI.
     await wait(ctx,()=>(turn||!media())&&creative.free(ctx.id)&&!asking(ctx),()=>creative.free(ctx.id)?'Waiting for another job to finish':'Waiting for the AI to finish another request');
     save(ctx,{requests:ctx.requests+count});
-    const begun=await start();if(!begun?.id)return {ok:true,detail:''};
+    let exhausted=false;
+    const charge=()=>{
+      ctx.signal.throwIfAborted();
+      if(ctx.requests>=ctx.budget){exhausted=true;throw new CreativeError(409,`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`,'request-budget');}
+      save(ctx,{requests:ctx.requests+1});
+    };
+    const begun=await start(charge);if(!begun?.id)return {ok:true,detail:''};
     const row=await finished(ctx,'creative_jobs',begun.id);
+    if(exhausted)throw new Final(row?.detail??'The AI request budget was reached. Press Continue to allow more.');
     if(row?.state==='limit')throw new Final('Your AI limit was reached. Press Continue when it is available again.');
     return {ok:row?.state==='completed',detail:row?.detail??''};
   }
@@ -181,7 +188,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function script(ctx){
     if(!read(ctx.id).draft?.scenes?.length){
       say(ctx,'Writing the story');let out;
-      for(let tries=0;tries<2;tries++){out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'script'}));if(out.ok)break;}
+      for(let tries=0;tries<2;tries++){
+        const careful=read(ctx.id).config.storyPlan===true;
+        out=await ai(ctx,careful?0:1,charge=>careful?creative.generateGuarded(ctx.id,{version:read(ctx.id).version,stage:'script'},charge):creative.generate(ctx.id,{version:read(ctx.id).version,stage:'script'}));if(out.ok)break;
+      }
       if(!out.ok)throw new Stop('The story could not be written: '+out.detail);
     }
     if(read(ctx.id).approved)return;

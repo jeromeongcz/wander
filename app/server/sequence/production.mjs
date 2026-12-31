@@ -435,13 +435,17 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** The project's rendering style. A plan without its own copy used to fall back to 'Illustrated' for every prompt. */
   const renderingStyleOf=loaded=>migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle;
   /** The story's town with its places, or null for a story that has none. */
-  const townOf=loaded=>{
-    const id=loaded.config.town,world=id&&worldById(store,id);if(!world)return null;
+  const townOf=(loaded,required=false)=>{
+    const id=loaded.config.town;if(!id)return null;
+    const world=worldById(store,id);if(!world){
+      if(required)throw new CreativeError(409,'The story’s saved town is missing. Choose another world in Scene Production before previewing or exporting.');
+      return null;
+    }
     return {id,name:world.name,places:placesIn(world),spots:loaded.config.townSpots??{},...(builtInWorlds.some(b=>b.id===id)?{}:{world})};
   };
   /** For the page: where each scene is played, chosen or taken from its setting. */
   const townSheet=loaded=>{
-    const town=townOf(loaded);if(!town)return {town:'',townScenes:[],townPlaces:[]};
+    const town=townOf(loaded);if(!town)return {town:loaded.config.town??'',...(loaded.config.town?{townProblem:'The story’s saved town is missing. Choose another world before previewing or exporting.'}:{}),townScenes:[],townPlaces:[]};
     return {town:town.id,townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:spotFor(s.environment,town.places),chosen:town.spots[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{
@@ -463,7 +467,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       .filter(row=>clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds)).map(row=>row.shot_id));
     // Shots planned as pictures cannot be drawn; their files and records are left alone.
     if(loaded.draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!scope.shotId||q.id===scope.shotId)&&(!scope.sceneId||s.production.id===scope.sceneId))))throw new CreativeError(409,regenerate);
-    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,world3d:loaded.config.world3d??null,town:townOf(loaded),
+    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,world3d:loaded.config.world3d??null,town:townOf(loaded,true),
       // How each person looks is the same for every shot of one loaded plan.
       castNotes:loaded.castNotes??={},roomOf:saved=>{const rooms=loaded.rooms??=new Map();if(!rooms.has(saved))rooms.set(saved,sisterRoom(store,saved));return rooms.get(saved);}});
     const audio=audioRows(id,loaded,scope);

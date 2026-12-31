@@ -29,3 +29,15 @@ test('a new town holds only the chosen buildings and vehicles that exist',()=>{
   assert.deepEqual(worlds.designs(made.id)['Harap ng simbahan'].items,[{name:'Front of the church'}]);
   assert.throws(()=>worlds.create({name:' '}),/name/);
 });
+
+test('a world in a saved story cannot be deleted until the story chooses another world',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  const q=sql=>db.prepare(sql),store={exec:s=>db.exec(s),run:(s,...a)=>q(s).run(...a),get:(s,...a)=>q(s).get(...a),all:(s,...a)=>q(s).all(...a)};
+  const worlds=createWorlds({store}),copy=worlds.copy(builtInWorlds[0].id);
+  db.exec('CREATE TABLE creative_plans (project_id TEXT, config TEXT)');
+  store.run('INSERT INTO creative_plans VALUES (?,?)','story',JSON.stringify({town:copy.id}));
+  assert.throws(()=>worlds.remove(copy.id),e=>e.status===409&&/used by a story/.test(e.message));
+  assert.ok(worlds.list().some(w=>w.id===copy.id));
+  store.run('UPDATE creative_plans SET config=?','{}');
+  assert.deepEqual(worlds.remove(copy.id),{removed:true});
+});
