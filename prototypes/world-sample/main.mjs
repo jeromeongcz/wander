@@ -54,7 +54,7 @@ function walk(t){
 
 const home=builtInWorlds[0].world.items.find(i=>i.inside);
 // The sample's own people step aside while the scene plays.
-const others=()=>[...people.map(p=>p.mesh)];
+const others=()=>[...view.rides.filter(r=>r.go).map(r=>r.group),...people.map(p=>p.mesh)];
 scene=makeScene(view,home,{onPlay(){follow=false;for(const o of others())o.visible=false;document.body.classList.add('playing');},onStop(){for(const o of others())o.visible=true;document.body.classList.remove('playing');}});
 const map=walkMap(builtInWorlds[0].world);
 // Lia is the one you walk and drive with.

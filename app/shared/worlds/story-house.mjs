@@ -50,7 +50,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
 
   // ---- The porch: a plank deck and steps, and a lean-to roof on posts with a rail.
   box(g,all,.1,1.35,WOOD,middle,.2,d/2+.76,6,'boards');box(g,1.3,.09,.34,WOOD,1.45,.11,d/2+1.6,1,'boards');box(g,1.3,.06,.34,DARK,1.45,.03,d/2+1.9);
-  const porch=box(front,all+.45,.07,1.65,'#a8352c',middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
+  const porch=box(base,all+.45,.07,1.65,'#a8352c',middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
   for(const x of [x0+.08,x1,-w/2,.6,w/2-.08]){box(front,.12,h-.5,.12,TRIM,x,(h-.5)/2,d/2+1.4);box(front,.2,.14,.2,DEEP,x,.14,d/2+1.4);}
   for(const [a,b] of [[x0+.08,x1],[x1,(x1-w/2)/2+.25],[(x1-w/2)/2+1.45,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
   for(const x of [-1.9,.05]){tube(front,.008,.008,.5,'#3a3a3a',x,h-.75,d/2+1.3,4);tube(front,.14,.09,.18,'#a4522f',x,h-1.08,d/2+1.3,10);for(let i=0;i<9;i++)ball(front,.08,'#4f9a3a',x+rnd()*.3-.15,h-.98-rnd()*.22,d/2+1.3+rnd()*.2-.1,6);}

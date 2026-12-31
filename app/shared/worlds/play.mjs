@@ -1,5 +1,6 @@
 /** Moving about a world: a character who walks (through doors, never walls) or drives, and vehicles that drive themselves. */
 import * as THREE from 'three';
+import {BEDROOM,LIVING} from './story-house.mjs';
 import {rideSize} from './walk.mjs';
 
 /** Where the drawn rider stands on an open vehicle: how far ahead of its middle, and how high. Inside the others nobody shows. */
@@ -46,6 +47,8 @@ export function openPlay({view,world,map,player,host,onStart}){
   }
   // A vehicle's front is its +x; `heading` is the turn that gives it.
   const set=r=>{r.group.position.set(r.x,map.height(r.x,r.z),r.z);r.group.rotation.y=r.heading;};
+  const home=world.items.find(i=>i.story),under=new THREE.Vector3();
+  const indoors=()=>!!home&&!riding&&Math.abs(player.z-home.z)<(home.d??4.4)/2&&player.x-home.x<(home.w??5.4)/2&&player.x-home.x>-(home.w??5.4)/2-LIVING-BEDROOM;
   const stick={x:0,y:0},keys=new Set();let on=false,riding=null,way=[],last=null;
 
   const bar=document.createElement('div');bar.className='play-bar';host.append(bar);
@@ -123,6 +126,9 @@ export function openPlay({view,world,map,player,host,onStart}){
       const now=riding??player,dx=now.x-bx,dz=now.z-bz,c=view.camera.position,target=view.controls.target;
       // The camera comes along, and can still be turned about them.
       c.x+=dx;c.z+=dz;target.set(now.x,(riding?0:player.y??0)+1.2,now.z);
+      // The roof stays on, so indoors the camera comes down to look in under it, from the front.
+      if(indoors())c.lerp(under.set(player.x,2.5,home.z+6.6),Math.min(1,dt*4));
+      else if(c.y<3.5&&!riding)c.y+=(5.5-c.y)*Math.min(1,dt*2);
       const found=!riding&&near();ride.hidden=!riding&&!found;ride.textContent=riding?'Get off':found?`Ride the ${found.kind==='firetruck'?'fire truck':found.kind}`:'';
       return true;
     },

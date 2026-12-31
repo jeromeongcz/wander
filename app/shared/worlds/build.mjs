@@ -408,7 +408,7 @@ export function buildWorld(scene,world,designs={}){
   const local=new THREE.Vector3();
   return {
     rides,
-    /** Opens a house the camera looks into, from its front or from above. */
+    /** Opens the front of a house the camera looks into. Its roof always stays on. */
     openFor(camera,target){
       // Names show only from high up, where the town is being read like a map.
       for(const tag of tags)tag.visible=camera.position.y>40;
@@ -419,8 +419,6 @@ export function buildWorld(scene,world,designs={}){
         const at=home.rooms&&home.group.worldToLocal(target.clone()),near=at?at.x>home.rooms[0]-1&&at.x<home.rooms[1]+1&&Math.abs(at.z)<4:target.distanceTo(home.group.position)<4;
         const open=near&&(local.z>2.2||local.y>4);
         for(const part of home.hide)part.visible=!open;
-        // Somebody inside, or looking in from below the eaves, still sees a roof.
-        for(const part of home.overhead)part.visible=!(open&&local.y>home.eave);
       }
     },
     dispose(){
