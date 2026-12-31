@@ -143,7 +143,7 @@ function clearView(group,town,streetZ){
 export function townSet(town,time,streetZ){
   const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
   if(!world)throw new Error('The story’s town is missing.');
-  const hour=time==='sunset'?'afternoon':time??world.time;
+  const hour=time??world.time;
   const group=new THREE.Group(),camera=new THREE.PerspectiveCamera();
   camera.position.set(0,2,0);
   const built=buildWorld(group,{...world,time:hour},town.designs??{});

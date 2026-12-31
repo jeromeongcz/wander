@@ -1,3 +1,9 @@
+## 2026-12-31: Midday lighting in 3D towns
+
+- Mapped the shot editor's midday time to the 3D town's day palette; sunset continues to use afternoon. Unknown times now use day rather than night. Removed the separate sunset remapping in the town adapter so the renderer owns the mapping.
+- A focused test checks all six shot times. The town-story tests (12) and TypeScript and whitespace checks passed. Live visual and video export checks were not run.
+- Implemented on `fix/san-isidro-midday-light` for review. No provider request, dependency installation or merge.
+
 ## 2026-12-31: Show San Isidro house names in the preview
 
 - The Worlds look-around preview now draws labels above up to 12 nearby houses when the camera is close enough. A Show/Hide house names button controls them. The whole-town overview keeps the existing street and landmark labels readable. The Find house selector still moves to a specific address.
