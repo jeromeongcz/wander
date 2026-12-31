@@ -1,5 +1,4 @@
 import {StoryPlanView} from './story-plan-view.tsx';
-import type {StoryPlan} from '../shared/story-plan.mjs';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {characterStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
@@ -29,11 +28,10 @@ import { speechWarnings } from '../shared/speech-duration.ts';
 import type { RefineTarget } from './creative-story-v2.tsx';
 import { emptyVisual, newScene } from '../shared/creative-v2.ts';
 import { EnhancedBrief } from './creative-brief-v2.tsx';
-import { useEffect, useId, useRef, useState } from 'react';
+import {lazy,Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import {follows} from './follows.ts';
 import {styleThumbnail} from './style-thumbnail.ts';
-import {WorldPicker} from './worlds.tsx';
 import {defaultWorld} from '../shared/stick3d/looks.mjs';
 import { SampleGrid } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
@@ -46,6 +44,8 @@ import { configDefault, factualKinds, looks, languages, sceneCounts } from '../s
 import type { Creative, CreativeConfig, Draft, Provider, Routes, Shot, Source } from '../shared/creative.ts';
 import { formats } from '../shared/model.ts';
 import type { ImageGenRequirement, ImageGenResult, Job, LibraryEntry, Project } from '../shared/model.ts';
+
+const WorldPicker=lazy(()=>import('./worlds.tsx').then(m=>({default:m.WorldPicker})));
 
 type Tab='research'|'script'|'scenes'|'identity'|'timing'|'review';
 const tabs:[Tab,string,typeof Lightbulb][]=[['research','Research & Ideas',Lightbulb],['script','Script Writing',PenLine],['identity','Visual Identity',Palette],['scenes','Scene & Shot Planning',Clapperboard],['timing','Speech & Timing',Clock3],['review','Review & Approval',ClipboardCheck]];
@@ -970,12 +970,14 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </div>
           <div className="concept-block concept-section">
             <header><Globe size={16} aria-hidden="true"/><div><strong>3D Worlds</strong><p>Where your whole story happens. You choose its places in Scene Production.</p></div></header>
-            <WorldPicker chosen={config.town} onPick={id=>{patch('town',id);if(!config.world3d)patch('world3d',defaultWorld);}}/>
+            <Suspense fallback={<p className="muted">Loading worlds…</p>}>
+              <WorldPicker chosen={config.town} onPick={id=>setConfig(prev=>({...prev,town:id,townSpots:undefined,world3d:id?(prev.world3d??defaultWorld):prev.world3d}))}/>
+            </Suspense>
             {!config.town&&<p className="muted">No world chosen: each scene gets its own setting.</p>}
           </div>
           <div className="concept-block">
             <label className={'chip-toggle'+(config.storyPlan===true?' on':'')}><input type="checkbox" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/> Plan the story first</label>
-            <p className="concept-about">Secrets, clues and turns are checked before the script is written. Uses two or three more AI requests.</p>
+            <p className="concept-about">Secrets, clues and turns are checked before the script is written. Uses one outline request, a retry if needed, and one viewer check per scene.</p>
           </div>
         </fieldset>
         </div>
@@ -1053,7 +1055,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         onClick={()=>setDraft(starter(project,config))}>Manual draft</button></div>}
       {!draft?needDraft:<fieldset className="script-view" disabled={disabled||locked||stale||scriptLocked}>
         <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} · {total}s · {config.language}</small></div></div>
-        {(draft as {stagedPlanning?:{storyPlan?:StoryPlan}}).stagedPlanning?.storyPlan&&<StoryPlanView plan={(draft as unknown as {stagedPlanning:{storyPlan:StoryPlan}}).stagedPlanning.storyPlan} scenes={draft.scenes.length}/>}
+        {draft.stagedPlanning?.storyPlan&&<StoryPlanView plan={draft.stagedPlanning.storyPlan} scenes={draft.scenes.length}/>}
+        {draft.stagedPlanning?.storyPlanStale&&<p className="muted">The script changed after its outline was reviewed. Generate a new script with Plan the story first to review a new outline.</p>}
         <div className="story-hero">
           <label className="hero-title"><span className="story-label">Plan title</span><input value={draft.title} maxLength={100} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
           <div className="story-pair">

@@ -49,6 +49,16 @@ export function attachEngineWords<T extends TimedCue>(cues:T[],engine:EngineWord
   });
 }
 
+/** Clip a recording-relative cue to the part of the recording that is played. */
+export function trimCue(cue:TimedCue,trimStart:number,duration:number,shotStart:number):TimedCue|null{
+  const end=trimStart+duration;
+  if(cue.end<=trimStart||cue.start>=end)return null;
+  const at=(time:number)=>shotStart+Math.max(0,Math.min(duration,time-trimStart));
+  const words=cue.words?.filter(w=>w.end>trimStart&&w.start<end).map(w=>({...w,start:at(w.start),end:at(w.end)}));
+  const text=words?.length&&words.length!==cue.words?.length?words.map(w=>w.text).join(' '):cue.text;
+  return {start:at(cue.start),end:at(cue.end),text,...(words?.length?{words}:{})};
+}
+
 /** The part of a caption that is gone before anybody can read it: more than 25 letters a second, or a group of words shown for a blink. */
 export function quickPart(cue:TimedCue,mode:CaptionMode='sentence'):CaptionWord|TimedCue|undefined{
   if(mode==='word')return undefined;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {builtInWorlds} from '../app/shared/worlds/world.mjs';
 import {coveredByTown,placesIn,spotFor,townShot} from '../app/shared/worlds/spots.mjs';
-import {townCamera,townCutouts} from '../app/shared/stick3d/town.mjs';
+import {townCamera,townCutouts,townStick} from '../app/shared/stick3d/town.mjs';
 import {settingsInput} from '../app/server/creative/schema.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 import {narrativePrompt} from '../app/server/creative/staged.mjs';
@@ -15,11 +15,15 @@ test('a scene is played where its setting says, or keeps its own setting',()=>{
   assert.equal(spotFor('Family kitchen at night',places),'kitchen');
   assert.equal(spotFor('Bus terminal',places),'terminal');
   assert.equal(spotFor('Shopping mall',places),null);
+  assert.equal(spotFor('School exterior',places),'school');
+  assert.equal(spotFor('Market outside',places),'market');
+  assert.equal(spotFor('Hospital room',places),null);
 });
 test('environments the town has need no drawing',()=>{
   const env=(id,name)=>({identity:{id},name}),draft={environments:[env('a','Kitchen'),env('b','Shopping mall'),env('c','Market')],scenes:[{environment:'Kitchen',production:{id:'s1'}},{environment:'Market',production:{id:'s2'}}]};
   assert.deepEqual([...coveredByTown(draft,{},places)],['place-a','place-c']);
   assert.deepEqual([...coveredByTown(draft,{townSpots:{s2:'own'}},places)],['place-a']);
+  assert.deepEqual([...coveredByTown(draft,{townSpots:{s2:'no-such-place'}},places)],['place-a']);
 });
 test('indoors the camera stays inside the wall and the room keeps its own furniture',()=>{
   const cam=townCamera(town,{position:[0,1.6,8],target:[0,1.1,0],fov:40},0);
@@ -35,12 +39,15 @@ test('the story keeps its town and its chosen places',()=>{
   assert.equal(out.town,'built-in-isidro');assert.equal(out.townSpots.s1,'market');
 });
 
-test('a story in a town: every shot knows its place, a scene can be moved, approvals stay',async t=>{
+test('a story in a town: every shot knows its place, moving the staging requires approval again',async t=>{
   const f=await stickProject(t),base=`/projects/${f.id}/sequences`;await f.compose();
   await f.ok(base+'/artwork-style',{world3d:'Soft Studio 3D',town:'built-in-isidro'});
   let sheet=await f.ok(base);
-  assert.equal(sheet.town,'built-in-isidro');assert.ok(sheet.approvals.compose);
-  const [scene]=sheet.townScenes,shot=async()=>(await f.ok(base+'/preview',{all:true,fps:30,visualOnly:true})).shots[0].stick;
+  assert.equal(sheet.town,'built-in-isidro');assert.equal(sheet.approvals.compose,false);
+  const [scene]=sheet.townScenes;
+  const wrong=await f.call(base+'/artwork-style',{spot:{scene:scene.id,place:'nonexistent'}});
+  assert.equal(wrong.status,400);
+  const shot=async()=>(await f.ok(base+'/preview',{all:true,fps:30,visualOnly:true})).shots[0].stick;
   await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'market'}});
   assert.equal((await shot()).town.at.key,'market');
   await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'own'}});
@@ -73,7 +80,7 @@ test('an in-use town is protected; a missing town blocks rendering but can be re
   // Simulate an older workspace whose selected town was already removed.
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
   try{db.prepare('DELETE FROM story_worlds WHERE id=?').run(copy.id);}finally{db.close();}
-  const missing=await preview();assert.equal(missing.status,409);assert.match(missing.body.error,/saved town is missing/);
+  const missing=await preview();assert.equal(missing.status,409);assert.match(missing.body.error,/world is missing/);
   const sheet=await f.ok(base);assert.equal(sheet.town,copy.id);assert.match(sheet.townProblem,/missing/);
   await f.ok(base+'/artwork-style',{town:'built-in-isidro',spot:{scene:f.sceneId,place:'market'}});
   assert.equal((await preview()).body.shots[0].stick.town.at.key,'market');
@@ -99,4 +106,28 @@ test('whoever sweeps is shown down to the floor',()=>{
   const cam={position:[0,1.6,6],target:[0,1.6,2],fov:40};
   const shown=townCamera({at:{key:'market'}},cam,2.4,{stage:{actions:[{subject:'a',kind:'sweep'}]},actors:[{id:'a',x:2,z:2}],seconds:5,time:3});
   assert.deepEqual([shown.target,shown.position[2]],[[2,.95,2],7.6]);
+});
+
+test('a project blocks removal of its world until it is detached',async t=>{
+  const f=await stickProject(t),base=`/projects/${f.id}/sequences`;
+  const copy=await f.ok('/worlds',{from:'built-in-isidro'},201);
+  const remove=()=>fetch(f.url+'/api/worlds/'+copy.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  await f.ok(base+'/artwork-style',{town:copy.id,world3d:'Soft Studio 3D'});
+  const denied=await remove();
+  assert.equal(denied.status,409);
+  assert.match(await denied.text(),/Grove/);
+  assert.equal((await f.ok(base)).town,copy.id);
+  await f.ok(base+'/artwork-style',{town:''});
+  assert.equal((await remove()).status,200);
+});
+
+test('vehicle blocking seats the named driver rather than someone mentioned earlier',()=>{
+  const cast=[{id:'lia',name:'Lia'},{id:'noel',name:'Noel (Kuya)'}],models=[{id:'trike',name:'Tricycle'}];
+  const stage={actors:[{id:'lia',x:-1}],objects:[{id:'t',model:'trike',x:0}],actions:[{kind:'drive',subject:'t',targetX:3}]};
+  const shots=[{id:'shot',stage,fields:{Objective:'Lia watches as Noel (Kuya) is driving the tricycle.'}}];
+  const sceneOf=new Map([['shot',{environment:'Market'}]]),town=townShot(shots,0,sceneOf,{places},cast,models);
+  assert.deepEqual(town.ride,{actor:'noel',object:'t',driver:true});
+  const staged=townStick({stage,town,designs:{models}}).stage;
+  assert.deepEqual(staged.objects[0].riders,[{actor:'noel',seat:0}]);
+  assert.deepEqual(staged.actors.map(a=>a.id),['lia','noel']);
 });

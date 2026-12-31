@@ -23,3 +23,11 @@ test('no export of the whole video without a check that is still true',{timeout:
   assert.notEqual((await ask()).status,202);assert.doesNotMatch((await ask({sceneId:local})).body.error??'',/Check video/,'one scene as a test needs no check');
   await f.compose();assert.equal((await ask()).status,202);
 });
+
+test('audio placements, the master mix and timeline edits invalidate the video check',()=>{
+  const base={format:'9:16',shots:[{id:'shot',sceneId:'scene',seconds:5,sequences:[]}],levels:{music:1},placements:[]};
+  const sign=sheet=>shotSigns(sheet).get('shot');
+  for(const changed of [{levels:{music:.25}},{placements:[{scope:'shot',shotId:'shot',gain:.25}]},{compositionEdits:'{"trim":1}'},{format:'16:9'}]){
+    assert.notEqual(sign(base),sign({...base,...changed}));
+  }
+});

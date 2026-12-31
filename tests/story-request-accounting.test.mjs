@@ -51,9 +51,9 @@ test('an optional reader failure keeps the script and all earlier reported usage
 
 for(const budget of [1,2])test(`dispatch guard stops a story job at ${budget} requests, including before its reader`,async t=>{
   const f=fixture(t);let charged=0;
-  const job=await f.creative.generateGuarded(f.id,{version:0,stage:'script'},()=>{
+  const job=await f.creative.generate(f.id,{version:0,stage:'script',beforeProviderRequest:()=>{
     if(charged>=budget)throw new CreativeError(409,'Request budget reached.','request-budget');charged++;
-  }),row=await f.finish(job.id);
+  }}),row=await f.finish(job.id);
   assert.equal(row.state,'failed');assert.equal(row.detail,'Request budget reached.');
   assert.equal(f.sent.length,budget);assert.equal(charged,budget);
   assert.equal(JSON.parse(row.result_meta).usage.input,budget===1?10:30);
@@ -69,7 +69,8 @@ test('Autopilot estimates and charges the extra requests, and stops before dispa
   f.creative.saveConfig(f.id,{version:1,config:{...f.creative.read(f.id).config,storyPlan:true}});
   // Exercise the internal guard with more requests than one story normally needs.
   let dispatched=0;
-  f.creative.generateGuarded=async(id,body,charge)=>{
+  f.creative.generate=async(id,body)=>{
+    const charge=body.beforeProviderRequest;
     for(let i=0;i<careful.budget+1;i++){charge();dispatched++;}
     assert.fail('the budget guard did not stop dispatch');
   };

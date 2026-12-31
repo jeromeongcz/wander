@@ -1,3 +1,6 @@
+import {worldById} from '../worlds/library.mjs';
+import {placesIn} from '../../shared/worlds/spots.mjs';
+import {planProblems} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
 import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema,viewShape} from './stick-design.mjs';
@@ -54,7 +57,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     }
     return generate(row.project_id,{...spec,force:true},row.fingerprint);
   }
-  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[],repairSequenceIds=null,repairQueueBase=null,beforeRequest=null){
+  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[],repairSequenceIds=null,repairQueueBase=null){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
     const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
@@ -148,8 +151,10 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     assertFree(id);
     const continuity=seriesContext(p);
+    const world=c.config.town&&worldById(store,c.config.town);
+    const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label)}:c.config;
     const work=design&&designWork(c.draft,design,{style:visual.renderingStyle,format:p.format,language:c.config.language});
-    const prompt=work?work.prompt:stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const prompt=work?work.prompt:stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,promptConfig):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // The reason the answer before this one was refused, so the AI does not make the same mistake. Not part of the saved request: a retry still matches it.
     const last=['script','script-missing','script-cutaways'].includes(stage)?get(`SELECT j.state,j.detail,i.spec,r.job AS rejected FROM creative_jobs j JOIN creative_job_inputs i ON i.job_id=j.id
       LEFT JOIN creative_rejected r ON r.job=j.id WHERE j.project_id=? AND j.process='plan' ORDER BY j.created DESC,j.rowid DESC LIMIT 1`,id):null,lastSpec=parse(last?.spec);
@@ -158,9 +163,10 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     // A change to a full shop shows the AI the whole drawing.
     if(Buffer.byteLength(prompt)>(repair||stage&&stage!=='script'?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
-    const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
+    const careful=stage==='script'&&c.config.storyPlan===true;
+    const key=hash([careful?'creative-story-plan-v1':stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
     // Answers saved before the style directive existed are still reusable, with no new AI request.
-    const unstyledKey=stage?hash(['creative-staged-v4:'+stage,id,route,withoutStyle(prompt)]):null;
+    const unstyledKey=stage&&!careful?hash(['creative-staged-v4:'+stage,id,route,withoutStyle(prompt)]):null;
     const legacyKey=stageScene&&!c.config.motionPlanning&&(expectedFingerprint||body.reuseSaved===true)
       ?hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)])
       :null;
@@ -175,7 +181,9 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         ??(legacyKey?get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',legacyKey,id,stage):null)
         ??get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',unstyledKey,id,stage);
       if(!saved)throw error(404,'No compatible saved response was found. No AI request was sent.');
-      const draft=compileStage(saved.result,c,stageScene);
+      const cachedScript=careful?parse(saved.result):null;
+      const draft=compileStage(careful?cachedScript.script:saved.result,c,stageScene);
+      if(careful)draft.stagedPlanning.storyPlan=cachedScript.storyPlan;
       tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return {cached:true,...(repairNotes.length?{repairs:[...repairNotes]}:{})};
     }
     const cached=get('SELECT result FROM creative_cache WHERE key=?',key);
@@ -220,7 +228,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           // an explicit output cap only to the provider that supports it.
           const outputBudget=stage&&route.provider==='OpenRouter Free'?(stage==='scene-shots'?12000:8000):null;
           controller.signal.throwIfAborted();
-          beforeRequest?.();
+          if(typeof body.beforeProviderRequest==='function')body.beforeProviderRequest();
           const answer=await adapters[route.provider].generate(route,followSelection(input,c.config),responseSchema,outputBudget,controller.signal,...(images?[images]:[]));
           // Commit before returning to any parser/compiler, cancellation check,
           // or validation. Every constituent batch response has its own receipt.
@@ -258,7 +266,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
             const selected=current.draft.scenes.find(s=>s.production?.id===sceneId);
             if(!selected)throw conflict();
             activeSceneTitle=selected.title;
-            const input=scenePlanningPrompt(current.draft,selected,project,current.config);
+            const input=scenePlanningPrompt(current.draft,selected,project,{...current.config,availableTownPlaces:promptConfig.availableTownPlaces});
             if(Buffer.byteLength(input)>repairPromptLimit)throw error(400,'Selected scene context is too long. Shorten its production brief.');
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
             run('UPDATE creative_job_inputs SET spec=?,fingerprint=? WHERE job_id=?',stringify({version:current.version,context:hash(projectContext(project,seriesContext(project))),stage:'scene-shots',sceneId,sceneHash:hash(selected.production)}),fingerprint,job);
@@ -305,17 +313,19 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           return;
         }
         // Careful story writing: the plan comes first, and the script is written from it.
-        const careful=stage==='script'&&c.config.storyPlan===true;
         const storyPlan=careful?await writeStoryPlan(async(input,schema)=>(await request(input,schema,undefined,true)).result,{premise:p.premise,kind:p.kind,title:p.title_custom?p.title:'',language:c.config.language,genre:c.config.genre,seconds:c.config.autoLength?undefined:c.config.duration,scenes:c.config.sceneCount||undefined,brief:c.config.details?.fields},update):null;
         controller.signal.throwIfAborted();
-        if(careful)update('Writing the script');
+        if(careful){
+          if(storyPlan.problems.length)throw error(422,'The story outline still needs work: '+storyPlan.problems.join(' '));
+          update('Writing the script');
+        }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
           photo?await drawFromPhoto({photo,prompt,update,signal:controller.signal,notes:repairNotes,ask:(text,images)=>request(text,stickDesignSchema(design.ids,true,design.view),images),
             compile:raw=>compileStickDesigns(raw,read(id).draft,design.ids,[],{...design,style:visual.renderingStyle,traced:true}),
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
             draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(refused+(careful?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null,storyPlan):prompt),work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(refused+(careful?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null,storyPlan):prompt),work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         update('Validating result');
@@ -375,11 +385,25 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         const draft=stage?compileStage(parsed,base,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         if(careful){
-          draft.stagedPlanning={...draft.stagedPlanning,storyPlan};
-          // A reader who knows only the script. Its failing never loses the script.
-          update('Reading it as a viewer');
-          try{draft.stagedPlanning.storyPlan.reader=parsePlan((await request(readerPrompt(draft),readerSchema,undefined,true)).result).scenes;}
-          catch(e){if(controller.signal.aborted||e.code==='request-budget'||e.code==='limit')throw e;repairNotes.push('The viewer’s reading could not be made: '+e.message);}
+          const problems=planProblems(storyPlan,draft.scenes.length);
+          if(problems.length)throw error(422,'The script no longer fits its outline: '+problems.join(' '));
+          draft.stagedPlanning.storyPlan=storyPlan;
+          delete draft.stagedPlanning.storyPlanStale;
+          const reader=[];
+          for(let count=1;count<=draft.scenes.length;count++){
+            update('Reading scene '+count+' of '+draft.scenes.length);
+            try{
+              const {result}=await request(readerPrompt(draft,count),readerSchema,undefined,true);
+              const impression=parsePlan(result).scenes?.find(s=>s.scene===count);
+              if(impression)reader.push(impression);
+            }catch(e){
+              if(controller.signal.aborted||e.code==='request-budget')throw e;
+              if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
+              repairNotes.push('The viewer’s reading stopped after '+reader.length+' scenes: '+e.message);
+              break;
+            }
+          }
+          storyPlan.reader=reader;
         }
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
@@ -389,7 +413,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         tx(()=>{
           persist(id,{...base,draft,version:base.version+1});
           run('DELETE FROM creative_rejected WHERE job=?',job);
-          if(stage)run('INSERT OR REPLACE INTO creative_stage_cache VALUES (?,?,?,?,?)',key,id,stage,typeof parsed==='string'?parsed:stringify(parsed),now());
+          if(stage)run('INSERT OR REPLACE INTO creative_stage_cache VALUES (?,?,?,?,?)',key,id,stage,careful?stringify({script:parsed,storyPlan}):typeof parsed==='string'?parsed:stringify(parsed),now());
           else run('INSERT OR REPLACE INTO creative_cache VALUES (?,?,?)',key,stringify(target?parsed:scene===null?draft:draft.scenes[scene]),now());
           run("UPDATE creative_jobs SET state='completed',stage='Draft saved',result_meta=?,detail=?,updated=? WHERE id=?",stringify(resultMeta),repairNotes.length?'Adjusted automatically: '+repairNotes.join(' '):null,now(),job);
           notice(job,'Creative draft ready',stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'Script saved. Review and approve it before planning scenes and shots.':stage==='stick-design'?design.pick?'Looked through your saved designs. What does not fit as it is gets drawn next.':'References designed. Review and approve each one.':stage==='scene-shots'?'Selected scene shot plan saved. Other scenes and the approved script are preserved.':partial?'Recovered a valid legacy script and storyboard. Review and complete the missing V2 production guidance before approval.':recoveredPlanGaps?'Recovered incomplete scene timing or missing shot details from the scene direction. Review affected shots before approval.':'Review the new draft in Creative Studio before approving.');

@@ -19,7 +19,7 @@ import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
 
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;heads?:Record<string,string>;hairs?:Record<string,number>;requests?:Record<string,string[]>;picks?:Record<string,import('./picks.mjs').Pick>;table?:{kind:string;n:number};cast?:(string|undefined)[]};
-export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;town?:{id:string;at:{key:string;x:number;y:number;z:number;front?:number;half?:number};world?:unknown};previous?:Omit<StickData,'previous'>&{seconds:number}};
+export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;town?:{id:string;at:{key:string;x:number;y:number;z:number;front?:number;half?:number};world?:unknown;revision?:string;designs?:Record<string,unknown>};previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){

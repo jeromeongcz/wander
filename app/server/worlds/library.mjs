@@ -12,15 +12,21 @@ export function worldById(store,id){
   return row?JSON.parse(row.data):null;
 }
 
-export function createWorlds({store}){
-  const {run,get,all}=store;
-  store.exec('CREATE TABLE IF NOT EXISTS story_worlds (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)');
+export function worldDesigns(store,world){
+  const {get}=store;
   const saved=()=>!!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stick_library'");
   const viewOf=name=>{const row=saved()&&get("SELECT data FROM stick_library WHERE kind='location' AND name=? ORDER BY created DESC",name);return row?JSON.parse(row.data).views?.[0]:undefined;};
   /** The saved drawings a world's buildings ask for, by name. A building from a list of parts gets only those. */
   const designsOf=world=>Object.fromEntries(world.items.flatMap(i=>[...(i.type==='place'?[[i.name,true]]:[]),...[i.front,i.room].filter(Boolean).map(n=>[n,false])]).flatMap(([name,part])=>{
     const view=viewOf(name);return view?[[name,part?partsUsed(name,view):view]]:[];
   }));
+  return designsOf(world);
+}
+
+export function createWorlds({store}){
+  const {run,get,all}=store;
+  store.exec('CREATE TABLE IF NOT EXISTS story_worlds (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)');
+  const saved=()=>!!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stick_library'");
   /** What a new world can be made of: the outside drawings in Assets and the app's vehicles. */
   const choices=()=>({
     places:(saved()?all("SELECT DISTINCT name FROM stick_library WHERE kind='location' ORDER BY name").map(r=>r.name):[]).filter(placeable).map(name=>({name,label:recipes[name]?.label??name})),
@@ -35,7 +41,7 @@ export function createWorlds({store}){
   const own=id=>{if(read(id).builtIn)throw new Fault(400,'A world that comes with WanderHub cannot be changed. Make a copy first.');};
   return {
     list:()=>[...all('SELECT * FROM story_worlds ORDER BY created DESC, id').map(item),...shipped()],
-    designs:id=>designsOf(read(id).world),
+    designs:id=>worldDesigns(store,read(id).world),
     choices,
     create({name,time,places,vehicles:rides}={}){
       full();const can=choices(),only=(asked,list)=>list.map(c=>c.name).filter(n=>Array.isArray(asked)&&asked.includes(n));
@@ -48,8 +54,10 @@ export function createWorlds({store}){
     rename(id,name){own(id);run('UPDATE story_worlds SET name=? WHERE id=?',named(name),id);return read(id);},
     remove(id){
       own(id);
-      if(get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='creative_plans'")&&get("SELECT 1 FROM creative_plans WHERE json_extract(config,'$.town')=? LIMIT 1",id))throw new Fault(409,'This world is used by a story. Choose another world for that story before deleting it.');
-      run('DELETE FROM story_worlds WHERE id=?',id);return {removed:true};
+      const used=get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='creative_plans'")?all("SELECT p.title FROM creative_plans c JOIN projects p ON p.id=c.project_id WHERE json_extract(c.config,'$.town')=? ORDER BY p.title,p.id",id):[];
+      if(used.length)throw new Fault(409,'This world is used by '+used.slice(0,5).map(p=>p.title||'Untitled project').join(', ')+(used.length>5?' and '+(used.length-5)+' more':'')+'. Change those projects’ worlds before deleting it.');
+      run('DELETE FROM story_worlds WHERE id=?',id);
+      return {removed:true};
     },
   };
 }

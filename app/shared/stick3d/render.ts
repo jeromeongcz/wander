@@ -17,6 +17,10 @@ type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THR
 let state:State|null=null,lost=false,restored=false,unregister:(()=>void)|null=null;
 
 function dispose(scene:THREE.Scene){
+  for(const group of [...scene.children])if(typeof group.userData.dispose==='function'){
+    group.userData.dispose();
+    group.removeFromParent();
+  }
   scene.traverse(object=>{
     const mesh=object as THREE.Mesh;if(!mesh.isMesh&&!(object as THREE.Points).isPoints)return;
     mesh.geometry.dispose();

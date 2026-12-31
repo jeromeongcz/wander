@@ -4,7 +4,16 @@
 - Creative jobs persist aggregate reported usage with each response receipt, including partial and failed jobs. Missing token fields remain unknown; individual receipts retain their own reported metadata. An ordinary optional-reader failure still saves the script.
 - A world used by a saved story cannot be deleted. An already-missing saved town blocks preview/export with an explicit error, while Scene Production stays available to choose a replacement.
 - Checked: 37/37 affected integration tests and 56/56 accounting/staged-planning/world tests passed (the groups overlap), plus the existing story-plan, continuity, follow and sweep tests. TypeScript and whitespace checks passed. All provider responses used offline fixtures.
-- No live provider request, dependency install, video export or merge. Actual video output and live browser display of the missing-town message were not checked. The fixes are ready locally; PR upload was blocked by automatic approval review pending explicit authorization to push to the GitHub remote.
+- Reconciled with the newer production fixes on main (`72378ba`), retaining per-scene viewer checks, full dispatch accounting, world revision fingerprints and dependency checks. The combined branch passed 81/81 affected tests and TypeScript checks. The user authorized commit, push and merge; PR #3 is the review path. No live provider request, dependency install or video export was performed for this change; the missing-town alert was not checked in a browser.
+
+## 2026-12-31: Production review fixes
+
+- Prevent a project’s world from being deleted in Assets. Render from the same saved world drawings used by the viewer. Include the world revision in shot approval and video checks, and reopen review when a scene’s staging changes.
+- Match specific places ahead of generic outdoor and room terms. Validate manual assignments, preserve per-scene setting fallbacks, and seat a named driver at the controls. Keep independently handled props distinct through their stable instance IDs.
+- Validate story scene numbers, clue uniqueness and reveal order. Pass the scene’s outline to the shot planner, keep later scenes out of each reader check, preserve the outline on cached reuse, and mark it stale when script content changes. Count each Creative Studio dispatch against Autopilot’s agreed budget.
+- Preserve holds, discoveries and reactions during silence trimming. Allow dialogue-first shots, clip captions to the actual source range, and invalidate the final review when the compiled shots, video timeline or audio mix change.
+- Bound 3D scene resources to renderer lifetime. Load Creative Studio and the Worlds picker on demand. Recover ambiguous Facebook uploads conservatively and require encrypted production upload connections.
+- Verified with mocked providers and publishing, local Chromium, and native HyperFrames export. No live provider calls or Facebook posts were used for acceptance. Fully rigged characters, persistent navigation between scenes and a full user-project acceptance run remain separate work.
 
 ## 2026-12-31: Bayan ng San Isidro — status check
 
