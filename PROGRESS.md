@@ -1,3 +1,9 @@
+## 2026-12-31: Remove unused Scene Production 3D look selector
+
+- Removed the unused “3D look” selector and its import from Scene Production. Character art style and the 3D world/town selector remain available; saved rendering settings are unchanged.
+- Checked: TypeScript (`npm run typecheck`) and whitespace checks passed. No new tests for this small UI removal. Live browser display and video output were not checked.
+- Changed only `app/client/scene-production/stick-production.tsx` and this note on `feature/remove-scene-production-3d-look`, in an isolated checkout to preserve the existing work. No provider requests, dependencies installed or merge.
+
 ## 2026-12-31: Bayan ng San Isidro — status check
 
 - Checked the current checkout on `main` (`a2c3c50`): San Isidro is the first built-in world. Its validated data contains 963 items, including 201 houses (two story houses), 40 vehicles (29 marked for traffic), two waterways and 12 fields. Revalidating that data leaves it unchanged.
@@ -5982,9 +5988,3 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 ## 2026-12-31 San Isidro refinement
 
 Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
-## 2026-12-31: Remove unused Scene Production 3D look selector
-
-- Removed the unused “3D look” selector and its import from Scene Production. Character art style and the 3D world/town selector remain available; saved rendering settings are unchanged.
-- Checked: TypeScript (`npm run typecheck`) and whitespace checks passed. No new tests for this small UI removal. Live browser display and video output were not checked.
-- Changed only `app/client/scene-production/stick-production.tsx` and this note on `feature/remove-scene-production-3d-look`, in an isolated checkout to preserve the existing work. No provider requests, dependencies installed or merge.
-
