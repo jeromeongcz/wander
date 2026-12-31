@@ -48,9 +48,15 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
       for(const s of [-1,1]){box(g,1.1,1.6,.1,'#2a1c14',5.7,7.6,4.4+s*1.52);box(g,.1,1.6,1.1,'#2a1c14',5.7+s*1.52,7.6,4.4);}
       tube(g,1.5,1.7,.6,'#c9b48a',5.7,9.3,4.4,8);add(g,new THREE.SphereGeometry(1.5,16,8,0,Math.PI*2,0,Math.PI/2),paint('#a8453a',2),5.7,9.6,4.4);box(g,.12,1,.12,'#f4efe2',5.7,11.55,4.4);box(g,.5,.12,.12,'#f4efe2',5.7,11.7,4.4);
       for(const s of [-1,1])for(let i=0;i<4;i++)window_(g,s*4.08,2.6,-4+i*2.6,dim,s*Math.PI/2);
-      box(g,4,.25,1.4,'#b0a390',0,.12,7.2);sign(g,it.label,0,3.75,6.53,3.2);
+      box(g,4,.25,1.4,'#b0a390',0,.12,7.2);
+      // The forecourt, its hedges and benches.
+      flat(g,8.4,4.6,paint('#cdbfa2',4),0,.045,8.8);for(const s of [-1,1]){for(let i=0;i<6;i++)ball(g,.42,['#3f8a3a','#2f7238'][i%2],s*4.5,.35,7+i*.75,7);box(g,.5,.12,1.6,'#6b3f1f',s*3,.5,9.2);for(const e of [-.6,.6])box(g,.45,.45,.12,'#5a3418',s*3,.22,9.2+e);}sign(g,it.label,0,3.75,6.53,3.2);
     },
     market(g,it){
+      flat(g,19,14,paint('#bcae92',5),0,.03,.4);
+      // Sellers who spill out past the roof, under umbrellas.
+      for(const s of [-1,1])for(const [z,cloth] of [[-1.5,'#2e6fb0'],[2.5,'#c0392b']]){const x=s*8.2;box(g,1.4,.7,1.6,'#8a5a32',x,.35,z,1,'boards');tube(g,.05,.05,2.4,'#d8d2c2',x,1.2,z,6);tube(g,.08,1.3,.5,cloth,x,2.55,z,8);for(let k=0;k<9;k++)ball(g,.16,['#d84a2b','#e9a62a','#5f9a38'][(k+(z>0?1:0))%3],x-.35+(k%3)*.35,.84,z-.45+Math.floor(k/3)*.45,7);}
+      for(const [x,z] of [[-6.4,5.6],[-5.6,5.9],[6.2,5.7]])box(g,.7,.55,.7,'#a87a46',x,.28,z,1,'boards');for(const x of [3.6,4.3])ball(g,.4,'#e0d2a8',x,.34,5.8,9);
       posts(g,13,9,3.2,'#4a6b52',5);box(g,13.6,.2,9.6,'#b0a390',0,.1,0,2);
       gable(g,13,9.4,3.2,2.2,'#a8622f');box(g,13,2.8,.2,'#c8b48a',0,1.4,-4.6,3,'boards');
       for(let i=0;i<5;i++){const x=-5+i*2.5,cloth=['#c0392b','#2e6fb0','#d98b1f','#3f8a4c','#8a3f7a'][i];
@@ -110,7 +116,8 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
       box(top,4,.25,4,'#8a5a32',0,0,0,1,'boards');posts(top,3.6,3.6,2.4,'#6b4a2a',2);tube(top,.2,3.1,1.5,'#a8453a',0,3.1,0,4).rotation.y=Math.PI/4;for(const s of [-1,1]){box(top,3.8,.1,.1,'#6b3f1f',0,.9,s*1.8);box(top,.1,.1,3.8,'#6b3f1f',s*1.8,.9,0);}
     },
     cemetery(g,it){
-      const w=it.w??18,d=it.d??12;flat(g,w,d,paint('#a8a494',5),0,.035,0);
+      const w=it.w??18,d=it.d??12;flat(g,w,d,paint('#6f9a4a',4),0,.035,0);flat(g,1.2,d,paint('#c9bfa8',4),0,.045,0);
+      for(const s of [-1,1])for(const z of [-d/2+.8,d/2-.9]){const x=s*(w/2-.7);tube(g,.12,.16,1,'#6b4a2a',x,.5,z,7);tube(g,.05,.65,2.6,'#2f6a38',x,2.2,z,9);}
       for(const s of [-1,1]){box(g,.3,1.1,d,'#e8e4d8',s*w/2,.55,0,2);box(g,w/2-1.4,1.1,.3,'#e8e4d8',s*(w/4+.7),.55,d/2,2);box(g,.5,2.2,.5,'#d8d2c2',s*1.4,1.1,d/2);}
       box(g,w,1.1,.3,'#e8e4d8',0,.55,-d/2,2);box(g,3.4,.2,.25,'#4a4f5a',0,2.3,d/2);
       for(let r=0;r<4;r++)for(let c=0;c<8;c++){const x=-w/2+1.6+c*(w-3.2)/7,z=-d/2+1.6+r*(d-3.4)/3,tall=(r*8+c)%11===0?1.4:.7;box(g,1,.55,1.5,(r+c)%3?'#d8d4ca':'#bfc4c8',x,.28,z);box(g,.12,tall,.12,'#f4f2ea',x,.55+tall/2,z-.7);box(g,.45,.12,.12,'#f4f2ea',x,.55+tall*.75,z-.7);}

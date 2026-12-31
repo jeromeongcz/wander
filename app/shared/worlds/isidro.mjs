@@ -29,7 +29,7 @@ export function sanIsidro(){
     // Where people cross the national road.
     ...[-27,-4,30,44].map(x=>civic('crossing',x,-22)),
     // The plaza and what stands around it.
-    {type:'plaza',x:8,z:-41,w:24,d:28,bare:true},civic('gazebo',8,-41),civic('goal',-45.5,-42),civic('goal',-32.5,-42,{turn:Math.PI}),civic('flag',8,-49),
+    {type:'plaza',x:8,z:-41,w:24,d:28,bare:true},civic('gazebo',8,-41),civic('goal',-45.5,-42),civic('goal',-32.5,-42,{turn:Math.PI}),civic('flag',12.6,-52),
     civic('church',8,-64,{label:'SAN ISIDRO PARISH'}),civic('market',-15,-62,{label:'PUBLIC MARKET'}),civic('hall',-14,-40,{label:'BARANGAY HALL',w:11,d:8}),
     civic('hall',30,-42,{label:'MUNICIPAL HALL',w:14,d:10}),civic('cemetery',31,-64,{w:19,d:13}),
     civic('clinic',53,-42,{label:'HEALTH CENTER'}),civic('police',51,-30,{label:'POLICE'}),civic('fire',63,-31,{label:'FIRE STATION'}),

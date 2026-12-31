@@ -38,7 +38,7 @@ function solidsOf(it){
   const w=it.w,d=it.d;
   switch(it.kind){
     case 'church':return all([0,0,8,12],[5.7,4.4,3,3]);
-    case 'market':return all([0,-4.6,13,.2],...[0,1,2,3,4].map(i=>[-5+i*2.5,3.4,1.9,1]));
+    case 'market':return all([0,-4.6,13,.2],...[-8.2,8.2].flatMap(x=>[-1.5,2.5].map(z=>[x,z,1.4,1.6])),...[0,1,2,3,4].map(i=>[-5+i*2.5,3.4,1.9,1]));
     case 'hall':return all([0,0,w??12,d??8]);
     case 'school':return all([0,-8,18,5],[-8,4,5,16]);
     case 'clinic':return all([0,0,8,6]);
