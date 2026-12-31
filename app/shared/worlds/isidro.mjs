@@ -45,13 +45,13 @@ export function sanIsidro(){
     ...block(36,2,5,1),...block(36,16,7,1),...block(36,31,7,2),...block(-23,-3,3,1,0,6),home(5,2),home(11,1),
     ...block(-58,-68,5,1),...block(-23,-78,4,1,0,7),...block(21,-78,3,1,0,7),...block(50,-66,4,3,-HALF,7,6),...block(-72,-62,2,4,HALF,6,8),
     // Across the river: the remote barangay. Each house faces its lane and has its own yard.
-    ...[[-61,-97,Math.PI],[-73,-99,Math.PI],[-45,-97,Math.PI],[-62,-110,0],[-74,-113,0],[-46,-113,-HALF],[-64,-121,HALF],[-42,-122,-HALF],[-62,-132,HALF],[-41,-133,-HALF],[-71,-141,.4],[-47,-142,-.4],[-84,-104,.5],[-85,-124,0],[-74,-129,.2],[-33,-126,-HALF]]
-      .flatMap(([x,z,turn],i)=>[civic('hut',x,z,{turn}),{type:i%2?'banana':'palm',x:x+(i%3?4:-4),z:z-1.5},...(i%3===0?[civic('chickens',x-3,z+(turn===Math.PI?-4:4))]:[]),...(i%4===1?[{type:'fence',x:x-4.2,z,turn:HALF,w:5}]:[]),...(i%5===2?[civic('well',x+4.5,z+2)]:[])]),
+    ...[[-61,-98.5,Math.PI],[-73,-99,Math.PI],[-45,-97,Math.PI],[-62,-110,0],[-74,-113,0],[-46,-113,-HALF],[-64,-121,HALF],[-42,-122,-HALF],[-62,-132,HALF],[-41,-133,-HALF],[-71,-141,.4],[-47,-142,-.4],[-84,-104,.5],[-85,-124,0],[-74,-129,.2],[-33,-126,-HALF]]
+      .flatMap(([x,z,turn],i)=>[civic('hut',x,z,{turn}),{type:i%2?'banana':'palm',x:x+(i%3?4:-4),z:z-1.5},...(i%3===0?[civic('chickens',x-3,z+(turn===Math.PI?-4:4))]:[]),...(i%4===1?[{type:'fence',x:x-4.2,z,turn:HALF,w:5}]:[]),...(i%5===2?[civic('well',x+4.5,z+(turn===Math.PI?-2:2))]:[])]),
     ...[[[-50,-106],[-62,-103],[-74,-106],[-84,-112],[-86,-119]],[[-55,-116],[-68,-126],[-72,-136]]].map(points=>({type:'road',x:points[0][0],z:points[0][1],w:2,dirt:true,points})),
     civic('chapel',-34,-110,{label:'CHAPEL'}),civic('footbridge',-24.5,-108,{turn:HALF}),civic('footbridge',-28.6,-120,{turn:HALF}),
     civic('hut',20,-99),civic('hut',1,-132,{turn:.3}),civic('barn',-2,-111),civic('barn',38,-135,{turn:-.5}),civic('lookout',48,-148),
     // Farm life: carabaos, haystacks, scarecrows and people at work in the paddies.
-    ...[[-9,-99,.6],[-3,-104,2.4],[-14,-103,-1],[-78,-96,1.2],[34,-105,-2]].map(([x,z,turn])=>civic('carabao',x,z,{turn})),
+    ...[[-9,-99,.6],[-3,-104,2.4],[-14,-103,-1],[-79,-101,1.2],[34,-105,-2]].map(([x,z,turn])=>civic('carabao',x,z,{turn})),
     ...[[7,-114],[-54,-103],[-70,-120],[34,-116]].map(([x,z])=>civic('haystack',x,z)),
     ...[[4,-139],[14,-139],[27,-108]].map(([x,z])=>civic('scarecrow',x,z)),
     ...[[41,-98],[47,-103],[63,-99],[69,-104],[84,-100],[45,-116],[62,-121],[68,-115],[86,-117],[58,-137],[80,-134]].map(([x,z],i)=>civic('farmer',x,z,{turn:i*1.7})),
@@ -82,5 +82,7 @@ export function sanIsidro(){
   });
   taken.push({x:-5,z:8,w:9,d:9});
   town.items.push(...green(-84,-79,84,48,320,taken),...green(-84,-152,40,-96,190,taken));
+  const rivers=town.items.filter(i=>i.type==='water').map(i=>({w:i.w,line:curve(i.points,1)}));
+  town.items=town.items.filter(i=>!['tree','palm','banana'].includes(i.type)||!rivers.some(r=>r.line.some(([x,z])=>Math.hypot(x-i.x,z-i.z)<r.w/2+.8)));
   return town;
 }
