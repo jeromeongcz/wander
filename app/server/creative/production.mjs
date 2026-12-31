@@ -14,6 +14,8 @@ import { validateActionCollection } from './actions.mjs';
 import { createHash } from 'node:crypto';
 import {CreativeError,collectValidation,throwValidation} from './providers.mjs';
 import { artFields, assetKinds, briefGroups, cameraMoves, identityFields, motionFields, referenceUses, scriptFields, shotFields } from '../../shared/creative-v2.ts';
+import {cleanHouseholds} from '../../shared/worlds/households.mjs';
+import {cleanWorld} from '../../shared/worlds/world.mjs';
 
 const bad=message=>{throw new CreativeError(400,message,'validation');};
 const obj=(raw,label)=>{if(!raw||typeof raw!=='object'||Array.isArray(raw))bad('Invalid '+label+'.');return raw;};
@@ -104,6 +106,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   if(requireV2&&raw.schemaVersion!==2)bad('The provider did not return a V2 production plan.');
   const upgrade=(profiles,source,kind)=>profiles.map((p,i)=>({...p,identity:source[i]?.identity?identity(source[i].identity,kind,ai):freshIdentity(kind,p.name,namespace)}));
   const characters=upgrade(plan.characters,raw.characters,'character').map(c=>ai&&!baseline?.characters?.some(b=>b.name===c.name||b.identity?.id===c.identity.id)?{...c,identity:{...c.identity,ownGender:true}}:c),environments=upgrade(plan.environments,raw.environments,'environment');
+  let households;try{households=cleanHouseholds(raw.households,characters);}catch(e){bad(e.message);}
   const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,identityDescriptionMax,'prop appearance')}));
   distinct([...characters.map(x=>x.identity.id),...environments.map(x=>x.identity.id),...props.map(x=>x.id)],'identity');
   const subjectAliases={character:identityAliases(characters,true),object:identityAliases(props,true),environment:identityAliases(environments,true)};
@@ -143,12 +146,14 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
       style:asFields(v.style,artFields,'scene override'),shots}};
   }));
   throwValidation(issues);
+  for(const scene of scenes)if(scene.home&&!households.some(h=>h.name===scene.home.family))bad('Scene home names an unknown family.');
   if(ai)uniqueIds(scenes);
   distinct(scenes.map(s=>s.production.id),'scene');
   distinct(scenes.flatMap(s=>s.production.shots.map(x=>x.id)),'shot');
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.map(q=>q.id)??[])),'sequence');
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.flatMap(q=>q.actions?.map(a=>a.id)??[])??[])),'action');
-  return {...plan,characters,environments,schemaVersion:2,...(designs?{stickDesigns:designs}:{}),script:asFields(raw.script,scriptFields,'script structure'),props,
+  let projectTown;try{if(raw.projectTown&&households.length)projectTown=cleanWorld(raw.projectTown);}catch(e){bad(e.message);}
+  return {...plan,characters,environments,schemaVersion:2,...(households.length?{households}:{}),...(projectTown?{projectTown}:{}),...(designs?{stickDesigns:designs}:{}),script:asFields(raw.script,scriptFields,'script structure'),props,
     artDirection:raw.artDirection?spec(raw.artDirection,artFields,ai):blank(),continuity:text(raw.continuity??'',1800,'continuity'),scenes};
 }
 const snapshot=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([key])=>!['locked','approved','revision'].includes(key))));

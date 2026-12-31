@@ -6029,3 +6029,8 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - A project world can mark any house `rooms:true`. The existing three-room Three.js house, walking obstacles, room spots, preview window fly-in and video town alignment now use a shared layout that handles rotated houses. The shipped San Isidro world data was not changed.
 - Checked: 17 focused room/town/walking tests, TypeScript and whitespace checks passed. A turned house has an open door, blocked wall and path to its bedroom; its window viewpoint and video-stage transform align with the rotated room.
 - This phase does not assign families, addresses or decoration, or change Create with AI. No provider request or dependency installation was made. A rendered project video and live browser review remain open for the later two-family acceptance story.
+## 2026-12-31: Family homes and decoration choices
+
+- The existing script request can return households, registered residents, room targets and choices from a fixed decoration list. San Isidro stories assign reachable houses locally and save a separate town snapshot with the project.
+- The selected homes use the shared room layout and draw the chosen colors and furnishings. Scene placement uses the saved house and room. The script screen shows each family’s address.
+- Focused tests cover two households, persistence, room resolution and invalid choices. The exported two-family video remains a separate acceptance step. No live provider request was made.

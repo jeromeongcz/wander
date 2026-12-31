@@ -1038,6 +1038,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </form>
     <div hidden={tab!=='script'} className="form"><TabBlockers issues={report?.issues??[]} area="script" tab="Script Writing"/>
+      {!!draft?.households?.length&&<section className="soft-details"><h3>Family homes</h3>{draft.households.map(h=><p key={h.name}><strong>{h.name}</strong> · {h.address??'Address pending'}<br/><small>{h.members.join(', ')}</small></p>)}</section>}
       {staging&&<div className="message"><strong>{scriptLocked?'Script approved':'Script awaiting approval'}</strong><p>{scriptLocked?'Scene planning uses this approved narrative. Unlock the script before editing its narrative; saved scene plans and media are kept.':'Review the complete narrative, narration and dialogue, then approve the script before generating any production shots.'}</p>{fact&&!scriptLocked&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the reviewed sources support the script.</label>}</div>}
       {tab==='script'&&draft&&!scriptLocked&&readiness.sceneSpeech.length>0&&<section className="ready-block speech-gate message" role="status" aria-label="Speech timing gate">
         <strong>Speech timing needs correction before approval</strong>

@@ -75,11 +75,12 @@ const production=shape({...names(string,'id objective emotion'),style:fields,sho
 const scene=shape({
   ...names(string,'title beat narration environment shot art motion transition audio'),seconds:number,
   characters:strings,sourceIds:strings,dialogue:list(sceneDialogue),
-},{production});
+},{production,home:shape({family:string,room:string})});
+const household=shape({name:string,members:strings,decor:shape({wall:string,roof:string,kitchen:strings,living:strings,bedroom:strings})},{address:string,houseId:string});
 const plan=shape({
   schemaVersion:number,...names(string,'title logline storyArc'),characters:list(profile),environments:list(profile),scenes:list(scene),
 },{
-  continuity:string,props:list(prop),script:fields,artDirection:visual,
+  continuity:string,props:list(prop),script:fields,artDirection:visual,households:list(household),
   stagedPlanning:shape({approvedScript:nullable(string),planned:fields},{approvedScenes:fields}),
 });
 

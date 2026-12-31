@@ -11,6 +11,11 @@ export function placesIn(world){
   // `front` is how far the camera may step back before it is through the front wall; `half` how far to a side people may stand.
   // `window` is the open window the camera flies in by and `doors` where one walks out to the left and to the right, both from the spot.
   const rooms=(house,pre,of)=>{for(const view of roomViews){const [x,z]=localPoint(house,view.x,view.z);out.push({key:pre+view.room,label:view.label+of,room:view.room,houseId:house.id,turn:house.turn??0,x,z,y:.2,front:view.front,half:view.half,window:view.window,doors:view.doors});}};
+  for(const house of world.items.filter(i=>i.rooms&&i.id)){
+    rooms(house,house.id+'-',`, ${house.address??house.label??house.id}`);
+    const [x,z]=localPoint(house,1.45,roomSize(house).d/2+.9);
+    outside(house.id+'-exterior',`Front of ${house.address??house.label??house.id}`,x,z,house.turn??0);
+  }
   if(hasRooms(home))rooms(home,'','');
   if(home){const {d}=roomSize(home),[px,pz]=localPoint(home,.3,d/2+.9),[sx,sz]=localPoint(home,.8,4.2);outside('porch','Front of the house',px,pz,home.turn??0);outside('street','Street',sx,sz,home.turn??0);}else outside('street','Street',0,0);
   const old=world.items.find(i=>i.story&&i.old);
@@ -24,6 +29,11 @@ export function placesIn(world){
   }
   for(const p of world.items.filter(i=>i.type==='place'))if(!out.some(o=>o.key==='at:'+p.name))outside('at:'+p.name,p.name,p.x,p.z+(p.d??6)/2+2);
   made.set(world,out);return out;
+}
+export function homeSpot(scene,households,places){
+  const home=scene.home,house=home&&households?.find(h=>h.name===home.family);
+  const key=house?.houseId&&house.houseId+'-'+home.room;
+  return key&&places.some(p=>p.key===key)?key:null;
 }
 const civic=[
   ['health',/\b(hospital|clinic|health cent(?:er|re)|ospital|klinika)\b/],['market',/\b(market|palengke|sari[- ]?sari)\b/],
@@ -77,7 +87,7 @@ const DRIP=/faucet|gripo|sink|lababo|leak|tumutulo|tubo/i;
 export function townShot(shots,i,sceneOf,town,cast=[],models=[]){
   const placeOf=q=>{
     const shot=shots[q],scene=shot?.stage&&sceneOf.get(shot.id);if(!scene)return null;
-    const chosen=town.spots?.[scene.production?.id];
+    const chosen=town.spots?.[scene.production?.id]??homeSpot(scene,town.households,town.places);
     const key=chosen??spotFor(scene.environment,town.places)??(scene.environment?null:spotFor(shot.stage.environment,town.places));
     return town.places.find(p=>p.key===key)??null;
   };
