@@ -10,7 +10,7 @@ import barangayPicture from './world-thumbs/built-in-barangay.jpg?inline';
 
 type Choice={name:string;label:string};
 type Choices={places:Choice[];vehicles:Choice[]};
-type Item={designs?:Record<string,unknown>;id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;inside?:string}[]}};
+type Item={designs?:Record<string,unknown>;id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;x:number;z:number;inside?:string;label?:string;street?:string}[]}};
 const BUILDINGS=['church','market','hall','school','clinic','police','fire','terminal','gas','chapel'];
 const about=({items,time}:Item['world'])=>{
   const count=(type:string,word:string)=>{const n=items.filter(i=>i.type===type&&(type!=='civic'||BUILDINGS.includes((i as {kind?:string}).kind??''))).length;return n?n+' '+word+(n>1?'s':''):'';};
@@ -18,7 +18,8 @@ const about=({items,time}:Item['world'])=>{
 };
 
 function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
-  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]|null>(null),[problem,setProblem]=useState('');
+  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]|null>(null),[problem,setProblem]=useState(''),[selectedHouse,setSelectedHouse]=useState('');
+  const houses=item.world.items.filter(i=>i.type==='house'&&'label' in i&&typeof i.label==='string');
   useEffect(()=>{
     // Building a town takes a moment; the popup and its bar are on screen first.
     const build=window.setTimeout(()=>{
@@ -32,6 +33,7 @@ function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
     {!spots&&!problem&&<Progress label="Loading the world"/>}
     <div ref={stage} className="world-stage"/>
     <div className="world-spots">
+      {houses.length>0&&<label>Find house <select value={selectedHouse} onChange={e=>{setSelectedHouse(e.target.value);const house=houses[Number(e.target.value)];if(house)view.current?.focusHouse(house);}}><option value="">Choose a house</option>{houses.map((house,i)=><option key={i} value={i}>{String(house.label)}</option>)}</select></label>}
       <button type="button" className="subtle" onClick={()=>view.current?.flyIn()}>Fly in</button>
       {spots?.map(name=><button type="button" className="subtle" key={name} onClick={()=>view.current?.go(name)}>{name}</button>)}
       <button type="button" className="subtle" onClick={()=>view.current?.circle()}>Circle</button>

@@ -6005,3 +6005,10 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 ## 2026-12-31 San Isidro refinement
 
 Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
+## 2026-12-31: San Isidro street and house names (feature/san-isidro-addresses)
+
+- Named the 19 roads with distinct gemstone street names. Assigned each of the 199 ordinary houses to its nearest road and numbered it within that road; the green story house and old house keep descriptive names. Names are saved as validated world data, including in copies.
+- The whole-town map shows street names with the existing landmark labels. Assets → Worlds → Look around offers Find house, which moves the camera to a named house. The list displays the selected name.
+- Focused address and world tests passed (5/5), TypeScript and whitespace checks passed. The initial address assignment uses the road centerline and may not match a preferred postal address where two roads meet. Live browser display, mobile layout and video output were not checked.
+- This is the naming and finding phase. Editing an individual house in the app is separate work. No provider request or merge.
+
