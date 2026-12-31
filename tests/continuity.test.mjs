@@ -1,21 +1,19 @@
-import assert from 'node:assert/strict';
 import test from 'node:test';
-import {pictureChanges,boundaryLabel,continuityGuidance,clipMovementNote} from '../app/shared/continuity.ts';
+import assert from 'node:assert/strict';
+import {continuityProblems} from '../app/shared/continuity.mjs';
 
-// Phase 8 continuity: notes come from the plan and never claim that two sides match.
-test('the plan’s subject and framing changes are reported, and nothing is reported when the plan says nothing changes',()=>{
-  assert.deepEqual(pictureChanges({identities:['Traveler'],framing:'Wide'},{identities:['Traveler'],framing:'wide'}),[]);
-  assert.deepEqual(pictureChanges({identities:['Traveler'],framing:''},{identities:['Traveler','Dog'],framing:''}),['Visible subjects change: Traveler to Traveler, Dog.']);
-  assert.deepEqual(pictureChanges({identities:[],framing:'Wide'},{identities:[],framing:'Close'}),['Framing changes: “Wide” to “Close”.']);
-  assert.deepEqual(pictureChanges({identities:[],framing:''},{identities:[],framing:''}),[]);
+const shot=(id,stage,sceneId='s')=>({id,sceneId,stage:{actors:[{id:'lia',x:0}],props:[],actions:[],...stage}});
+const said=(...shots)=>continuityProblems(shots).map(p=>p.shotId+': '+p.text);
+
+test('what is in a hand stays there until it is seen to leave it',()=>{
+  const holding={props:[{model:'bag',holder:'lia'}]};
+  assert.match(said(shot('1',holding),shot('2',{}))[0],/bag was in lia’s hand and is gone/);
+  assert.match(said(shot('1',holding),shot('2',{props:[{model:'bag'}]}))[0],/without being put down/);
+  assert.deepEqual(said(shot('1',holding),shot('2',{props:[{model:'bag'}],actions:[{subject:'lia',kind:'putdown',object:'bag',start:1}]})),[]);
+  assert.match(said(shot('1',{props:[{model:'cup'}]}),shot('2',{props:[{model:'cup',holder:'lia'}]}))[0],/nobody picked it up/);
+  assert.deepEqual(said(shot('1',holding),shot('2',{},'another scene')),[]);
 });
-
-test('boundaries are named by what sits on each side, and the guidance never claims continuity',()=>{
-  assert.equal(boundaryLabel('native','clip',true,true),'Opening image to video');
-  assert.equal(boundaryLabel('native','clip',true,false),'Keyframe image to video');
-  assert.equal(boundaryLabel('clip','native',false,false),'Video to keyframe image');
-  assert.equal(boundaryLabel('clip','clip',false,false),'Video to video');
-  assert.match(continuityGuidance,/No visual comparison was run/);
-  assert.doesNotMatch(continuityGuidance,/consistent|matches|same/i);
-  assert.match(clipMovementNote,/native camera effects are off/);
+test('people do not jump across the picture or act from outside it',()=>{
+  assert.match(said(shot('1',{actions:[{subject:'lia',kind:'walk',targetX:4.5,start:0}]}),shot('2',{actors:[{id:'lia',x:-3}]}))[0],/jumps across/);
+  assert.match(said(shot('1',{actions:[{subject:'noel',kind:'wave',start:0}]}))[0],/noel does something but is not in the shot/);
 });

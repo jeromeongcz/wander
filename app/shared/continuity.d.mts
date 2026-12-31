@@ -1,0 +1,2 @@
+export function endOfShot(stage?:any):{held:Set<string>;at:Map<string,number>};
+export function continuityProblems(shots:{id:string;sceneId:string;stage?:unknown}[],name?:(id:string)=>string):{shotId:string;text:string}[];
