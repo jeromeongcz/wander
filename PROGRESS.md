@@ -6,6 +6,12 @@
 - Checked: 37/37 affected integration tests and 56/56 accounting/staged-planning/world tests passed (the groups overlap), plus the existing story-plan, continuity, follow and sweep tests. TypeScript and whitespace checks passed. All provider responses used offline fixtures.
 - Reconciled with the newer production fixes on main (`72378ba`), retaining per-scene viewer checks, full dispatch accounting, world revision fingerprints and dependency checks. The combined branch passed 81/81 affected tests and TypeScript checks. The user authorized commit, push and merge; PR #3 is the review path. No live provider request, dependency install or video export was performed for this change; the missing-town alert was not checked in a browser.
 
+## 2026-12-31: Remove unused Scene Production 3D look selector
+
+- Removed the unused “3D look” selector and its import from Scene Production. Character art style and the 3D world/town selector remain available; saved rendering settings are unchanged.
+- Checked: TypeScript (`npm run typecheck`) and whitespace checks passed. No new tests for this small UI removal. Live browser display and video output were not checked.
+- Changed only `app/client/scene-production/stick-production.tsx` and this note on `feature/remove-scene-production-3d-look`, in an isolated checkout to preserve the existing work. No provider requests, dependencies installed or merge.
+
 ## 2026-12-31: Production review fixes
 
 - Prevent a project’s world from being deleted in Assets. Render from the same saved world drawings used by the viewer. Include the world revision in shot approval and video checks, and reopen review when a scene’s staging changes.

@@ -14,7 +14,6 @@ import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
 import {characterStyles} from '../../shared/rendering-styles.ts';
-import {looks as worlds} from '../../shared/stick3d/looks.mjs';
 import {ProductionChecklist} from './production-checklist.tsx';
 import {ShotApproval} from './shot-approval.tsx';
 import {PlanNotesCard} from './plan-notes-card.tsx';
@@ -105,7 +104,6 @@ export function StickProduction({production,references}:{production:Production;r
       </header>
       <div className="stage-fields" role="group" aria-label="How it is drawn">
         <label>Character art style<select value={sheet.renderingStyle??renderingStyles[0]} disabled={!!work||!online} onChange={e=>void act('Changing the artwork style','/artwork-style',{renderingStyle:e.target.value})}>{renderingStyles.filter(name=>characterStyles.includes(name)||name===(sheet.renderingStyle??renderingStyles[0])).map(name=><option key={name}>{name}</option>)}</select></label>
-        <label>3D look<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value})}>{!sheet.world3d&&<option value="" disabled>Not chosen (no 3D)</option>}{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
         <label>3D world<select value={sheet.town??''} disabled={!!work||!online||!sheet.world3d} onChange={e=>void act('Changing the story town','/artwork-style',{town:e.target.value})}><option value="">None: each scene gets its own setting</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select></label>
       </div>
       {sheet.townProblem&&<p className="message" role="alert">{sheet.townProblem}</p>}
