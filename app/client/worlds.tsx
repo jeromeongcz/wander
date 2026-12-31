@@ -4,6 +4,9 @@ import {useAction} from './facebook.tsx';
 import {Popup} from './popup.tsx';
 import {openWorld,worldPicture} from '../shared/worlds/view.mjs';
 import {Progress} from './progress.tsx';
+import {RefreshCw} from 'lucide-react';
+import isidroPicture from './world-thumbs/built-in-isidro.jpg?inline';
+import barangayPicture from './world-thumbs/built-in-barangay.jpg?inline';
 
 type Choice={name:string;label:string};
 type Choices={places:Choice[];vehicles:Choice[]};
@@ -38,31 +41,30 @@ function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
 }
 
 const designsOf=(id:string)=>request<Record<string,unknown>>('/worlds/'+id+'/designs');
-const pictures=new Map<string,string>();
+// Drawing a town in 3D holds up the page, so a card shows a saved picture until somebody asks for a new one.
+const shipped:Record<string,string>={'built-in-isidro':isidroPicture,'built-in-barangay':barangayPicture};
+// shortcut: a redrawn picture is kept in this browser only; store it with the world if other devices need it.
+const pictureKey=(id:string)=>'wanderer.worldPicture.'+id;
+const pictureOf=(id:string)=>{try{return localStorage.getItem(pictureKey(id))??shipped[id];}catch{return shipped[id];}};
 /** The 3D worlds a story can be filmed in: a picture to choose each by, and a full-screen look around it. */
 export function WorldPicker({chosen,onPick}:{chosen?:string;onPick:(id:string)=>void}){
-  const [items,setItems]=useState<Item[]|null>(null),[drawn,setDrawn]=useState(0),[open,setOpen]=useState<Item|null>(null),{busy,error,act}=useAction();
-  useEffect(()=>{
-    let live=true;
-    void act('Loading worlds',async()=>{
-      const list=await request<Item[]>('/worlds');if(!live)return;setItems(list);
-      for(const item of list)if(!pictures.has(item.id)){
-        const designs=await designsOf(item.id);await new Promise(done=>setTimeout(done,30));if(!live)return;
-        try{pictures.set(item.id,worldPicture(item.world,designs));}catch{pictures.set(item.id,'');}
-        setDrawn(n=>n+1);
-      }
-    });
-    return()=>{live=false;};
-  },[]);
+  const [items,setItems]=useState<Item[]|null>(null),[fresh,setFresh]=useState<Record<string,string>>({}),[open,setOpen]=useState<Item|null>(null),{busy,error,act}=useAction();
+  useEffect(()=>{void act('Loading worlds',async()=>setItems(await request<Item[]>('/worlds')));},[]);
+  const redraw=(item:Item)=>void act('Drawing the picture of '+item.world.name,async()=>{
+    const designs=await designsOf(item.id);await new Promise(done=>setTimeout(done,60));
+    const url=worldPicture(item.world,designs);setFresh(v=>({...v,[item.id]:url}));
+    try{localStorage.setItem(pictureKey(item.id),url);}catch{/* shown until the page is left */}
+  });
   return <>
-    <div className="world-picks" role="group" aria-label="3D world" data-drawn={drawn}>{items?.map(item=><div className="world-pick" key={item.id}>
+    <div className="world-picks" role="group" aria-label="3D world">{items?.map(item=>{const picture=fresh[item.id]??pictureOf(item.id);return <div className="world-pick" key={item.id}>
       <button type="button" className={'sample-tile'+(chosen===item.id?' on':'')} aria-pressed={chosen===item.id} onClick={()=>onPick(item.id)}>
-        <span className="sample-cover">{pictures.get(item.id)?<img src={pictures.get(item.id)} alt="" width={480} height={270}/>:<small className="muted">{pictures.has(item.id)?'No picture':'Drawing picture…'}</small>}</span>
+        <span className="sample-cover">{picture?<img src={picture} alt="" width={480} height={270}/>:<small className="muted">No picture yet</small>}</span>
         {chosen===item.id&&<span className="world-check" aria-hidden="true">✓ Chosen</span>}
         <span className="sample-name">{item.world.name}</span>
       </button>
-      <button type="button" className="subtle" disabled={!!busy&&busy!=='Loading worlds'} aria-label={'Open preview of '+item.world.name} onClick={()=>void act('Opening the world',async()=>setOpen({...item,designs:await designsOf(item.id)}))}>Open preview</button>
-    </div>)}</div>
+      <button type="button" className="world-redraw" disabled={!!busy} title="Draw the picture again from the world as it is now" aria-label={'Redraw the picture of '+item.world.name} onClick={()=>redraw(item)}><RefreshCw size={14} aria-hidden="true"/></button>
+      <button type="button" className="subtle" disabled={!!busy} aria-label={'Open preview of '+item.world.name} onClick={()=>void act('Opening the world',async()=>setOpen({...item,designs:await designsOf(item.id)}))}>Open preview</button>
+    </div>;})}</div>
     {busy&&<Progress label={busy}/>}{error&&<p className="message" role="alert">{error}</p>}
     {open&&<Viewer item={open} onClose={()=>setOpen(null)}/>}
   </>;

@@ -3799,3 +3799,4 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .world-pick .sample-name{font-size:12.5px;padding:7px}.world-check{position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:11px;font-weight:700}
 
 .world-spots{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px}.world-spots button{flex:none}
+.world-pick{position:relative}.world-pick>button.world-redraw{position:absolute;top:6px;right:6px;width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #ffffff66;background:#1d1530cc;color:#fff}.world-pick>button.world-redraw:hover{background:var(--accent)}
