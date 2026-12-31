@@ -10,6 +10,8 @@ import {makePerson} from '../../app/shared/worlds/person.mjs';
 import {figureTextures} from './figures.mjs';
 
 let follow=false,view,people=[],solid=null,scene=null;
+// The chair on the camera's side of the table stood in front of the actors, so the sample films without it.
+const room=designs['Berdeng bahay: Kusina'];room.items=room.items.filter(i=>!i.name.startsWith('Chair on the right'));
 view=openWorld(document.getElementById('stage'),builtInWorlds[0].world,{designs,tick(t,camera,controls){
   if(scene?.tick(camera,controls.target))return;
   walk(t);

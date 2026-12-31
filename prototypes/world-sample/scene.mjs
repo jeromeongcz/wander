@@ -5,11 +5,14 @@ import {cutoutsFor} from '../../app/shared/stick3d/world.mjs';
 import data from './scene.json';
 
 // Where the stage's middle (between the people) sits in the kitchen, from the house's middle. The table stands in front of them.
-const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05,FLOOR=.2;
+const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05,FLOOR=.24;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);};
 // Quick close-ups, as seconds into each of the four shots: [from, to, how much of the distance is left]. They snap in on a feeling or a line.
 const PUNCHES=[[[5.4,8,.78]],[[.6,2.4,.76]],[[.5,1.7,.72],[2.6,5,.8]],[[2.4,3.6,.74],[7.2,8.5,.74]]];
 const SWING=.32,DIVE=3;
+// The flat drawing lifts holding hands above a table in front. That suits the two shots at the table; in the last two
+// he stands beside it with the bag, so there the drawing's table is left out and his arm hangs.
+for(const s of data.shots.slice(2))s.stick={...s.stick,stage:{...s.stick.stage,environment:'village',place:undefined,matchView:undefined}};
 const total=data.shots.reduce((a,s)=>a+s.seconds,0);
 
 export function makeScene(view,home,{onPlay,onStop}){
@@ -64,6 +67,7 @@ export function makeScene(view,home,{onPlay,onStop}){
     for(const [a,b,near] of PUNCHES[i]??[])at.lerp(to,(1-near)*ease((time-a)/.12)*(1-ease((time-b)/.5)));
     // Each new shot swings in from the side, and settles.
     if(i){const left=(1-ease(time/SWING))*(i%2?1:-1);at.x+=left*1.1;to.x+=left*1.5;}
+    if(i>1){const least=1.45/Math.tan(camera.fov*Math.PI/360),d=at.distanceTo(to);to.y=Math.min(to.y,1.3);if(d<least)at.sub(to).multiplyScalar(least/d).add(to);}
     camera.position.copy(at);target.copy(to);
   }
   /** The blur of a fast move, a warm flash as a feeling lands, and black at the two ends. */
