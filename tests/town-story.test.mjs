@@ -43,6 +43,10 @@ test('a story in a town: every shot knows its place, a scene can be moved, appro
   assert.equal((await shot()).town.at.key,'market');
   await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'own'}});
   assert.equal((await shot()).town,undefined);
+  // A room the town has is never drawn, so it is not listed as missing; one that keeps its own setting is.
+  const places=async()=>(await f.ok(base)).stickThings.filter(x=>x.id.startsWith('place-')).length;
+  assert.equal(await places(),1);
+  await f.ok(base+'/artwork-style',{spot:{scene:scene.id,place:'market'}});assert.equal(await places(),0);
   await f.ok(base+'/artwork-style',{town:''});
   sheet=await f.ok(base);assert.equal(sheet.town,'');assert.equal((await shot()).town,undefined);
 });
