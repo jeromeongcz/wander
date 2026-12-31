@@ -9,11 +9,12 @@ export function spotsOf(world){
   const home=world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
   const spots={'Whole town':[V(20,18,23),V(-1,0,-6)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(-1,38,1),V(-1,0,-6)]};
   if(home)spots[home.inside?'Kitchen':'House']=[V(home.x+.3,2.5,home.z+6.8),V(home.x,1.4,home.z)];
+  if(home?.front)spots['House front']=[V(home.x-1.5,2.4,home.z+11.4),V(home.x,1.8,home.z+5.4)];
   if(stalls.length){const x=stalls.reduce((a,s)=>a+s.x,0)/stalls.length,z=Math.max(...stalls.map(s=>s.z));spots.Market=[V(x-.5,3.4,z+8),V(x,1.2,z-1.5)];}
   return spots;
 }
 /** Draws `world` into `element` until dispose(). `tick(t,camera,controls)` lets the caller move what it added to `scene`. */
-export function openWorld(element,world,{tick}={}){
+export function openWorld(element,world,{tick,designs}={}){
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.domElement.style.display='block';element.prepend(renderer.domElement);
@@ -21,7 +22,7 @@ export function openWorld(element,world,{tick}={}){
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=60;
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
-  const built=buildWorld(scene,world),spots=spotsOf(world);
+  const built=buildWorld(scene,world,designs),spots=spotsOf(world);
   let move=null,circle=null,stopped=false;
   const go=(name,seconds=1.4)=>{circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:spots[name],start:performance.now(),seconds};};
   const first=spots.Kitchen?'Kitchen':'Street';

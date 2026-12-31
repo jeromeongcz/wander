@@ -4,13 +4,17 @@ import {builtInWorlds} from '../../app/shared/worlds/world.mjs';
 import {CUT} from '../../app/shared/stick3d/world.mjs';
 import {WORLD_SCALE} from '../../app/shared/stick3d/layout.mjs';
 import story from './story.json';
+import designs from './designs.json';
+import {makePerson} from '../../app/shared/worlds/person.mjs';
 import {figureTextures} from './figures.mjs';
 
-let follow=false,view,people=[];
-view=openWorld(document.getElementById('stage'),builtInWorlds[0].world,{tick(t,camera,controls){
+let follow=false,view,people=[],solid=null;
+view=openWorld(document.getElementById('stage'),builtInWorlds[0].world,{designs,tick(t,camera,controls){
   walk(t);
   if(follow){controls.target.lerp(new THREE.Vector3(walker.x,1.3,walker.z),.12);camera.position.lerp(new THREE.Vector3(walker.x+3.2,2.6,walker.z+4.6),.06);}
   for(const p of people)p.update(t,camera);
+  // The solid one walks the same road a few steps behind; the two that stand side by side are for comparing.
+  if(solid){const w=solid.walker;w.object.position.set(walker.x+Math.cos(walker.heading)*.7,.02,walker.z-Math.sin(walker.heading)*.7);w.object.rotation.y=walker.heading;w.update(t,walker.walking);solid.still.update(t,false);}
 }});
 
 /** A character is a drawing that stands up and turns to the camera; which side of it shows depends on where the camera is. */
@@ -31,6 +35,13 @@ function person(id,x,z,heading,lift){
 const [lia,noel,cora]=story.designs.cast;
 const nanay=person(cora,-6.4,1.7,0,.2),brother=person(noel,-3.4,2.2,-.5,.2),walker=person(lia,-4.2,6.8,Math.PI/2,.03);
 people=[nanay,brother,walker];
+
+// The same girl as a solid 3D figure: one walking, one standing beside her drawing.
+solid={walker:makePerson(story.designs.people[lia]),still:makePerson(story.designs.people[lia])};
+for(const p of [solid.walker,solid.still]){p.object.scale.setScalar(.95);view.scene.add(p.object);}
+solid.still.object.position.set(1.2,.03,8);
+people.push(person(lia,0,8,0,.03));
+view.spots['Compare 2D and 3D']=[new THREE.Vector3(.6,1.7,12.2),new THREE.Vector3(.6,1.05,8)];
 
 // Lia walks along the lane and down the road to the market, and back.
 const path=[[-4.2,6.8],[0,6.8],[0,-16.5]].map(([x,z])=>new THREE.Vector2(x,z)),lengths=path.slice(1).map((p,i)=>p.distanceTo(path[i])),total=lengths.reduce((a,b)=>a+b),PACE=1.6;

@@ -11,3 +11,4 @@ workspace/
 !/.env.example
 prototypes/world-sample/index.html
 prototypes/world-sample/story.json
+prototypes/world-sample/designs.json

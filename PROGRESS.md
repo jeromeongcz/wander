@@ -3,7 +3,9 @@
 - A world is data (`app/shared/worlds/`): streets, houses, a store, a market, trees and poles, built in 3D. A house gets an inside only when the world asks for one.
 - Assets has a Worlds tab: look around, copy, rename, delete. One world comes with WanderHub. Videos cannot use a world yet, and worlds cannot be edited.
 - `prototypes/world-sample/` shows the same world with the characters of "Tuwing Ika-Labimpito" (needs a local `story.json`).
-- Not used yet: the houses and places already in Assets. No video was exported.
+- The main house now shows the saved "Harap ng berdeng bahay" and "Berdeng bahay: Kusina" drawings; without them it is a plain house.
+- 3D character test (`app/shared/worlds/person.mjs`), shown only in the sample beside the drawn one. Videos still use the drawn characters.
+- No video was exported.
 - `tests/api.test.mjs` has 4 failures that also happen without this change.
 
 ## 2026-12-30: Restart no longer crashes while closing the old server (merged 2026-12-30)

@@ -1,11 +1,13 @@
 /** Builds the 3D scene of a world. Every building is solid on all sides; an inside is built only where the world asks for one. */
 import * as THREE from 'three';
+import {boundsOf,partsOf,textureOf} from './designs.mjs';
 
 const skies={night:{top:'#081246',low:'#6f96d4',hills:'#132463',hemi:['#a8c0ff','#5a4632',1.25],sun:['#c8d6ff',1.6],stars:true,glow:1},
   afternoon:{top:'#4a86d0',low:'#f6c58a',hills:'#6a7aa8',hemi:['#fff0d8','#8a6a48',1.7],sun:['#ffdcaa',2.2],stars:false,glow:0},
   morning:{top:'#79b4e8',low:'#e8f2f6',hills:'#7f9ab8',hemi:['#ffffff','#8a7658',1.9],sun:['#fff4dc',2.4],stars:false,glow:0}};
 
-export function buildWorld(scene,world){
+/** `designs` are the views of saved places, by name; a building without its design is plain. */
+export function buildWorld(scene,world,designs={}){
   let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
   const maps=new Map(),materials=new Map(),sky=skies[world.time]??skies.night,pick=list=>list[Math.floor(rnd()*list.length)];
   /** A blotchy hand-painted surface; `lines` adds boards or roof ribs. */
@@ -44,9 +46,52 @@ export function buildWorld(scene,world){
     return parts;
   }
   function pot(to,x,z){tube(to,.16,.11,.28,'#a4522f',x,.14,z);for(let i=0;i<5;i++)ball(to,.1,pick(['#3f8a4c','#2f6e43','#d8567a']),x+rnd()*.2-.1,.34+rnd()*.14,z+rnd()*.2-.1,8);}
-  const homes=[];
+  const homes=[],drawn=[];
+  /** A wall or a flat part showing a drawing. */
+  function picture(to,texture,w,h,x,y,z,facing=0){
+    drawn.push(texture);const m=new THREE.MeshLambertMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide});drawn.push(m);
+    const mesh=add(to,new THREE.PlaneGeometry(w,h),m,x,y,z);mesh.rotation.y=facing;mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:texture,alphaTest:.5});drawn.push(mesh.customDepthMaterial);return mesh;
+  }
+  /** The house drawn in Assets: its wall on the front, its roof on the roof, its porch standing before it, plain matching walls elsewhere. */
+  function drawnFront(g,view,w,d,h,hide){
+    const walls=partsOf(view,'House'),top=partsOf(view,'Rusty iron roof','Roof');if(!walls.length)return false;
+    const [x1,,x2]=boundsOf(walls),foot=boundsOf(walls)[1],k=w/(x2-x1),eave=5.05,front=new THREE.Group();g.add(front);hide.push(front);
+    picture(front,textureOf(walls,[x1,foot,x2,eave],'#e8d9a8'),w,h,0,h/2,d/2+.09);
+    if(top.length){const half=d/2+.45,rise=1.25,slope=Math.hypot(half,rise),m=picture(g,textureOf(top,boundsOf(top),'#8c4a2c'),w+.72,slope,0,h+rise/2+.09,half/2);m.rotation.set(Math.atan2(rise,half)-Math.PI/2,0,0);hide.push(m);}
+    for(const [words,z] of [[['Porch with steps'],.95],[['Wooden bench'],.45],[['Porch roof'],1.05],[['Flowers','Bushes','Clay pots'],1.35]]){
+      const items=partsOf(view,...words);if(!items.length)continue;const [a,b1,c,e]=boundsOf(items),mid=(x1+x2)/2;
+      picture(front,textureOf(items),(c-a)*k,(e-b1)*k,((a+c)/2-mid)*k,((b1+e)/2-foot)*k,d/2+z);
+    }
+    return true;
+  }
+  /** The room drawn in Assets: its walls as they were designed, its furniture solid and where the drawing put it. */
+  function drawnRoom(g,view,w,d,h){
+    const back=view?.walls?.find(q=>q.side==='back');if(!back)return false;
+    const color=back.color??'#f2cb9b',foot=back.foot[0],head=back.top[0],mid=(back.x1+back.x2)/2,k=w/(back.x2-back.x1);
+    picture(g,textureOf(partsOf(view,'Back wall','Window over','Shelves'),[back.x1,foot,back.x2,head],color),w-.14,h,0,h/2,-d/2+.08);
+    for(const s of [-1,1]){
+      const side=view.walls.find(q=>q.side===(s<0?'left':'right'));if(!side)continue;
+      const items=s<0?partsOf(view,'Left wall','Window with'):partsOf(view,'Right wall');
+      picture(g,textureOf(items,[side.x1,foot-1,side.x2,head+.3],side.color??color),d-.14,h,s*(w/2-.08),h/2,0,-s*Math.PI/2);
+    }
+    /** Where a standing part of the drawing is in the room: nearer the bottom of the picture is nearer the front. */
+    const spot=name=>{const [item]=partsOf(view,name);if(!item)return null;const [a,,c]=boundsOf([item]);return {x:Math.max(-w/2+.5,Math.min(w/2-.5,((a+c)/2-mid)*k*.9)),z:Math.max(-d/2+.4,Math.min(d/2-.7,-d/2+.4+(foot-item.base)*1.25)),w:(c-a)*k*.75};};
+    for(const [name,sink] of [['Counter with the stove',false],['Counter with the sink',true]]){
+      const at=spot(name);if(!at)continue;box(g,at.w,.86,.6,'#9a6a40',at.x,.43,-d/2+.42,1,'boards');box(g,at.w+.08,.07,.68,'#d8cdb8',at.x,.9,-d/2+.42);
+      if(sink){box(g,.6,.04,.4,'#aab4bd',at.x,.95,-d/2+.42);tube(g,.03,.03,.3,'#aab4bd',at.x,1.1,-d/2+.22);}else{box(g,.6,.1,.42,'#4a4f5a',at.x,.98,-d/2+.42);tube(g,.2,.18,.24,'#6b707c',at.x,1.14,-d/2+.42,16);}
+    }
+    const table=spot('Small kitchen table')??{x:0,z:0,w:1.6},tw=Math.max(1.4,Math.min(2,table.w));
+    box(g,tw,.1,.9,'#8a5a2e',table.x,.82,table.z,1,'boards');for(const a of [-1,1])for(const b1 of [-1,1])box(g,.1,.8,.1,'#5a3418',table.x+a*(tw/2-.1),.4,table.z+b1*.35);
+    const plate=new THREE.CylinderGeometry(.16,.12,.035,20),white=paint('#f4f0e4');for(let i=0;i<4;i++)add(g,plate,white,table.x-tw*.36+i*tw*.24,.89,table.z);
+    for(const [name,s] of [['Chair on the left',-1],['Chair on the right',1]]){
+      if(!partsOf(view,name).length)continue;const x=table.x+s*(tw/2+.35),z=table.z;
+      box(g,.45,.08,.45,'#7a4a24',x,.5,z);box(g,.08,.9,.45,'#7a4a24',x+s*.23,.75,z);for(const [a,b1] of [[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]])box(g,.06,.5,.06,'#5a3418',x+a,.25,z+b1);
+    }
+    tube(g,.008,.008,.35,'#222222',0,h-.2,.3,4);ball(g,.1,lit('#fff0c0'),0,h-.4,.3);lamp(g,0,h-.55,.3,7,7);
+    return true;
+  }
   function house(it,store){
-    const {w=4,d=3.4,wall='#c8a86a',roof:top='#7a62a8',inside}=it,h=2.7,g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
+    const {w=4,d=3.4,wall='#c8a86a',roof:top='#7a62a8',inside}=it,outer=designs[it.front],inner=designs[it.room],h=outer||inner?3:2.7,g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
     box(g,w+.3,.18,d+.3,'#8d857a',0,.09,0,2);
     const base=new THREE.Group();base.position.y=.18;g.add(base);
     for(const a of [-1,1])for(const b of [-1,1])box(base,.18,h,.18,'#5a3418',a*w/2,h/2,b*d/2);
@@ -66,11 +111,13 @@ export function buildWorld(scene,world){
     }else{
       box(base,w,h,.14,wall,0,h/2,-d/2,1.5,'boards');for(const s of [-1,1])box(base,.14,h,d,wall,s*w/2,h/2,0,1.5,'boards');
       // The front wall and the roof step aside when the camera looks in.
-      const front=new THREE.Group();base.add(front);
+      const front=new THREE.Group();base.add(front);if(!outer){
       box(front,w/2-1,h,.14,wall,-w/4-.5,h/2,d/2,1,'boards');box(front,w/2-.2,.9,.14,wall,w/4+.1,.45,d/2);box(front,w/2-.2,.75,.14,wall,w/4+.1,h-.375,d/2);
       box(front,.5,1.1,.14,wall,w/2-.25,1.45,d/2);window_(front,w/4-.1,1.45,d/2,glass);box(front,1.2,.65,.14,wall,-.4,h-.325,d/2);
-      hide=[front,...roof(base,w,d,h,top,wall)];
-      flat(base,w-.1,d-.1,paint('#8a5a32',3,'boards'),0,.02,0);kitchen(base,w,d);
+      }
+      const parts=roof(base,w,d,h,outer?'#8c4a2c':top,wall);hide=[front,...parts];
+      if(outer)drawnFront(base,outer,w,d,h,hide);
+      flat(base,w-.1,d-.1,paint(inner?'#a9a39a':'#8a5a32',3,inner?'':'boards'),0,.02,0);if(!drawnRoom(base,inner,w,d,h))kitchen(base,w,d);
       box(g,1.4,.1,.5,'#8d857a',-.4,.05,d/2+.42);pot(g,w/2-.3,d/2+.5);
     }
     homes.push({group:g,hide});
@@ -175,6 +222,7 @@ export function buildWorld(scene,world){
     },
     dispose(){
       scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
+      for(const x of drawn)x.dispose();
       for(const mat of materials.values())mat.dispose();for(const t of maps.values())t.dispose();dome.dispose();
     },
   };

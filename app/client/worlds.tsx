@@ -4,7 +4,7 @@ import {useAction} from './facebook.tsx';
 import {Popup} from './popup.tsx';
 import {openWorld} from '../shared/worlds/view.mjs';
 
-type Item={id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;inside?:string}[]}};
+type Item={designs?:Record<string,unknown>;id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;inside?:string}[]}};
 const about=({items,time}:Item['world'])=>{
   const count=(type:string,word:string)=>{const n=items.filter(i=>i.type===type).length;return n?n+' '+word+(n>1?'s':''):'';};
   return [count('house','house'),count('store','store'),count('stall','market stall'),time].filter(Boolean).join(' · ');
@@ -13,7 +13,7 @@ const about=({items,time}:Item['world'])=>{
 function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
   const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]>([]),[problem,setProblem]=useState('');
   useEffect(()=>{
-    try{view.current=openWorld(stage.current!,item.world);setSpots(Object.keys(view.current.spots));}
+    try{view.current=openWorld(stage.current!,item.world,{designs:item.designs});setSpots(Object.keys(view.current.spots));}
     catch{setProblem('This computer could not show 3D pictures.');}
     return()=>{view.current?.dispose();view.current=null;};
   },[item]);
