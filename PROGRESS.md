@@ -6023,3 +6023,9 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 ## 2026-12-31 San Isidro refinement
 
 Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
+
+## 2026-12-31: Three-room layout for any chosen house — phase 1 review
+
+- A project world can mark any house `rooms:true`. The existing three-room Three.js house, walking obstacles, room spots, preview window fly-in and video town alignment now use a shared layout that handles rotated houses. The shipped San Isidro world data was not changed.
+- Checked: 17 focused room/town/walking tests, TypeScript and whitespace checks passed. A turned house has an open door, blocked wall and path to its bedroom; its window viewpoint and video-stage transform align with the rotated room.
+- This phase does not assign families, addresses or decoration, or change Create with AI. No provider request or dependency installation was made. A rendered project video and live browser review remain open for the later two-family acceptance story.
