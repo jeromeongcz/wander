@@ -5,6 +5,7 @@
 - `prototypes/world-sample/` shows the same world with the characters of "Tuwing Ika-Labimpito" (needs a local `story.json`).
 - The main house now shows the saved "Harap ng berdeng bahay" and "Berdeng bahay: Kusina" drawings; without them it is a plain house.
 - 3D character test (`app/shared/worlds/person.mjs`), shown only in the sample beside the drawn one. Videos still use the drawn characters.
+- The sample plays scene 1 of "Tuwing Ika-Labimpito" in the 3D kitchen: the app's acting, the saved voices and sounds, captions and a new camera (`scene.mjs`, local `scene.json`). No music; the camera and positions are set by hand for this one scene.
 - No video was exported.
 - `tests/api.test.mjs` has 4 failures that also happen without this change.
 

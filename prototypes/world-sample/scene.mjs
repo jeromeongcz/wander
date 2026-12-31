@@ -1,0 +1,99 @@
+/** Plays one scene of the story inside the world: the app's own acting and saved voices, filmed by a camera in the 3D kitchen. */
+import * as THREE from 'three';
+import {paintNodes} from '../../app/shared/stick/paint.mjs';
+import {cutoutsFor} from '../../app/shared/stick3d/world.mjs';
+import data from './scene.json';
+
+// Where the stage's middle (between the people) sits in the kitchen, from the house's middle. The table stands in front of them.
+const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);};
+const total=data.shots.reduce((a,s)=>a+s.seconds,0);
+
+export function makeScene(view,home,{onPlay,onStop}){
+  const group=new THREE.Group();view.scene.add(group);group.visible=false;
+  const planes=new Map(),caption=document.createElement('div');caption.id='caption';caption.setAttribute('aria-live','polite');document.body.append(caption);
+  function plane(id){
+    if(planes.has(id))return planes.get(id);
+    const canvas=document.createElement('canvas'),texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.5,side:THREE.DoubleSide}));
+    mesh.castShadow=true;mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:texture,alphaTest:.5});group.add(mesh);
+    const p={mesh,canvas,texture,key:''};planes.set(id,p);return p;
+  }
+  /** Everyone and everything held, as they are at `time` of the shot. Returns where each person stands. */
+  function pose(shot,time,camera){
+    const {cutouts,layout}=cutoutsFor(shot.stick,shot.seconds,time,1440),names=new Map(shot.stick.designs.models?.map(m=>[m.id,m.name??'']));
+    const at=c=>({x:home.x+clamp(MID+c.position[0]*(c.position[0]>0?1:ACROSS),-2.2,2.2),z:home.z+clamp(BEHIND+(c.position[2]-layout.streetZ)*DEEP,-1.3,BEHIND)});
+    const people=new Map(cutouts.filter(c=>shot.stick.stage.actors.some(a=>a.id===c.id)).map(c=>[c.id,at(c)])),used=new Set();
+    for(const c of cutouts){
+      if(!c.of&&!c.id.startsWith('prop')&&!shot.stick.stage.actors.some(a=>a.id===c.id))continue;
+      // The kitchen already has its plates and pot, so only those in somebody's hand are shown.
+      if(c.thing&&!c.of&&/plate|chicken|pot/i.test(names.get(shot.stick.stage.props[+c.id.slice(4)]?.model)??''))continue;
+      const holder=c.of&&people.get(c.of),grip=c.id.endsWith(':grip');
+      const spot=grip?{x:holder?.x??home.x,z:(holder?.z??home.z)+.04}:holder?{x:holder.x+(c.position[0]-(cutouts.find(q=>q.id===c.of)?.position[0]??c.position[0]))*SIZE,z:holder.z+.02}:c.thing?{...at(c),z:home.z+TABLE+.05}:at(c);
+      const p=plane(c.id),{w,h,zoom,centerY,nodes}=c.picture,key=c.key+'|'+w;used.add(c.id);
+      if(p.key!==key){
+        if(p.canvas.width!==w*2||p.canvas.height!==h*2){p.canvas.width=w*2;p.canvas.height=h*2;p.texture.dispose();}
+        const g=p.canvas.getContext('2d');g.clearRect(0,0,p.canvas.width,p.canvas.height);paintNodes(g,p.canvas.width,p.canvas.height,{x:0,y:centerY,zoom:zoom*2},typeof nodes==='function'?nodes():nodes);p.texture.needsUpdate=true;p.key=key;
+      }
+      p.mesh.visible=true;p.mesh.scale.set(c.width*SIZE,c.height*SIZE,1);
+      p.mesh.position.set(spot.x,(c.height/2-c.foot)*SIZE+.03,spot.z);p.mesh.rotation.y=Math.atan2(camera.position.x-spot.x,camera.position.z-spot.z)*.6;
+    }
+    for(const [id,p] of planes)if(!used.has(id))p.mesh.visible=false;
+    return people;
+  }
+  /** The camera for each of the four shots: fly in and push, close on her, stay with him, then follow from her to him. */
+  function aim(i,time,shot,people,camera,target){
+    const [first,second]=[shot.stick.stage.focus,shot.stick.stage.actors.find(a=>a.id!==shot.stick.stage.focus)?.id].map(id=>people.get(id)??{x:home.x+MID,z:home.z+BEHIND});
+    const k=time/shot.seconds,look=(p,y=1.15)=>new THREE.Vector3(p.x,y,p.z),from=(p,x,y,z)=>new THREE.Vector3(p.x+x,y,p.z+z),wide=camera.aspect<.8?1.15:1;
+    let at,to;
+    if(i===0){
+      const enter=ease(time/2.6),mid={x:home.x+MID,z:home.z-.4};
+      to=look(mid,1.1).lerp(look(first),ease((time-3.5)/4.5));
+      at=new THREE.Vector3(home.x+7,11,home.z+14).lerp(from(mid,.8,2.2,5.6*wide),enter).lerp(from(first,.5,1.8,3.9*wide),ease((time-3.5)/4.5));
+    }else if(i===1){to=look(first,1.25);at=from(first,-.35+.2*k,1.55,(3.3-.8*ease(k))*wide);}
+    else if(i===2){to=look(first,1.15);at=from(first,1-1.3*ease(k),1.7,3.5*wide);}
+    else{const turn=ease((time-4)/2.2),p={x:first.x+(second.x-first.x)*turn,z:first.z+(second.z-first.z)*turn},both={x:(first.x+second.x)/2,z:(first.z+second.z)/2},open=ease((time-7)/1.5),
+      on={x:p.x+(both.x-p.x)*open,z:p.z+(both.z-p.z)*open};const half=Math.abs(first.x-second.x)/2+.65,fits=half/(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+      to=look(on,1.15);at=from(on,.3,1.7,3.3*wide+(Math.max(4.9,fits)-3.3*wide)*open);}
+    camera.position.copy(at);target.copy(to);
+  }
+  /** The words being said, a few at a time as they are spoken. */
+  function words(shot,time){
+    const cue=shot.cues.find(c=>time>=c.start-.05&&time<c.end+.25);if(!cue)return '';
+    const all=cue.words??[{text:cue.text,start:cue.start}],size=4;let i=0;while(i+size<all.length&&time>=all[i+size].start)i+=size;
+    return all.slice(i,i+size).map(w=>w.text).join(' ');
+  }
+  function show(t,camera,target){
+    let i=data.shots.findIndex((s,n)=>t<s.start-data.shots[0].start+s.seconds);if(i<0)i=data.shots.length-1;
+    const shot=data.shots[i],time=clamp(t-(shot.start-data.shots[0].start),0,shot.seconds);
+    // Twice, so the camera of this frame is known when the drawings turn to it.
+    aim(i,time,shot,pose(shot,time,camera),camera,target);
+    caption.textContent=words(shot,time);
+    camera.lookAt(target);
+  }
+
+  let sound=null,buffers=null,started=0,held=null,sources=[];
+  const quiet=()=>{for(const s of sources)try{s.stop();}catch{/* already over */}sources=[];};
+  function stop(){if(!group.visible)return;quiet();held=null;group.visible=false;caption.textContent='';onStop();}
+  function open(){group.visible=true;view.still();onPlay();}
+  async function play(){
+    sound??=new AudioContext();await sound.resume();
+    buffers??=new Map(await Promise.all(Object.entries(data.files).map(async([id,url])=>[id,await sound.decodeAudioData(await(await fetch(url)).arrayBuffer())])));
+    quiet();open();held=null;started=sound.currentTime+.15;
+    for(const shot of data.shots)for(const a of shot.audio){
+      const node=sound.createBufferSource(),gain=sound.createGain();node.buffer=buffers.get(a.src);gain.gain.value=a.gain??1;node.connect(gain).connect(sound.destination);
+      node.start(started+shot.start-data.shots[0].start+a.start,a.offset??0,a.duration);sources.push(node);
+    }
+  }
+  return {
+    play,stop,total,
+    /** Holds the picture at `t` seconds, without sound. */
+    seek(t){quiet();open();held=t;},
+    tick(camera,target){
+      if(!group.visible)return false;
+      const t=held??Math.max(0,sound.currentTime-started);
+      if(t>total+1.5){stop();return false;}
+      show(Math.min(t,total-.01),camera,target);return true;
+    },
+  };
+}

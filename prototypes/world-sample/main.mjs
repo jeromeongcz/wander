@@ -5,11 +5,13 @@ import {CUT} from '../../app/shared/stick3d/world.mjs';
 import {WORLD_SCALE} from '../../app/shared/stick3d/layout.mjs';
 import story from './story.json';
 import designs from './designs.json';
+import {makeScene} from './scene.mjs';
 import {makePerson} from '../../app/shared/worlds/person.mjs';
 import {figureTextures} from './figures.mjs';
 
-let follow=false,view,people=[],solid=null;
+let follow=false,view,people=[],solid=null,scene=null;
 view=openWorld(document.getElementById('stage'),builtInWorlds[0].world,{designs,tick(t,camera,controls){
+  if(scene?.tick(camera,controls.target))return;
   walk(t);
   if(follow){controls.target.lerp(new THREE.Vector3(walker.x,1.3,walker.z),.12);camera.position.lerp(new THREE.Vector3(walker.x+3.2,2.6,walker.z+4.6),.06);}
   for(const p of people)p.update(t,camera);
@@ -23,7 +25,7 @@ function person(id,x,z,heading,lift){
   const stills=Object.fromEntries(VIEWS.map(v=>[v,figureTextures(story,id,v,false)])),walks={};
   const material=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide}),mesh=new THREE.Mesh(new THREE.PlaneGeometry(CUT.width*S,CUT.height*S),material);
   mesh.castShadow=true;mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaTest:.5});view.scene.add(mesh);
-  return {x,z,heading,walking:false,
+  return {mesh,x,z,heading,walking:false,
     update(t,camera){
       const toCamera=Math.atan2(camera.position.x-this.x,camera.position.z-this.z),turn=Math.atan2(Math.sin(toCamera-this.heading),Math.cos(toCamera-this.heading));
       const side=VIEWS[(Math.round(turn/(Math.PI/2))+4)%4];
@@ -53,11 +55,16 @@ function walk(t){
   walker.x=at.x;walker.z=at.y;walker.heading=Math.atan2(way.x,way.y);
 }
 
+const home=builtInWorlds[0].world.items.find(i=>i.inside);
+// The sample's own people step aside while the scene plays.
+const others=()=>[...people.map(p=>p.mesh),solid.walker.object,solid.still.object];
+scene=makeScene(view,home,{onPlay(){follow=false;for(const o of others())o.visible=false;document.body.classList.add('playing');},onStop(){for(const o of others())o.visible=true;document.body.classList.remove('playing');}});
 const ui=document.getElementById('ui');
-const button=(name,run)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{follow=false;view.still();run();};ui.append(b);};
+const button=(name,run)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{follow=false;scene.stop();view.still();run();};ui.append(b);};
+const playing=document.createElement('button');playing.textContent='▶ Play scene 1';playing.onclick=async()=>{playing.textContent='Loading voices…';try{await scene.play();playing.textContent='▶ Play scene 1';}catch(e){playing.textContent='Could not play: '+e.message;}};ui.append(playing);
 button('Fly in',view.flyIn);
 for(const name of Object.keys(view.spots))button(name,()=>view.go(name));
 button('Follow Lia',()=>{follow=true;});
 button('Circle',view.circle);
 document.getElementById('stage').addEventListener('pointerdown',()=>{follow=false;});
-window.__world=view;
+window.__world=view;window.__scene=scene;
