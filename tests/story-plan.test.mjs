@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planProblems} from '../app/shared/story-plan.mjs';
 import {writeStoryPlan} from '../app/server/creative/story-plan.mjs';
-import {narrativePrompt} from '../app/server/creative/staged.mjs';
+import {breath,narrativePrompt} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 
 const scenes=Array.from({length:10},(_,i)=>({scene:i+1,happens:'x',feeling:'y',tension:i===7?5:2,silence:''}));
@@ -22,4 +22,8 @@ test('a weak plan is asked for once more, with what was wrong',async()=>{
 test('a planned story asks for room to breathe instead of filling every second',()=>{
   const p={premise:'p',kind:'Story',title:'',format:'9:16'},write=plan=>narrativePrompt(p,{...configDefault,duration:60},undefined,null,plan);
   assert.match(write(null),/fill nearly all/);assert.match(write(good),/about two thirds/);assert.doesNotMatch(write(good),/fill nearly all/);
+});
+
+test('a reaction leaves silence around the words, only when there is time',()=>{
+  assert.equal(breath('react',8,5),1.5);assert.equal(breath('react',4,12),0);assert.equal(breath('confront',8,5),0);assert.equal(breath(undefined,8,5),0);
 });

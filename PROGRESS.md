@@ -5955,3 +5955,17 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Outdoors, and in a sala or bedroom, whatever of the town stands between the camera and the people is cut away.
 - Checked with tests and still pictures of the first story's shots drawn by the app's renderer (most shots, a few moments each). Not checked: playback, an exported video, a phone.
 - Limits: a parked tricycle seats its passenger on the pillion; people walk straight to a doorway rather than along the town's paths.
+
+## 2026-12-31: From script to film, first version of each step (feature/story-pipeline, not merged)
+
+Plan: docs/STORY-PIPELINE-PLAN.md.
+
+- Story: "Plan the story first" (New story → Concept) writes a plan of secrets, clues, turns and silences, checks it, asks once more when it is weak, writes the script from it and shows what a first-time reader suspects. Two or three extra AI requests.
+- Town: with a built-in town chosen, the script writer sets scenes in its places and the shot planner is told about its doors, rooms, following and seats.
+- Continuity: Check shots flags things that leave or enter a hand unseen, people who jump across the picture and actions by someone absent.
+- Acting: a follow action; tap mending and passenger seats can be said plainly in the plan.
+- Camera: each shot names its intent (establish, discover, react, confront, hold) and the town camera follows it.
+- Sound: reaction, discovery and silent shots leave up to 1.5 s without words before and after speech.
+- Quality: the story plan's problems show in Check shots.
+- Not done from the plan: a separate approval of the story plan before the script; separate dialogue and narration passes; computed World State that refuses a shot; walking on town paths; camera intent outside a town; delivery per line, place ambience and music on beats.
+- Not checked: any real AI request, the new screens in the app, playback, export.

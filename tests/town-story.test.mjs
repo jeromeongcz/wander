@@ -5,6 +5,8 @@ import {coveredByTown,placesIn,spotFor,townShot} from '../app/shared/worlds/spot
 import {townCamera,townCutouts} from '../app/shared/stick3d/town.mjs';
 import {settingsInput} from '../app/server/creative/schema.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
+import {narrativePrompt} from '../app/server/creative/staged.mjs';
+import {configDefault} from '../app/shared/creative.ts';
 
 const places=placesIn(builtInWorlds[0].world),kitchen=places.find(p=>p.key==='kitchen'),town={id:'built-in-isidro',at:kitchen};
 test('a scene is played where its setting says, or keeps its own setting',()=>{
@@ -53,4 +55,20 @@ test('a town shot knows who walks in, who mends the sink and who rides',()=>{
   assert.deepEqual(at(0).ride,{actor:'n',object:'t'});
   assert.deepEqual([at(1).at.key,at(1).enter,at(1).arrive,at(1).sink],['old-kitchen',true,['l'],'n']);
   assert.equal(at(2).at.key,'market');
+});
+
+test('the writer and the shot planner are told about the town that was chosen',()=>{
+  const p={premise:'p',kind:'Story',title:'',format:'9:16'};
+  const write=town=>narrativePrompt(p,{...configDefault,duration:60,...(town?{town}:{})});
+  assert.match(write('built-in-isidro'),/one 3D town with these places: Kitchen/);assert.doesNotMatch(write(),/one 3D town/);
+});
+
+test('the camera does what the shot is for',()=>{
+  const town={at:{key:'market'}},cam={position:[0,1.6,9],target:[0,1.4,2],fov:40},actors=[{id:'a',x:1,z:2}];
+  const at=(intent,time,more={})=>townCamera(town,cam,2.4,{stage:{intent,camera:'push',...more},actors,seconds:6,time});
+  assert.deepEqual(at('hold',5).position,cam.position);
+  assert.ok(at('establish',0).position[2]>cam.position[2]);
+  assert.ok(at('confront',3).position[1]<cam.position[1]-.3);
+  assert.ok(at('discover',5,{props:[{holder:'a'}]}).target[1]<1.1);
+  assert.ok(at('react',3).position[2]<at(undefined,3).position[2]);
 });

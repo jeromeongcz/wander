@@ -79,11 +79,20 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
   const closer=(at,k)=>{position=mix(target,position,k);if(at){const move=at.map((v,i)=>v-target[i]);target=at;position=position.map((v,i)=>v+move[i]);}};
   if(vehicle){target=[vehicle[0],1.1,vehicle[2]];position=[vehicle[0]-1.6,2.4,vehicle[2]+7];fov=46;}
   else if(town.sink){const k=ease((time-.4)/1.4);target=mix(target,[SINK[0]+.2,SINK[1]+.15,streetZ+SINK[2]],k);position=mix(position,[SINK[0],2.05,streetZ+1.9],k);fov+=(42-fov)*k;}
-  else{
+  else if(stage.intent!=='hold'){
+    const why=stage.intent,progress=ease(time/seconds);
+    // A new place is taken in from further back, a confrontation from below the eyes.
+    if(why==='establish')closer(null,1+.22*(1-ease(time/(seconds*.6))));
+    if(why==='confront')position=[position[0],Math.max(.9,position[1]-.45*ease(time/1.5)),position[2]];
+    // What is noticed is what somebody holds: the lens goes down to the hand.
+    const holder=why==='discover'&&actors.find(a=>(stage.props??[]).some(p=>p.holder===a.id));
+    if(holder){const k=ease((time-seconds*.25)/1.2),to=mix(target,[holder.x,1,holder.z],k),move=to.map((v,i)=>v-target[i]);position=position.map((v,i)=>v+move[i]);target=to;closer(null,1-.35*k);}
     // A still picture swings gently, so the room shows its depth.
     if(['static','pan'].includes(stage.camera)){const a=.16*(time/seconds-.5),dx=position[0]-target[0],dz=position[2]-target[2];position=[target[0]+dx*Math.cos(a)+dz*Math.sin(a),position[1],target[2]+dz*Math.cos(a)-dx*Math.sin(a)];}
-    closer(null,1-.09*ease(time/seconds));
-    const felt=(stage.actions??[]).filter(q=>FEELING.includes(q.kind)&&actors.some(a=>a.id===q.subject)).sort((p,q)=>FEELING.indexOf(p.kind)-FEELING.indexOf(q.kind))[0];
+    closer(null,1-.09*progress);
+    let felt=(stage.actions??[]).filter(q=>FEELING.includes(q.kind)&&actors.some(a=>a.id===q.subject)).sort((p,q)=>FEELING.indexOf(p.kind)-FEELING.indexOf(q.kind))[0];
+    // A reaction shot goes to the face even when no feeling is written down.
+    if(!felt&&why==='react'&&actors.length)felt={subject:actors.find(a=>a.id===stage.focus)?.id??actors[0].id,start:seconds*.3};
     if(felt){
       // Snaps in on the face, and lets go gently.
       const from=Math.min(felt.start+.4,Math.max(0,seconds-2)),k=ease((time-from)/.18)*(1-ease((time-from-1.9)/.6)),who=actors.find(a=>a.id===felt.subject);

@@ -7,6 +7,7 @@ const TARGET=[.9,1.7,0];
 
 /** Every field a stage carries today and what the 3D world does with it. A test fails if a field has no row. */
 export const coverage3d={
+  intent:'in a story town the camera follows why the shot exists; elsewhere the shot and camera chosen for it apply',
   environment:'the matching 3D set',
   place:'supported: its shapes become solid furniture, things on the wall and lamps; a look with its own set leaves it out with a warning',
   actors:'supported: a flat cut-out with the same poses and timing, standing at x and depth',

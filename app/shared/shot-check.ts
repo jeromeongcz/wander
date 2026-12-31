@@ -5,6 +5,7 @@ import {designProblems} from './stick/design-check.mjs';
 import {readyPlaceOf} from './stick/ready-places.mjs';
 import {shotSilence} from './shot-silence.ts';
 import {continuityProblems} from './continuity.mjs';
+import {planProblems,type StoryPlan} from './story-plan.mjs';
 
 export type CheckTab='References'|'Motion & Animation'|'Audio'|'Captions';
 /** One thing found: where it is, what is wrong, and where it is put right. */
@@ -32,6 +33,7 @@ export const checkLines=[
   {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
   {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
   {id:'continuity',group:'Worth a look',label:'People and things carry over from shot to shot',must:false},
+  {id:'story',group:'Worth a look',label:'The story plan holds up',must:false},
 ] as const;
 type Framed={objects?:{id:string;x:number;depth?:number;riders?:{actor:string}[]}[];focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[];actors?:{id:string;x:number;depth?:number;view?:string}[]};
 /** Other ways to show a shot whose main face is out of the picture or behind something, the smallest change first: put a vehicle behind them, aim at them, step back, then make what stands around smaller. */
@@ -65,6 +67,7 @@ export type CheckSheet={
   placements?:{scope:string;sceneId:string|null;shotId:string|null;assetName:string|null;problems:string[]}[];
   sharedVoices?:{name:string;with:string;sequenceId:string}[];
   captions?:{enabled:boolean;cues:{sequenceId:string;cues:unknown[]}[]};
+  storyPlan?:StoryPlan|null;
 };
 type Design={id:string;name?:string};
 
@@ -104,6 +107,7 @@ export function planFindings(sheet:CheckSheet,scenes:{id:string;title:string}[])
     if(!design||problems.length)out.push({line:'drawn',tab:'References',designId:t.id,text:design?t.name+': '+problems.join(' '):t.name+' is shown but has no design.'});
   }
   for(const p of continuityProblems(sheet.shots,nameOf))out.push({...at(p.shotId),line:'continuity',tab:'Motion & Animation',text:p.text});
+  if(sheet.storyPlan)for(const text of planProblems(sheet.storyPlan,scenes.length))out.push({line:'story',tab:'Motion & Animation',text:'Story: '+text});
   for(const v of sheet.sharedVoices??[])out.push({line:'voices',tab:'Audio',cueId:v.sequenceId,text:`${v.name} and ${v.with} have the same voice.`});
   if(sheet.captions&&!sheet.captions.enabled)out.push({line:'captions',tab:'Captions',text:'Captions are off.'});
   else if(sheet.captions)for(const cue of sheet.audio)if(['narration','dialogue'].includes(cue.kind)&&cue.hasAudio&&!sheet.captions.cues.some(c=>c.sequenceId===cue.id&&c.cues.length))out.push({...at(cue.shotId),line:'captions',tab:'Captions',text:cue.title+' has no caption.'});

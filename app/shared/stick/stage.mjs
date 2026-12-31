@@ -36,7 +36,10 @@ const choice=values=>({type:'string',enum:values});
 const object=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 const array=items=>({type:'array',items});
 const optional=schema=>({anyOf:[schema,{type:'null'}]});
+/** Why a shot exists, which is what its camera is for. */
+export const intents=['establish','discover','react','confront','hold'];
 export const stageSchema=object({
+  intent:optional(choice(intents)),
   environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),refocus:optional(object({to:string,start:number})),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
@@ -67,6 +70,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   for(const key of ['shot','time','life','transition','focus','over'])if(typeof stage[key]==='string'&&stage[key])out[key]=stage[key];
   if(homeViews.includes(stage.homeView))out.homeView=stage.homeView;
   if(floors.includes(stage.floor))out.floor=stage.floor;
+  if(intents.includes(stage.intent))out.intent=stage.intent;
   const match=cleanMatch(stage.matchView);if(match)out.matchView=match;
   else if(stage.ownView===true)out.ownView=true;
   // What a planned shot wants to see that no reference shows; somebody has to look at it.
@@ -105,7 +109,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const objects=new Map(out.objects.map(o=>[o.id,o])),callers=new Set(list(stage.props).filter(p=>p?.side==='video'&&p.caller).map(p=>p.caller));
   // A look only turns a head toward someone, so one aimed at a thing or at oneself is dropped, not worth losing the scene over.
   out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(asked=>{
-    const a=asked.kind==='follow'?followed(asked,list(stage.actors),list(stage.actions),cast,fail):asked;
+    let a=asked.kind==='follow'?followed(asked,list(stage.actors),list(stage.actions),cast,fail):asked;
     if(!actionKinds.includes(a.kind))fail(`unknown action "${a.kind}".`);
     for(const key of ['camera','shot'])if(a[key]!==undefined&&!choices[key].includes(a[key]))fail(`unknown ${key} "${a[key]}".`);
     if(!(a.start>=0&&a.duration>0&&a.start+a.duration<=seconds+1e-6))fail(`${a.kind} must start and end inside the ${seconds}s shot.`);
