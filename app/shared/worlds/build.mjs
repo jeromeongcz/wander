@@ -236,7 +236,7 @@ export function buildWorld(scene,world,designs={}){
       for(const [x,z] of line)if(rnd()<.5){const s=rnd()<.5?-1:1,m=add(scene,new THREE.DodecahedronGeometry(.07+rnd()*.14),paint('#a29a8a'),x+s*(w/2+.15+rnd()*.3),.07,z+rnd()-.5);m.rotation.set(rnd()*3,rnd()*3,0);}
       return;}
     const w=it.w??3,d=it.d??10,long=w>d,lift=it.z*.00001+(long?.002:0),len=long?w:d,across=long?d:w,main=!it.dirt&&across>4;
-    slab(w+(long?0:main?3.4:.8),d+(long?main?3.4:.8:0),main?'#d8d2c4':'#b9b2a2','tiles',it.x,(main?.004:.008)+it.z*.00001,it.z);
+    slab(w+(long?0:main?3.4:.8),d+(long?main?3.4:.8:0),main?'#d8d2c4':'#b9b2a2','tiles',it.x,(main?.004:.008)+it.z*.00001+(long?.001:0),it.z);
     slab(w,d,it.dirt?'#bd9462':'#5d6068',it.dirt?'dirt':'asphalt',it.x,.016+lift,it.z);
     if(it.dirt)return;
     /** A strip along the road, `off` to one side of the middle. */

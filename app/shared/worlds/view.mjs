@@ -31,7 +31,7 @@ export function spotsOf(world){
 }
 /** Draws `world` into `element` until dispose(). `tick(t,camera,controls)` lets the caller move what it added to `scene`. */
 export function openWorld(element,world,{tick,designs}={}){
-  const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,logarithmicDepthBuffer:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.domElement.style.display='block';element.prepend(renderer.domElement);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.3,1200),controls=new OrbitControls(camera,renderer.domElement);
