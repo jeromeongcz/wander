@@ -127,7 +127,7 @@ export function openPlay({view,world,map,player,host,onStart}){
       // The camera comes along, and can still be turned about them.
       c.x+=dx;c.z+=dz;target.set(now.x,(riding?0:player.y??0)+1.2,now.z);
       // The roof stays on, so indoors the camera comes down to look in under it, from the front.
-      if(indoors())c.lerp(under.set(player.x,2.5,home.z+6.6),Math.min(1,dt*4));
+      if(indoors())c.lerp(under.set(player.x,2.7,Math.min(player.z+2.8,home.z+1.95)),Math.min(1,dt*4));
       else if(c.y<3.5&&!riding)c.y+=(5.5-c.y)*Math.min(1,dt*2);
       const found=!riding&&near();ride.hidden=!riding&&!found;ride.textContent=riding?'Get off':found?`Ride the ${found.kind==='firetruck'?'fire truck':found.kind}`:'';
       return true;

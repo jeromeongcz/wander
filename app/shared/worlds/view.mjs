@@ -10,9 +10,9 @@ export function spotsOf(world){
   const home=world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
   const spots={'Whole town':[V(44,46,48),V(0,0,-10)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(0,100,2),V(0,0,-6)]};
   if(home)spots[home.inside?'Kitchen':'House']=[V(home.x+.3,2.5,home.z+6.8),V(home.x,1.4,home.z)];
-  if(home?.story)for(const [label,x] of [['Living room',-4.45],['Bedroom',-7.85]])spots[label]=[V(home.x+x+.2,2.4,home.z+6.6),V(home.x+x,1.2,home.z)];
-  if(home?.story)spots['Whole house']=[V(home.x-3.4,2.8,home.z+10.5),V(home.x-3.4,1.5,home.z)];
-  if(home?.front||home?.story)spots['House front']=[V(home.x-1.5,2.4,home.z+11.4),V(home.x,1.8,home.z+5.4)];
+  // The story's house keeps its walls: a view inside flies in through that room's window.
+  if(home?.story)for(const [label,window,look] of [['Kitchen',-.9,-.5],['Living room',-5.175,-4.6],['Bedroom',-7.85,-7.85]])spots[label]=[V(home.x+window,2.2,home.z+1.95),V(home.x+look,.9,home.z-1),V(home.x+window,1.85,home.z+4.2)];
+  if(home?.front||home?.story)spots['House front']=[V(home.x-1.5,5.8,home.z+11.4),V(home.x,1.8,home.z+5.4)];
   // A look at each part of town that has something in it, from far and high enough to see over the buildings across the street.
   for(const [label,name] of [['Church','Harap ng simbahan'],['School','Harap ng paaralan'],['Hospital','Hospital: Exterior'],['Terminal','City terminal'],['Village','Harap ng bahay kubo'],['Cemetery','Harap ng sementeryo']]){
     const p=world.items.find(i=>i.type==='place'&&i.name===name);if(!p)continue;const far=recipeFor(name).w*1.5+5;
@@ -39,14 +39,23 @@ export function openWorld(element,world,{tick,designs}={}){
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
   const built=buildWorld(scene,world,designs),spots=spotsOf(world);
+  const house=world.items.find(i=>i.story);
   let move=null,circle=null,stopped=false;
-  const go=(name,seconds=1.4)=>{circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:spots[name],start:performance.now(),seconds};};
+  const go=(name,seconds=1.4)=>{circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:spots[name],start:performance.now(),seconds:spots[name][2]?seconds*1.8:seconds};};
   const first=spots.Kitchen?'Kitchen':'Street';
   camera.position.copy(spots.Street[0]);controls.target.copy(spots.Street[1]);
   renderer.domElement.addEventListener('pointerdown',()=>{move=circle=null;});
   function frame(now){
     if(stopped)return;
-    if(move){const k=ease(Math.min(1,(now-move.start)/1000/move.seconds));camera.position.lerpVectors(move.from[0],move.to[0],k);controls.target.lerpVectors(move.from[1],move.to[1],k);if(k===1)move=null;}
+    if(move){
+      const k=ease(Math.min(1,(now-move.start)/1000/move.seconds)),[at,to,via]=move.to;
+      // With a window to go through: first up to it, then in.
+      if(!via)camera.position.lerpVectors(move.from[0],at,k);else if(k<.65)camera.position.lerpVectors(move.from[0],via,k/.65);else camera.position.lerpVectors(via,at,(k-.65)/.35);
+      controls.target.lerpVectors(move.from[1],to,k);if(k===1)move=null;
+    }
+    // Indoors there is little room to step back, so the lens widens.
+    const base=camera.aspect<.8?62:42,p=camera.position,indoors=house&&p.y<3.1&&Math.abs(p.z-house.z)<(house.d??4.4)/2+.3&&p.x>house.x-(house.w??5.4)/2-6.8&&p.x<house.x+(house.w??5.4)/2;
+    camera.userData.fov=base;const fov=camera.fov+((indoors?base+20:base)-camera.fov)*.12;if(Math.abs(fov-camera.fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
     if(circle){const a=now/1000*.3;camera.position.set(circle.x+Math.sin(a)*11,5,circle.z+Math.cos(a)*11);}
     tick?.(now/1000,camera,controls);
     controls.update();built.openFor(camera,controls.target);renderer.render(scene,camera);requestAnimationFrame(frame);

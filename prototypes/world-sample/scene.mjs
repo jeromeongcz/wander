@@ -51,23 +51,29 @@ export function makeScene(view,home,{onPlay,onStop}){
   function aim(i,time,shot,people,camera,target){
     const [first,second]=[shot.stick.stage.focus,shot.stick.stage.actors.find(a=>a.id!==shot.stick.stage.focus)?.id].map(id=>people.get(id)??{x:home.x+MID,z:home.z+BEHIND});
     const k=time/shot.seconds,look=(p,y=1.15)=>new THREE.Vector3(p.x,y,p.z),from=(p,x,y,z)=>new THREE.Vector3(p.x+x,y,p.z+z),wide=camera.aspect<.8?1.15:1;
-    let at,to;
+    let at,to,zoom=1;
+    /** The front wall stays, so the camera stands behind it; `by` is how much nearer that is, for the lens to make up. */
+    function inside(p,q){const front=home.z+1.95;if(p.z<=front||q.z>=front)return [p,1];const far=p.distanceTo(q),held=q.clone().lerp(p,(front-q.z)/(p.z-q.z));return [held,far/held.distanceTo(q)];}
     if(i===0){
       // From high over the whole town, down to the street, then in through the open front of the house.
       const fall=ease(time/(DIVE*.55)),rush=ease((time-DIVE*.45)/(DIVE*.55)),mid={x:home.x+MID,z:home.z-.4};
       to=look(mid,1.1).lerp(look(first),ease((time-3.5)/4.5));
       to=new THREE.Vector3(-1,0,-6).lerp(to,fall);
-      at=new THREE.Vector3(16,30,22).lerp(new THREE.Vector3(home.x+1.5,2.6,home.z+12),fall).lerp(from(mid,.8,2.2,5.6*wide),rush).lerp(from(first,.5,1.8,3.9*wide),ease((time-3.5)/4.5));
+      // Down to the kitchen window, through it, then on to her.
+      const [near,by]=inside(from(first,.5,1.8,3.9*wide),to),reach=ease((time-3.5)/4.5);
+      at=new THREE.Vector3(16,30,22).lerp(new THREE.Vector3(home.x-.9,2.4,home.z+9),fall).lerp(new THREE.Vector3(home.x-.9,2,home.z+1.95),rush).lerp(near,reach);zoom=1+(by-1)*rush;
     }else if(i===1){to=look(first,1.45);at=from(first,-.35+.2*k,1.55,(3.3-.8*ease(k))*wide);}
     else if(i===2){to=look(first,1.15);at=from(first,1-1.3*ease(k),1.7,3.5*wide);}
     else{const turn=ease((time-4)/2.2),p={x:first.x+(second.x-first.x)*turn,z:first.z+(second.z-first.z)*turn},both={x:(first.x+second.x)/2,z:(first.z+second.z)/2},back=ease((time-6.9)/.25),open=ease((time-8.8)/1.1),who={x:p.x+(first.x-p.x)*back,z:p.z+(first.z-p.z)*back},
-      on={x:who.x+(both.x-who.x)*open,z:who.z+(both.z-who.z)*open};const half=Math.abs(first.x-second.x)/2+.65,fits=half/(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+      on={x:who.x+(both.x-who.x)*open,z:who.z+(both.z-who.z)*open};const half=Math.abs(first.x-second.x)/2+.65,fits=half/(Math.tan((camera.userData.fov??camera.fov)*Math.PI/360)*camera.aspect);
       to=look(on,1.15+.25*back*(1-open));at=from(on,.3,1.7,3.3*wide+(Math.max(4.9,fits)-3.3*wide)*open);}
     // A close-up arrives in a blink and lets go gently.
     for(const [a,b,near] of PUNCHES[i]??[])at.lerp(to,(1-near)*ease((time-a)/.12)*(1-ease((time-b)/.5)));
     // Each new shot swings in from the side, and settles.
     if(i){const left=(1-ease(time/SWING))*(i%2?1:-1);at.x+=left*1.1;to.x+=left*1.5;}
-    if(i>1){const least=1.45/Math.tan(camera.fov*Math.PI/360),d=at.distanceTo(to);to.y=Math.min(to.y,1.3);if(d<least)at.sub(to).multiplyScalar(least/d).add(to);}
+    if(i>1){const least=1.45/Math.tan((camera.userData.fov??camera.fov)*Math.PI/360),d=at.distanceTo(to);to.y=Math.min(to.y,1.3);if(d<least)at.sub(to).multiplyScalar(least/d).add(to);}
+    if(i)[at,zoom]=inside(at,to);
+    camera.fov=Math.min(100,2*Math.atan(Math.tan((camera.userData.fov??camera.fov)*Math.PI/360)*zoom)*180/Math.PI);camera.updateProjectionMatrix();
     camera.position.copy(at);target.copy(to);
   }
   /** The blur of a fast move, a warm flash as a feeling lands, and black at the two ends. */

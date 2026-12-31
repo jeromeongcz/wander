@@ -36,11 +36,21 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   const boards=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
   /** A doorway with its frame, its two leaves swung back against the wall outside. */
   const doorway=(x,z=d/2)=>{box(front,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(front,1.16,.1,.2,TRIM,x,h-.06,z);box(front,1.28,.12,.2,TRIM,x,2.22,z);for(const s of [-1,1]){box(front,.1,2.2,.2,TRIM,x+s*.59,1.1,z);box(front,.5,2.1,.06,WOOD,x+s*.9,1.07,z+.12,1,'boards');for(const y of [.55,1.5])box(front,.32,.62,.02,DARK,x+s*.9,y,z+.16);ball(front,.035,'#e0b84a',x+s*.72,1.05,z+.18,8);}};
-  boards(-w/2,.9);boards(2,w/2);doorway(1.45);
-  capiz(front,-.95,1.8,d/2+.09,1.9,1,0,true);blooms(front,-.95,1.1,d/2+.2,1.9,'#e05a7a');
+  /** A stretch of front wall with an open window in it, so that the camera can look and fly through. */
+  const windowed=(from,to,x,ww,flowers)=>{
+    const z=d/2,a=x-ww/2,b=x+ww/2,low=1.25,high=2.4;boards(from,a);boards(b,to);
+    box(front,ww,low,.12,GREEN,x,low/2,z,1,'boards');box(front,ww,.95,.16,DEEP,x,.48,z,2,'ribs');box(front,ww,.09,.2,TRIM,x,.99,z);
+    box(front,ww,h-high,.12,GREEN,x,(h+high)/2,z,1,'boards');box(front,ww,.1,.2,TRIM,x,h-.06,z);
+    box(front,ww+.24,.09,.26,WOOD,x,low-.02,z+.02);box(front,ww+.24,.09,.2,DARK,x,high+.02,z);
+    for(const s of [-1,1]){box(front,.08,high-low,.2,DARK,x+s*(ww/2+.03),(low+high)/2,z);
+      // Its capiz shutters, slid open to either side outside.
+      const q=group(front,x+s*(ww/2+.26),(low+high)/2,z+.1);box(q,.42,high-low,.05,DARK,0,0,0);for(let i=0;i<2;i++)for(let j=0;j<6;j++)box(q,.16,.16,.02,lit((i+j)%3?'#e9e4cf':'#d7e2d4'),-.09+i*.18,-.45+j*.18,.035);}
+    blooms(front,x,1.08,z+.2,ww,flowers);
+  };
+  windowed(-w/2,.9,-.9,1.8,'#e05a7a');boards(2,w/2);doorway(1.45);
 
   // The bedroom's window and the living room's door and window.
-  const bed=boards(x0,x1),door=(x1-w/2)/2+.85,sala=boards(x1,door-.55);boards(door+.55,-w/2);doorway(door);capiz(bed,0,1.8,.09,1.6,1,0,true);blooms(bed,0,1.1,.2,1.6,'#e9b02a');capiz(sala,0,1.8,.09,1.3,1,0,true);
+  const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f');boards(door+.55,-w/2);doorway(door);
 
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
   const overhead=roof(group(base,middle,0,0),all,d,h,'#a8352c',GREEN);
@@ -120,7 +130,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
 
   const ceiling=flat(base,all-.1,d-.02,lit('#a8774a'),middle,h-.02,0);ceiling.rotation.x=Math.PI/2;ceiling.castShadow=false;overhead.push(ceiling);
   for(let z=-d/2+.5;z<d/2;z+=.9){const beam=box(base,all-.1,.09,.12,DARK,middle,h-.07,z);beam.castShadow=false;overhead.push(beam);}
-  return {hide,overhead,rooms:[x0,w/2]};
+  return {hide:[],overhead,rooms:[x0,w/2]};
 }
 
 /** The living room (from x1 to x2) and the bedroom (from x0 to x1). Tall things stand at the back, out of the view. */
