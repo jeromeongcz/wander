@@ -12,8 +12,8 @@ export function figureTextures(story,id,view,walking){
     const stage={environment:'village',time:'night',camera:'static',shot:'wide',actors:[actor],actions,props:[],objects:[],life:'none'};
     const t=walking?1+i/count:.4;
     const figure=buildStage(stage,story.designs,story.style,t,4,[],16,9,true).figures[0];
-    const canvas=document.createElement('canvas');canvas.width=CUT.w*2;canvas.height=CUT.h*2;
-    paintNodes(canvas.getContext('2d'),canvas.width,canvas.height,{x:0,y:CUT.centerY,zoom:CUT.zoom*2},figure.nodes());
+    const canvas=document.createElement('canvas');const k=Math.min(innerWidth,innerHeight)<600?1.25:2;canvas.width=CUT.w*k;canvas.height=CUT.h*k;
+    paintNodes(canvas.getContext('2d'),canvas.width,canvas.height,{x:0,y:CUT.centerY,zoom:CUT.zoom*k},figure.nodes());
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
     return texture;
   });

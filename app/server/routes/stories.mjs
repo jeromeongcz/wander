@@ -4,7 +4,14 @@ import { openingMessage, readConfig } from '../discovery/intelligent.mjs';
 import { next, uuid, Fault, jsonBody, reply } from '../http.mjs';
 
 /** Story Discovery, Story DNA and the saved drawings. Answers the request, or returns `next` when the address is not one of these. */
-export async function storyRoutes({req,res,url,p,method},{discovery,replies,storyDna,outside,stickLibrary,library}){
+export async function storyRoutes({req,res,url,p,method},{discovery,replies,storyDna,outside,stickLibrary,library,worlds}){
+  const world=new RegExp(`^/api/worlds(?:/(built-in-[a-z]+|${uuid}))?$`).exec(p);
+  if(world){
+    const [,id]=world;
+    if(method==='GET'&&!id)return reply(res,200,worlds.list());
+    if(method==='DELETE'&&id)return reply(res,200,worlds.remove(id));
+    if(method==='POST'){const body=await jsonBody(req,4000);return id?reply(res,200,worlds.rename(id,body.name)):reply(res,201,worlds.copy(body.from));}
+  }
   // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
   const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply|/restore)?)?$`).exec(p);
   if(talk){

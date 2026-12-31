@@ -73,6 +73,7 @@ import { createPageChecker } from './page-checker.mjs';
 import { next, uuid, idRoute, Fault, required, member, expect, jsonBody, reply, acceptsGzip } from './http.mjs';
 import { transferRoutes } from './routes/transfers.mjs';
 import { storyRoutes } from './routes/stories.mjs';
+import { createWorlds } from './worlds/library.mjs';
 import { audioRoutes } from './routes/audio.mjs';
 import { mediaRoutes } from './routes/media.mjs';
 import { sceneRoutes } from './routes/scenes.mjs';
@@ -141,6 +142,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     await store.backup(join(backups,randomUUID()+'.sqlite'));
   },drawReference:async(look,signal)=>Buffer.from(await withPage(signal,ask=>ask('reference',look)),'base64')});
   const stickLibrary=createStickLibrary({store,creative});
+  const worlds=createWorlds({store});
   const artwork=createArtwork({store,media,publish});
   const motion=createMotion({store,publish});
   const sound=createSound({store,media,publish});
@@ -431,7 +433,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(answer?.image){res.writeHead(200,{'content-type':answer.type,'content-length':answer.image.length,'cache-control':'private, max-age=3600','x-content-type-options':'nosniff'});return res.end(answer.image);}
       return reply(res,200,answer);
     }
-    if(await storyRoutes(call,{discovery,replies,storyDna,outside,stickLibrary,library})!==next)return;
+    if(await storyRoutes(call,{discovery,replies,storyDna,outside,stickLibrary,library,worlds})!==next)return;
     if(await audioRoutes(call,{voiceProfiles,recognizer,voiceEngines,engineManager,addr,voiceStudioIntake,intakeJobs,publish,resourceManager,narrations,voiceClones,audioLibrary,audioDiscovery,
       validation,mixer,enhancer,rangeResponse,voiceUse,audioSources,sequences,music})!==next)return;
     if(await mediaRoutes(call,{mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media})!==next)return;

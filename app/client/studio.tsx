@@ -47,6 +47,7 @@ const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module
 const AudioProduction=lazy(()=>import('./audio-production.tsx').then(module=>({default:module.AudioProduction})));
 const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
 const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:module.StoryDiscovery})));
+const Worlds = lazy(()=>import('./worlds.tsx').then(m=>({default:m.Worlds})));
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
@@ -253,7 +254,7 @@ export function Studio() {
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
-  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'>('artwork');
+  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'|'worlds'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null),[videoCheck,setVideoCheck]=useState<{id:string;open:'check'|'continue'}|null>(null),[checkOpen,setCheckOpen]=useState<''|'check'|'continue'>('');
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
@@ -552,7 +553,8 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
-      </div>{assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
+        <button type="button" role="tab" aria-selected={assetTab==='worlds'} onClick={()=>setAssetTab('worlds')}>Worlds</button>
+      </div>{assetTab==='worlds'?<Suspense fallback={panelLoading}><Worlds/></Suspense>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
       {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs} projects={state.projects}/></Suspense>}
       {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
