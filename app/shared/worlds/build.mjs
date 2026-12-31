@@ -11,6 +11,8 @@ const skies={day:{top:'#3a86da',low:'#d4ecfa',hills:'#6f94b4',hemi:['#ffffff','#
   night:{top:'#081246',low:'#6f96d4',hills:'#132463',hemi:['#a8c0ff','#5a4632',1.25],sun:['#c8d6ff',1.6],stars:true,glow:1},
   afternoon:{top:'#4a86d0',low:'#f6c58a',hills:'#6a7aa8',hemi:['#fff0d8','#8a6a48',1.7],sun:['#ffdcaa',2.2],stars:false,glow:0},
   morning:{top:'#79b4e8',low:'#e8f2f6',hills:'#7f9ab8',hemi:['#ffffff','#8a7658',1.9],sun:['#fff4dc',2.4],stars:false,glow:0}};
+/** The shot editor has six times; the town has four lighting palettes. */
+export const worldLightTime=time=>time==='midday'?'day':time==='sunset'?'afternoon':Object.hasOwn(skies,time)?time:'day';
 
 /** `designs` are the views of saved places, by name; a building without its design is plain. */
 export function buildWorld(scene,world,designs={},options={}){
@@ -18,7 +20,7 @@ export function buildWorld(scene,world,designs={},options={}){
   const span=world.items.reduce((a,i)=>({x1:Math.min(a.x1,i.x),x2:Math.max(a.x2,i.x),z1:Math.min(a.z1,i.z),z2:Math.max(a.z2,i.z)}),{x1:-20,x2:20,z1:-30,z2:12});
   const middle={x:(span.x1+span.x2)/2,z:(span.z1+span.z2)/2},reach=Math.max(span.x2-span.x1,span.z2-span.z1)/2+12;
   let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-  const maps=new Map(),materials=new Map(),sky=skies[world.time]??skies.night,pick=list=>list[Math.floor(rnd()*list.length)];
+  const maps=new Map(),materials=new Map(),sky=skies[worldLightTime(world.time)],pick=list=>list[Math.floor(rnd()*list.length)];
   /** A blotchy hand-painted surface; `lines` adds boards or roof ribs. */
   function texture(color,repeat,lines){
     const key=[color,repeat,lines].join('|');if(maps.has(key))return maps.get(key);
