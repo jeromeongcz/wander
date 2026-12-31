@@ -1,3 +1,11 @@
+## 2026-12-31: Two-family video check — phase 4 review
+
+- The native export exposed a missing import in the shared house drawing. Fixed it so rooms render without a browser error.
+- A local two-family story fixture uses the script compiler and town placement to assign Ben to Amber 1 and Mia to Amber 3. It checks each room and that a returning scene resolves to the same home.
+- Native HyperFrames exported an eight-second, 1280 × 720, 24 fps H.264 video with 192 frames. Reviewed frames show the kitchen and living room in the selected homes and the window entrances.
+- The fixture supplies the story and simple shot staging locally. A live Create with AI run, provider routing and a full automatically planned production were not tested. No provider requests or dependencies were added.
+- Output on this computer is `C:/Awesome/family-homes-story-check/render/result.mp4`. Ready for review on the feature branch.
+
 ## 2026-12-31: Midday lighting in 3D towns
 
 - Mapped the shot editor's midday time to the 3D town's day palette; sunset continues to use afternoon. Unknown times now use day rather than night. Removed the separate sunset remapping in the town adapter so the renderer owns the mapping.
@@ -6023,3 +6031,14 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 ## 2026-12-31 San Isidro refinement
 
 Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
+
+## 2026-12-31: Three-room layout for any chosen house — phase 1 review
+
+- A project world can mark any house `rooms:true`. The existing three-room Three.js house, walking obstacles, room spots, preview window fly-in and video town alignment now use a shared layout that handles rotated houses. The shipped San Isidro world data was not changed.
+- Checked: 17 focused room/town/walking tests, TypeScript and whitespace checks passed. A turned house has an open door, blocked wall and path to its bedroom; its window viewpoint and video-stage transform align with the rotated room.
+- This phase does not assign families, addresses or decoration, or change Create with AI. No provider request or dependency installation was made. A rendered project video and live browser review remain open for the later two-family acceptance story.
+## 2026-12-31: Family homes and decoration choices
+
+- The existing script request can return households, registered residents, room targets and choices from a fixed decoration list. San Isidro stories assign reachable houses locally and save a separate town snapshot with the project.
+- The selected homes use the shared room layout and draw the chosen colors and furnishings. Scene placement uses the saved house and room. The script screen shows each family’s address.
+- Focused tests cover two households, persistence, room resolution and invalid choices. The exported two-family video remains a separate acceptance step. No live provider request was made.

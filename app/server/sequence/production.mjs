@@ -1,5 +1,5 @@
 import {worldById,worldDesigns} from '../worlds/library.mjs';
-import {coveredByTown,placesIn,spotFor} from '../../shared/worlds/spots.mjs';
+import {coveredByTown,placesIn,spotFor,homeSpot} from '../../shared/worlds/spots.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
 import {soundEvents,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {dayTimes} from '../../shared/stick/kinds.mjs';
@@ -439,15 +439,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** The story's town with its places, or null for a story that has none. */
   const townOf=loaded=>{
     if(Object.hasOwn(loaded,'resolvedTown'))return loaded.resolvedTown;
-    const id=loaded.config.town,world=id&&worldById(store,id);
+    const id=loaded.config.town,projectTown=id==='built-in-isidro'?loaded.draft.projectTown:null,world=projectTown||(id&&worldById(store,id));
     if(!world)return loaded.resolvedTown=null;
-    const custom=!builtInWorlds.some(b=>b.id===id),designs=worldDesigns(store,world);
-    return loaded.resolvedTown={id,name:world.name,places:placesIn(world),spots:loaded.config.townSpots??{},revision:hash([world,designs]),designs,...(custom?{world}:{})};
+    const custom=!!projectTown||!builtInWorlds.some(b=>b.id===id),designs=worldDesigns(store,world),places=placesIn(world),households=loaded.draft.households??[];
+    const automatic=Object.fromEntries(loaded.draft.scenes.flatMap(s=>{const h=households.find(h=>h.name===s.home?.family),key=h?.houseId&&h.houseId+'-'+s.home.room;return key&&places.some(p=>p.key===key)?[[s.production?.id,key]]:[];}));
+    return loaded.resolvedTown={id,name:world.name,places,households,spots:{...automatic,...loaded.config.townSpots},revision:hash([world,designs]),designs,...(custom?{world}:{})};
   };
   /** For the page: where each scene is played, chosen or taken from its setting. */
   const townSheet=loaded=>{
     const town=townOf(loaded);if(!town)return {town:loaded.config.town??'',...(loaded.config.town?{townProblem:'The story’s saved town is missing. Choose another world before previewing or exporting.'}:{}),townScenes:[],townPlaces:[]};
-    return {town:town.id,townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:spotFor(s.environment,town.places),chosen:town.spots[s.production.id]??''}))};
+    return {town:town.id,townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{
     const version=r.byVersion.get(key+':'+v.original_id);

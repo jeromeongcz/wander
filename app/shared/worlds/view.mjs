@@ -3,16 +3,19 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {buildWorld} from './build.mjs';
 import {recipeFor} from './places.mjs';
+import {hasRooms,localPoint,roomSize,roomSpan,roomViews} from './room-layout.mjs';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),ease=p=>p*p*(3-2*p);
+const roomView=(home,view)=>{const [ax,az]=localPoint(home,view.viewX,1.95),[tx,tz]=localPoint(home,view.lookX,-1),[vx,vz]=localPoint(home,view.viewX,4.2);return [V(ax,2.2,az),V(tx,.9,tz),V(vx,1.85,vz)];};
 /** Viewpoints taken from what the world holds. */
 export function spotsOf(world){
-  const home=world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
+  const home=world.items.find(i=>i.story)??world.items.find(hasRooms)??world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
   const spots={'Whole town':[V(44,46,48),V(0,0,-10)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(0,100,2),V(0,0,-6)]};
-  if(home)spots[home.inside?'Kitchen':'House']=[V(home.x+.3,2.5,home.z+6.8),V(home.x,1.4,home.z)];
+  if(home&&!hasRooms(home)){const [x,z]=localPoint(home,.3,6.8);spots[home.inside?'Kitchen':'House']=[V(x,2.5,z),V(home.x,1.4,home.z)];}
   // The story's house keeps its walls: a view inside flies in through that room's window.
-  if(home?.story)for(const [label,window,look] of [['Kitchen',-.9,-.5],['Living room',-5.175,-4.6],['Bedroom',-7.85,-7.85]])spots[label]=[V(home.x+window,2.2,home.z+1.95),V(home.x+look,.9,home.z-1),V(home.x+window,1.85,home.z+4.2)];
-  if(home?.front||home?.story)spots['House front']=[V(home.x-1.5,5.8,home.z+11.4),V(home.x,1.8,home.z+5.4)];
+  if(hasRooms(home))for(const view of roomViews)spots[view.label]=roomView(home,view);
+  for(const [index,house] of world.items.filter(i=>hasRooms(i)&&i!==home).entries())for(const view of roomViews)spots[`${view.label}, ${house.label??`House ${index+1}`}`]=roomView(house,view);
+  if(home?.front||hasRooms(home)){const [x,z]=localPoint(home,-1.5,11.4),[tx,tz]=localPoint(home,0,5.4);spots['House front']=[V(x,5.8,z),V(tx,1.8,tz)];}
   // A look at each part of town that has something in it, from far and high enough to see over the buildings across the street.
   for(const [label,name] of [['Church','Harap ng simbahan'],['School','Harap ng paaralan'],['Hospital','Hospital: Exterior'],['Terminal','City terminal'],['Village','Harap ng bahay kubo'],['Cemetery','Harap ng sementeryo']]){
     const p=world.items.find(i=>i.type==='place'&&i.name===name);if(!p)continue;const far=recipeFor(name).w*1.5+5;
@@ -52,8 +55,8 @@ export function openWorld(element,world,{tick,designs}={}){
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=320;
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
-  const built=buildWorld(scene,world,designs,{houseNames:true}),spots=spotsOf(world);
-  const house=world.items.find(i=>i.story);
+  const built=buildWorld(scene,world,designs,{houseNames:true}),spots=spotsOf(world),roomHouses=world.items.filter(hasRooms);
+  let selectedHouse=roomHouses[0];
   let move=null,circle=null,stopped=false;
   const go=(name,seconds=1.4)=>{circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:spots[name],start:performance.now(),seconds:spots[name][2]?seconds*1.8:seconds};};
   const first=spots.Kitchen?'Kitchen':'Street';
@@ -68,7 +71,7 @@ export function openWorld(element,world,{tick,designs}={}){
       controls.target.lerpVectors(move.from[1],to,k);if(k===1)move=null;
     }
     // Indoors there is little room to step back, so the lens widens.
-    const base=camera.aspect<.8?62:42,p=camera.position,indoors=house&&p.y<3.1&&Math.abs(p.z-house.z)<(house.d??4.4)/2+.3&&p.x>house.x-(house.w??5.4)/2-6.8&&p.x<house.x+(house.w??5.4)/2;
+    const base=camera.aspect<.8?62:42,p=camera.position,indoors=roomHouses.some(house=>{const a=house.turn??0,c=Math.cos(a),s=Math.sin(a),xx=p.x-house.x,zz=p.z-house.z,x=xx*c-zz*s,z=xx*s+zz*c,{w,d}=roomSpan(house);return p.y<3.1&&Math.abs(z)<d/2+.3&&x>-(w-roomSize(house).w/2)&&x<roomSize(house).w/2;});
     camera.userData.fov=base;const fov=camera.fov+((indoors?base+20:base)-camera.fov)*.12;if(Math.abs(fov-camera.fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
     if(circle){const a=now/1000*.3;camera.position.set(circle.x+Math.sin(a)*11,5,circle.z+Math.cos(a)*11);}
     tick?.(now/1000,camera,controls);
@@ -77,8 +80,8 @@ export function openWorld(element,world,{tick,designs}={}){
   requestAnimationFrame(frame);
   return {scene,camera,controls,spots,go,rides:built.rides,canvas:renderer.domElement,
     setHouseNames(show){built.setHouseNames(show);},
-    focusHouse(house){circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:[V(house.x+5,7,house.z+9),V(house.x,1,house.z)],start:performance.now(),seconds:1.4};},
-    flyIn(){camera.position.set(16,15,23);controls.target.set(-2,1,0);go(first,2.2);},
+    focusHouse(house){circle=null;selectedHouse=hasRooms(house)?house:null;const [x,z]=localPoint(house,5,9);move={from:[camera.position.clone(),controls.target.clone()],to:[V(x,7,z),V(house.x,1,house.z)],start:performance.now(),seconds:1.4};},
+    flyIn(){if(!selectedHouse){go(first,2.2);return;}const view=roomView(selectedHouse,roomViews[0]),[x,z]=localPoint(selectedHouse,3,9);camera.position.set(x,7,z);controls.target.set(selectedHouse.x,1,selectedHouse.z);circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:view,start:performance.now(),seconds:4};},
     circle(){move=null;circle=controls.target.clone();},
     still(){move=circle=null;},
     dispose(){stopped=true;watcher.disconnect();controls.dispose();built.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();},
