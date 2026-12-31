@@ -269,6 +269,13 @@ export function buildWorld(scene,world,designs={}){
     const w=it.w??20,d=it.d??20;flat(scene,w,d,paint(it.paddy?'#7fa0a8':it.crop?'#8a6a42':it.grass?'#5f9a3a':'#7d8a3a',Math.max(1,Math.round(w/5))),it.x,.02,it.z);
     if(it.paddy)for(const s of [-1,1]){box(scene,w,.18,.3,'#7a8a42',it.x,.09,it.z+s*d/2);box(scene,.3,.18,d,'#7a8a42',it.x+s*w/2,.09,it.z);}
     if(it.grass)return;
+    // Rows of vegetables or corn, as planted.
+    if(it.veg||it.corn){
+      const tall=it.corn?1.3:.35,across=Math.floor(w/(it.corn?.9:1.3)),along=Math.floor(d/.7),plant=new THREE.InstancedMesh(it.corn?new THREE.ConeGeometry(.26,tall,5):new THREE.SphereGeometry(.24,7,5),paint('#ffffff'),across*along),o=new THREE.Object3D(),tint=new THREE.Color();let k=0;
+      for(let i=0;i<across;i++){const x=it.x-w/2+(i+.5)*w/across;flat(scene,.5,d-.4,paint('#6f5034',2),x,.035,it.z);
+        for(let j=0;j<along;j++){o.position.set(x,it.corn?tall/2:.17,it.z-d/2+(j+.5)*d/along);o.scale.setScalar(.75+rnd()*.5);o.updateMatrix();plant.setMatrixAt(k,o.matrix);plant.setColorAt(k++,tint.set(it.corn?pick(['#6aa838','#86b83c','#55903a']):pick(['#4f9a3a','#6aae40','#3f8244','#8ab84a'])));}}
+      plant.receiveShadow=true;scene.add(plant);return;
+    }
     const cols=Math.max(1,Math.floor(w/.8)),count=Math.min(2600,Math.floor(w*d*1.6)),rows=Math.ceil(count/cols),rice=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.5,4),paint('#a8a840'),count),m=new THREE.Object3D();
     for(let i=0;i<count;i++){m.position.set(it.x-w/2+.4+(i%cols)*.8,.25,it.z-d/2+.4+Math.floor(i/cols)*(d-.8)/rows);m.scale.setScalar(.7+rnd()*.6);m.updateMatrix();rice.setMatrixAt(i,m.matrix);}
     scene.add(rice);

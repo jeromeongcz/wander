@@ -44,11 +44,20 @@ export function sanIsidro(){
     ...block(-24,16,4,1),...block(4,16,5,1),...block(-24,31,4,2),...block(4,31,5,2),...block(-72,-12,7,2,0,6,9),...block(-72,15,7,1),...block(-72,31,7,2),
     ...block(36,2,5,1),...block(36,16,7,1),...block(36,31,7,2),...block(-23,-3,3,1,0,6),home(5,2),home(11,1),
     ...block(-58,-68,5,1),...block(-23,-78,4,1,0,7),...block(21,-78,3,1,0,7),...block(50,-66,4,3,-HALF,7,6),...block(-72,-62,2,4,HALF,6,8),
-    // Across the river: the remote barangay, the chapel, the farms, the rice fields and the lookout.
-    ...[[-66,-98],[-56,-100],[-45,-97],[-70,-110],[-60,-112],[-46,-112],[-38,-118],[-66,-124],[-56,-128],[-44,-130],[-72,-138],[-30,-128]].map(([x,z],i)=>civic('hut',x,z,{turn:(i%3-1)*.4})),
-    civic('chapel',-33,-97,{label:'CHAPEL'}),civic('hut',20,-99),civic('hut',1,-132,{turn:.3}),civic('lookout',48,-148),
+    // Across the river: the remote barangay. Each house faces its lane and has its own yard.
+    ...[[-61,-97,Math.PI],[-73,-99,Math.PI],[-45,-97,Math.PI],[-62,-110,0],[-74,-113,0],[-46,-113,-HALF],[-64,-121,HALF],[-42,-122,-HALF],[-62,-132,HALF],[-41,-133,-HALF],[-71,-141,.4],[-47,-142,-.4],[-84,-104,.5],[-85,-124,0],[-74,-129,.2],[-33,-126,-HALF]]
+      .flatMap(([x,z,turn],i)=>[civic('hut',x,z,{turn}),{type:i%2?'banana':'palm',x:x+(i%3?4:-4),z:z-1.5},...(i%3===0?[civic('chickens',x-3,z+(turn===Math.PI?-4:4))]:[]),...(i%4===1?[{type:'fence',x:x-4.2,z,turn:HALF,w:5}]:[]),...(i%5===2?[civic('well',x+4.5,z+2)]:[])]),
+    ...[[[-50,-106],[-62,-103],[-74,-106],[-84,-112],[-86,-119]],[[-55,-116],[-68,-126],[-72,-136]]].map(points=>({type:'road',x:points[0][0],z:points[0][1],w:2,dirt:true,points})),
+    civic('chapel',-34,-110,{label:'CHAPEL'}),civic('footbridge',-24.5,-108,{turn:HALF}),civic('footbridge',-28.6,-120,{turn:HALF}),
+    civic('hut',20,-99),civic('hut',1,-132,{turn:.3}),civic('barn',-2,-111),civic('barn',38,-135,{turn:-.5}),civic('lookout',48,-148),
+    // Farm life: carabaos, haystacks, scarecrows and people at work in the paddies.
+    ...[[-9,-99,.6],[-3,-104,2.4],[-14,-103,-1],[-78,-96,1.2],[34,-105,-2]].map(([x,z,turn])=>civic('carabao',x,z,{turn})),
+    ...[[7,-114],[-54,-103],[-70,-120],[34,-116]].map(([x,z])=>civic('haystack',x,z)),
+    ...[[4,-139],[14,-139],[27,-108]].map(([x,z])=>civic('scarecrow',x,z)),
+    ...[[41,-98],[47,-103],[63,-99],[69,-104],[84,-100],[45,-116],[62,-121],[68,-115],[86,-117],[58,-137],[80,-134]].map(([x,z],i)=>civic('farmer',x,z,{turn:i*1.7})),
+    ...[[-57,-108],[-52,-118],[-66,-104],[-36,-101],[-1,-125]].map(([x,z],i)=>civic('folk',x,z,{turn:i})),
     {type:'field',x:-7,z:-101,w:22,d:16,grass:true},
-    ...at('field',[[-2,-122,{w:14,d:12}],[27,-112,{w:14,d:16}],[9,-139,{w:20,d:10}]],{crop:true}),
+    ...at('field',[[-2,-122,{w:14,d:12,veg:true}],[27,-112,{w:14,d:16,corn:true}],[9,-139,{w:20,d:10,veg:true}]],{crop:true}),
     ...at('field',[[44,-101,{w:14,d:14}],[65,-101,{w:16,d:14}],[83,-101,{w:16,d:14}],[44,-118,{w:14,d:16}],[65,-118,{w:16,d:16}],[83,-118,{w:16,d:16}],[70,-136,{w:40,d:14}]],{paddy:true}),
     // More homes at the edges, so the town reads as full as the map.
     ...block(-83,-70,3,4,HALF,6,8),...block(68,-66,4,3,-HALF,7,7),...block(68,-42,4,2,0,6,8),...block(-72,40,7,1),...block(-24,40,9,1),...block(36,40,7,1),...block(68,-12,3,3,0,6,9),...block(-88,-12,2,6,HALF,6,9),
@@ -57,8 +66,8 @@ export function sanIsidro(){
     ...[['BARANGAY HALL',-18,-39],['TOWN PLAZA',8,-36],['CHURCH',8,-72],['PUBLIC MARKET',-17,-64],['MUNICIPAL HALL',33,-44],['CEMETERY',31,-64],['HEALTH CENTER',53,-42],['SCHOOL',-50,-50],['TERMINAL',20,-13],['GAS STATION',52,-12],['SAN ISIDRO RIVER',-44,-87],['REMOTE BARANGAY',-55,-114],['OPEN GRASSY FIELD',-7,-101],['FARMLANDS',9,-128],['RICE FIELDS',70,-110],['VIEWPOINT',48,-148],['RESIDENTIAL AREA',-55,22]].map(([label,x,z])=>({type:'tag',x,z,label})),
     // Trees: the plaza, the riverbanks, between the homes and the wooded edges.
     ...[[-1,-33],[17,-33],[-1,-45],[17,-45],[-1,-52],[17,-52]].map(([x,z])=>({type:'tree',x,z})),
-    ...trees(-90,-77.5,14,1,13,1,'palm'),...trees(-86,-95,13,1,13.5,1,'palm'),...trees(-92,-152,24,2,8,6),...trees(-92,-140,4,8,6,7),...trees(78,-90,3,14,7,9),...trees(-92,-72,3,14,6,8),
-    ...trees(-24,23,9,1,6.4,1,'palm'),...trees(33,9.5,8,1,6.2,1,'palm'),...trees(-70,9,7,1,6,1,'palm'),...trees(-24,-112,3,4,4,7,'banana'),...trees(-40,-135,8,2,5,4),
+    ...trees(-90,-77.5,14,1,13,1,'palm'),...trees(-86,-95,13,1,13.5,1,'palm'),...trees(-92,-152,24,2,8,6),...trees(-98,-140,2,8,5,7),...trees(78,-90,3,14,7,9),...trees(-92,-72,3,14,6,8),
+    ...trees(-24,23,9,1,6.4,1,'palm'),...trees(33,9.5,8,1,6.2,1,'palm'),...trees(-70,9,7,1,6,1,'palm'),...trees(-21,-114,3,3,3,4,'banana'),...trees(-22,-137,4,2,5,5),
     ...at('lamp',[[-18,-18],[-4,-18],[16,-18],[30,-18],[42,-18],[-4,-30],[20,-30],[-4,-52],[20,-52],[2.1,4],[-2.1,-10]]),
     ...at('pole',[[-60,-26],[-42,-26],[-24,-26],[-6,-26],[12,-26],[30,-26],[48,-26],[66,-26]]),
     {type:'bunting',x:8,z:-29,w:9},{type:'fence',x:-5.5,z:8.4,w:5},{type:'fence',x:5.5,z:8.4,w:5},

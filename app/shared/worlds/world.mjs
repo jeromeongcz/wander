@@ -21,7 +21,7 @@ export function cleanWorld(world){
     ...(i.type==='place'&&{name:label(i.name??'')}),...(i.type==='vehicle'&&{kind:Object.hasOwn(vehicles,i.kind)?i.kind:'tricycle'}),...(i.type==='civic'&&{kind:Object.hasOwn(footprints,i.kind)?i.kind:'hut'}),...(i.type==='ride'&&{kind:rides.includes(i.kind)?i.kind:'tricycle'}),
     // The line a river or a winding road follows.
     ...(Array.isArray(i.points)&&i.points.length>1&&{points:i.points.slice(0,60).map(p=>[num(p?.[0],-200,200,0),num(p?.[1],-200,200,0)])}),
-    ...(typeof i.label==='string'&&{label:label(i.label)}),...Object.fromEntries(['dirt','grass','crop','paddy','bare','tall'].filter(k=>i[k]===true).map(k=>[k,true]))}));
+    ...(typeof i.label==='string'&&{label:label(i.label)}),...Object.fromEntries(['dirt','grass','crop','paddy','bare','tall','corn','veg'].filter(k=>i[k]===true).map(k=>[k,true]))}));
   return {name:String(world.name??'').trim().slice(0,80)||'Untitled world',time:times.includes(world.time)?world.time:'night',items};
 }
 

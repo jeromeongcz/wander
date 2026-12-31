@@ -7,8 +7,9 @@ import {openWorld} from '../shared/worlds/view.mjs';
 type Choice={name:string;label:string};
 type Choices={places:Choice[];vehicles:Choice[]};
 type Item={designs?:Record<string,unknown>;id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;inside?:string}[]}};
+const BUILDINGS=['church','market','hall','school','clinic','police','fire','terminal','gas','chapel'];
 const about=({items,time}:Item['world'])=>{
-  const count=(type:string,word:string)=>{const n=items.filter(i=>i.type===type).length;return n?n+' '+word+(n>1?'s':''):'';};
+  const count=(type:string,word:string)=>{const n=items.filter(i=>i.type===type&&(type!=='civic'||BUILDINGS.includes((i as {kind?:string}).kind??''))).length;return n?n+' '+word+(n>1?'s':''):'';};
   return [count('civic','public building'),count('place','building'),count('vehicle','vehicle'),count('ride','vehicle'),count('house','house'),count('store','store'),count('stall','market stall'),time].filter(Boolean).join(' · ');
 };
 
