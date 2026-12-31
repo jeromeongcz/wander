@@ -11,6 +11,7 @@
 - The solid 3D figures are gone at the user's request (the 3D Lia, the townspeople, the drivers): people are the story's drawn characters. A rider shows only on a bicycle, motorcycle or tricycle; passing traffic shows nobody.
 - The roof now stays on when looking into a house; and so does the front wall now: it has real open windows, and the room views and scene 1 fly the camera in through them. The lens widens indoors.
 - Fixed flickering floors and roads: flat surfaces millimetres apart are now told apart at any distance (logarithmic depth).
+- Fixed the flickering kitchen floor in scene 1: the house's stone footing reached exactly the floor's height.
 - Buildings and vehicles are simple solid shapes drawn by the app; only the story's house has an inside. Parts that never move are joined by material so the town draws fast.
 - Checked in the desktop browser and at phone size; speed on a real phone is not checked. Videos still cannot use a world.
 

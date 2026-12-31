@@ -23,7 +23,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   function blooms(to,x,y,z,wide,color){box(to,wide,.16,.2,'#a4522f',x,y,z);for(let i=0;i<wide*14;i++){const px=x-wide/2+rnd()*wide;ball(to,.07+rnd()*.03,i%3?'#3f8a3a':color,px,y+.13+rnd()*.1,z+rnd()*.14-.07,6);}}
 
   // ---- Outside: a stone footing, painted boards above a darker green skirt, white trim.
-  box(g,all+.34,.2,d+.34,'#8f897c',middle,.1,0,5);
+  box(g,all+.34,.16,d+.34,'#8f897c',middle,.08,0,5);
   for(let i=0;i<90;i++){const x=x0+i*all/89;ball(g,.11+rnd()*.05,['#a7a092','#8f897c','#b8b0a0'][i%3],x,.09,d/2+.2,6).scale.y=.7;}
   const shell=(wide,x,z,facing,parent=base)=>{const q=group(parent,x,0,z,facing);box(q,wide,h,.12,GREEN,0,h/2,0,2,'boards');box(q,wide+.02,.95,.16,DEEP,0,.48,0,3,'ribs');box(q,wide+.06,.09,.2,TRIM,0,.99,0);box(q,wide+.06,.1,.2,TRIM,0,h-.06,0);return q;};
   const back=shell(all,middle,-d/2,Math.PI),left=shell(d,x0,0,-Math.PI/2),right=shell(d,w/2,0,Math.PI/2);
