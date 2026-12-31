@@ -1,6 +1,5 @@
 // What Check video remembers about a project: what somebody wants as it is, and the video that passed. The export asks here, so no way around the page skips the check.
 import {CreativeError} from './creative/providers.mjs';
-import {textHash} from '../shared/shot-check.ts';
 import {blocking,findingKey,shotSigns,videoFindings} from '../shared/video-check.ts';
 
 const error=(status,message,code)=>new CreativeError(status,message,code);
@@ -9,7 +8,7 @@ export function createVideoCheck({store,sequences,shotLook}){
   store.exec(`CREATE TABLE IF NOT EXISTS video_check_kept(project_id TEXT PRIMARY KEY REFERENCES projects(id), kept TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS video_check_passed(project_id TEXT PRIMARY KEY REFERENCES projects(id), signature TEXT NOT NULL, passed INTEGER NOT NULL)`);
   /** The picture and the length of each shot. What was kept counts only for the shot it was said about. */
-  const marks=sheet=>new Map(sheet.shots.map(q=>[q.id,textHash(JSON.stringify([q.stage,q.seconds]))])),shotOf=key=>key.slice(0,key.indexOf(' '));
+  const marks=shotSigns,shotOf=key=>key.slice(0,key.indexOf(' '));
   const write=(id,keys,sheet)=>{const now=marks(sheet);run('INSERT OR REPLACE INTO video_check_kept VALUES (?,?)',id,JSON.stringify([...new Set(keys)].map(key=>[key,now.get(shotOf(key))??''])));};
   function keptIn(id,sheet){
     let rows=JSON.parse(get('SELECT kept FROM video_check_kept WHERE project_id=?',id)?.kept??'[]');if(!rows.length)return [];

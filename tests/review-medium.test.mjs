@@ -62,7 +62,7 @@ test('/api/state?project= carries the full creative plan of that project only', 
   const open = (await f.get('/state?project=' + a)).body;
   assert.equal(open.creative[a].draft.marker, 'draft-of-' + a);
   assert.equal(open.creative[a].summary, undefined);
-  assert.deepEqual(open.creative[b], { config: configDefault, draft: null, approved: null, version: 3, summary: true });
+  assert.deepEqual(open.creative[b], { config: configDefault, draft: null, approved: null, version: 3, summary: true, synopsis: null });
   assert.doesNotMatch(JSON.stringify(open), new RegExp('draft-of-' + b));
   const home = (await f.get('/state?project=')).body;
   assert.ok(home.creative[a].summary && home.creative[b].summary);

@@ -1,7 +1,7 @@
 // Posts a finished video or Reel to the chosen Page. The row is written before Facebook is asked to publish, and nothing is ever sent again by itself.
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
-import {FacebookError} from './graph.mjs';
+import {FacebookError,plain} from './graph.mjs';
 import {isTestSize} from '../../shared/export.ts';
 import {FOOTER_MAX,facebookPost,limits,parseTags,tones} from '../../shared/publish.ts';
 
@@ -147,7 +147,7 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
       const phase=v?.status?.video_status;
       if(phase==='error'||phase==='expired'){
         const why=v.status?.processing_phase?.errors?.[0]?.message??v.status?.processing_phase?.error?.message;
-        throw new FacebookError(502,'Facebook could not process the video.'+(why?' It says: '+String(why).slice(0,160):''),'unprocessed');
+        throw new FacebookError(502,'Facebook could not process the video.'+(why?' It says: '+plain(why):''),'unprocessed');
       }
       const link=address(v?.permalink_url);
       if(phase==='ready'){
@@ -170,9 +170,22 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
     if(!['check','processing','draft'].includes(post.state))return view(post);
     const page=account.page(post.page_id);
     if(!post.video_id||post.state==='check'){
-      const found=(await account.watch(()=>graph.call(page.id+'/videos',{token:page.token,params:{fields:'id,title,description,created_time,published',limit:25}}))).data
-        ?.find(v=>post.video_id?v.id===post.video_id:v.title===post.title&&Date.parse(v.created_time)>=post.created-60_000&&!db.get('SELECT 1 FROM posts WHERE video_id=?',String(v.id)));
-      if(!found){set(id,{detail:'It is not in your Page’s videos. Look on Facebook, also under drafts. If it is not there, choose “It was not posted”.'});return view(row(id));}
+      const {data=[]}=await account.watch(()=>graph.call(page.id+'/videos',{token:page.token,params:{fields:'id,title,description,created_time,published,length',limit:25}}));
+      const normalize=value=>String(value??'').replace(/\r\n/g,'\n').trim();
+      const seconds=parse(post.facts).seconds;
+      const candidates=data.filter(v=>{
+        if(post.video_id)return v.id===post.video_id;
+        const created=Date.parse(v.created_time),length=Number(v.length);
+        return v.title===post.title&&normalize(v.description)===normalize(post.text)&&
+          created>=post.created-60_000&&created<=post.created+30*60_000&&
+          (!seconds||!length||Math.abs(length-seconds)<=1)&&
+          !db.get('SELECT 1 FROM posts WHERE video_id=?',String(v.id));
+      });
+      if(candidates.length!==1){
+        set(id,{detail:candidates.length?'Several Page videos match this post. Check Facebook before sending it again.':'A matching video was not found. Check Facebook, including drafts, before choosing “It was not posted”.'});
+        return view(row(id));
+      }
+      const [found]=candidates;
       set(id,{state:'processing',video_id:String(found.id),posted:Date.parse(found.created_time)||now(),detail:null});
     }
     const v=await account.watch(()=>graph.call(row(id).video_id,{token:page.token,params:{fields:'status,permalink_url,published'}})),phase=v.status?.video_status,link=address(v.permalink_url);

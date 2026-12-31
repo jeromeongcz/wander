@@ -32,3 +32,13 @@ test('a thing on the table neither vanishes nor appears by itself',()=>{
   assert.deepEqual(said(shot('1',plate),shot('2',plate)),[]);
   assert.deepEqual(said(shot('1',{props:[{model:'plate',holder:'lia'}],actions:[{subject:'lia',kind:'putdown',object:'plate',start:0}]}),shot('2',plate)),[]);
 });
+
+test('identical props retain independent ownership when a prop is put down',()=>{
+  const red={model:'cup',instance:'red',holder:'lia'},blue={model:'cup',instance:'blue'};
+  const a=shot('1',{props:[red,blue],actions:[{subject:'lia',object:'red',kind:'putdown',start:2}]});
+  const b=shot('2',{props:[red,blue]});
+  const problems=continuityProblems([a,b]);
+  assert.equal(problems.length,1);
+  assert.equal(problems[0].blocking,true);
+  assert.match(problems[0].text,/nobody picked it up/);
+});

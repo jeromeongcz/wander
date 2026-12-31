@@ -93,7 +93,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).length:Math.min(24,Math.ceil(scenes*1.5));
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
     const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
-    const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
+    const likely=(c.draft?0:c.config.storyPlan?3+scenes:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft,c.config).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
@@ -140,9 +140,19 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     letGo(ctx);
     // What the other run records or exports does not hold up a question to the AI.
     await wait(ctx,()=>(turn||!media())&&creative.free(ctx.id)&&!asking(ctx),()=>creative.free(ctx.id)?'Waiting for another job to finish':'Waiting for the AI to finish another request');
-    save(ctx,{requests:ctx.requests+count});
-    const begun=await start();if(!begun?.id)return {ok:true,detail:''};
+    let budgetStop;
+    const beforeRequest=()=>{
+      letGo(ctx);
+      if(ctx.requests>=ctx.budget){
+        budgetStop=new Final(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);
+        throw budgetStop;
+      }
+      save(ctx,{requests:ctx.requests+1});
+    };
+    if(count)save(ctx,{requests:ctx.requests+count});
+    const begun=await start(beforeRequest);if(!begun?.id)return {ok:true,detail:''};
     const row=await finished(ctx,'creative_jobs',begun.id);
+    if(budgetStop)throw budgetStop;
     if(row?.state==='limit')throw new Final('Your AI limit was reached. Press Continue when it is available again.');
     return {ok:row?.state==='completed',detail:row?.detail??''};
   }
@@ -181,7 +191,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function script(ctx){
     if(!read(ctx.id).draft?.scenes?.length){
       say(ctx,'Writing the story');let out;
-      for(let tries=0;tries<2;tries++){out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'script'}));if(out.ok)break;}
+      for(let tries=0;tries<2;tries++){out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'script',beforeProviderRequest}));if(out.ok)break;}
       if(!out.ok)throw new Stop('The story could not be written: '+out.detail);
     }
     if(read(ctx.id).approved)return;
@@ -195,7 +205,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(const person of read(ctx.id).draft.characters){
       const missing=missingAppearance(person.identity?.fields);if(!missing.length)continue;
       say(ctx,'Describing '+person.name);
-      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'identity',kind:'character',id:person.identity.id,instruction:`Fill in ${missing.join(', ')} so this person can be drawn. Keep what the story says.`}}));
+      const out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{beforeProviderRequest,version:read(ctx.id).version,target:{type:'identity',kind:'character',id:person.identity.id,instruction:`Fill in ${missing.join(', ')} so this person can be drawn. Keep what the story says.`}}));
       if(out.ok)note(ctx,'Described '+person.name);
     }
     const bare=read(ctx.id).draft.characters.find(p=>missingAppearance(p.identity?.fields).length);
@@ -211,7 +221,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(let tries=0;tries<2;tries++){
       const missing=read(ctx.id).staging.scenes.filter(s=>!s.planned).map(s=>s.id);if(!missing.length)break;
       say(ctx,`Planning ${missing.length} ${missing.length===1?'scene':'scenes'}`);
-      out=await ai(ctx,missing.length,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'scene-shots',...(missing.length===1?{sceneId:missing[0]}:{sceneIds:missing,sceneBatch:'missing'})}));
+      out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{beforeProviderRequest,version:read(ctx.id).version,stage:'scene-shots',...(missing.length===1?{sceneId:missing[0]}:{sceneIds:missing,sceneBatch:'missing'})}));
     }
     if(read(ctx.id).staging.scenes.some(s=>!s.planned))throw new Stop('Some scenes could not be planned: '+out.detail);
     fitWords(ctx);approvePlan(ctx);note(ctx,stagesOf(read(ctx.id).draft).length+' shots planned');
@@ -235,7 +245,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       const {draft:story}=read(ctx.id),names=new Map([...story.characters,...story.environments].map(x=>[x.identity?.id,x.name]).concat((story.props??[]).map(x=>[x.id,x.name]))),
         what=step.ids.map(id=>names.get(id.replace(/^place-/,''))).filter(Boolean).join(', ')||(only?'a place':'a reference'),how=step.view?' from a corner':'';
       say(ctx,step.pick?'Looking through your saved designs':`Drawing ${what}${how}, ${steps.length} left`);
-      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:step.ids,instruction:'',...(step.view?{view:true}:step.pick?{}:{placed:true})}));
+      const out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{beforeProviderRequest,version:read(ctx.id).version,stage:'stick-design',designIds:step.ids,instruction:'',...(step.view?{view:true}:step.pick?{}:{placed:true})}));
       if(step.pick&&out.ok){const {draft}=read(ctx.id),from=step.ids.filter(id=>draft.stickDesigns?.picks?.[id]?.saved).length;if(from)note(ctx,`${from} of ${step.ids.length} ${step.ids.length===1?'reference comes':'references come'} from your saved designs`);}
       if(!step.pick)note(ctx,out.ok?`Drew ${what}${how}`:`Could not draw ${what}${how}: ${out.detail}`);
       // Without an answer about the saved designs nothing is drawn in their place.
@@ -394,7 +404,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
         const made=designOf(read(ctx.id).draft,i.designId),ok=made&&!roomedIn(made);if(!ok)edit(ctx,d=>withDesign(d,i.designId,old));
         note(ctx,outside(i.designId)+(ok?'':', but the new drawing could not be used and the old one was kept'));continue;
       }
-      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[i.designId],instruction:('Fix this: '+i.text).slice(0,490)}));
+      const out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{beforeProviderRequest,version:read(ctx.id).version,stage:'stick-design',designIds:[i.designId],instruction:('Fix this: '+i.text).slice(0,490)}));
       const made=designOf(read(ctx.id).draft,i.designId),worse=out.ok&&worseDrawing(old,made,things.get(i.designId).use);
       if(worse)edit(ctx,d=>withDesign(d,i.designId,old));
       note(ctx,said(i.designId)+(worse?', but it had another fault, so the old drawing was kept':out.ok?': '+i.text.slice(0,160):', but the answer could not be used'));
@@ -410,7 +420,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       for(const [i,q] of todo.entries()){
         say(ctx,`Fixing shot ${i+1} of ${todo.length}`);
         const instruction=q.instruction.slice(0,490);
-        const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'shot',sceneId:q.sceneId,shotId:q.shotId,instruction}}));if(out.ok)done++;
+        const out=await ai(ctx,0,beforeProviderRequest=>creative.generate(ctx.id,{beforeProviderRequest,version:read(ctx.id).version,target:{type:'shot',sceneId:q.sceneId,shotId:q.shotId,instruction}}));if(out.ok)done++;
       }
     }finally{fitWords(ctx);approvePlan(ctx);}
     await references(ctx);

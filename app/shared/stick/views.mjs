@@ -104,7 +104,7 @@ export function worktop(view){
   return null;
 }
 /** Who works with a thing on a table while they stand. */
-const worksAt=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&handKinds.includes(a.kind)&&(stage.props??[]).some(p=>p.model===a.object&&!p.holder));
+const worksAt=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&handKinds.includes(a.kind)&&(stage.props??[]).some(p=>(p.instance??p.model)===a.object&&!p.holder));
 /** Who cleans something of the place itself. shortcut: a short wipe in a shot where somebody cries or is sad dries tears; give the action its own target when a story needs both. */
 const cleans=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&a.kind==='wipe'&&!a.object&&!(a.duration<3&&stage.actions.some(q=>['cry','sad'].includes(q.kind))));
 /** Where somebody stands who wipes a table of the room, and the part of its top the cloth goes over. They stay behind a counter they are behind already; else they stand in front of the nearer end, turned to it, so that the hand on the top is seen. */
