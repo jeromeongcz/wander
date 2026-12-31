@@ -52,7 +52,7 @@ export function openWorld(element,world,{tick,designs}={}){
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=320;
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
-  const built=buildWorld(scene,world,designs),spots=spotsOf(world);
+  const built=buildWorld(scene,world,designs,{houseNames:true}),spots=spotsOf(world);
   const house=world.items.find(i=>i.story);
   let move=null,circle=null,stopped=false;
   const go=(name,seconds=1.4)=>{circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:spots[name],start:performance.now(),seconds:spots[name][2]?seconds*1.8:seconds};};
@@ -76,6 +76,7 @@ export function openWorld(element,world,{tick,designs}={}){
   }
   requestAnimationFrame(frame);
   return {scene,camera,controls,spots,go,rides:built.rides,canvas:renderer.domElement,
+    setHouseNames(show){built.setHouseNames(show);},
     focusHouse(house){circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:[V(house.x+5,7,house.z+9),V(house.x,1,house.z)],start:performance.now(),seconds:1.4};},
     flyIn(){camera.position.set(16,15,23);controls.target.set(-2,1,0);go(first,2.2);},
     circle(){move=null;circle=controls.target.clone();},
