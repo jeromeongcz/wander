@@ -1,3 +1,12 @@
+## 2026-12-31: Production review fixes
+
+- Prevent a project’s world from being deleted in Assets. Render from the same saved world drawings used by the viewer. Include the world revision in shot approval and video checks, and reopen review when a scene’s staging changes.
+- Match specific places ahead of generic outdoor and room terms. Validate manual assignments, preserve per-scene setting fallbacks, and seat a named driver at the controls. Keep independently handled props distinct through their stable instance IDs.
+- Validate story scene numbers, clue uniqueness and reveal order. Pass the scene’s outline to the shot planner, keep later scenes out of each reader check, preserve the outline on cached reuse, and mark it stale when script content changes. Count each Creative Studio dispatch against Autopilot’s agreed budget.
+- Preserve holds, discoveries and reactions during silence trimming. Allow dialogue-first shots, clip captions to the actual source range, and invalidate the final review when the compiled shots, video timeline or audio mix change.
+- Bound 3D scene resources to renderer lifetime. Load Creative Studio and the Worlds picker on demand. Recover ambiguous Facebook uploads conservatively and require encrypted production upload connections.
+- Verified with mocked providers and publishing, local Chromium, and native HyperFrames export. No live provider calls or Facebook posts were used for acceptance. Fully rigged characters, persistent navigation between scenes and a full user-project acceptance run remain separate work.
+
 ## 2026-12-31: Bayan ng San Isidro — status check
 
 - Checked the current checkout on `main` (`a2c3c50`): San Isidro is the first built-in world. Its validated data contains 963 items, including 201 houses (two story houses), 40 vehicles (29 marked for traffic), two waterways and 12 fields. Revalidating that data leaves it unchanged.

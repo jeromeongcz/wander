@@ -56,6 +56,7 @@ export function WorldPicker({chosen,onPick}:{chosen?:string;onPick:(id:string)=>
     try{localStorage.setItem(pictureKey(item.id),url);}catch{/* shown until the page is left */}
   });
   return <>
+    {chosen&&<button type="button" className="subtle" onClick={()=>onPick('')}>Use each scene’s own setting</button>}
     <div className="world-picks" role="group" aria-label="3D world">{items?.map(item=>{const picture=fresh[item.id]??pictureOf(item.id);return <div className="world-pick" key={item.id}>
       <button type="button" className={'sample-tile'+(chosen===item.id?' on':'')} aria-pressed={chosen===item.id} onClick={()=>onPick(item.id)}>
         <span className="sample-cover">{picture?<img src={picture} alt="" width={480} height={270}/>:<small className="muted">No picture yet</small>}</span>
@@ -93,7 +94,7 @@ export function Worlds(){
   const change=(label:string,path:string,body?:unknown,method?:string)=>void act(label,async()=>{await request(path,body,method);await load();});
   return <section className="panel" aria-label="Story worlds">
     <div className="line"><h2>Story worlds</h2><small>{items?.length??0} saved</small></div>
-    <p className="muted">A world is a whole town in 3D, built from the places saved in Assets. “Bayan ng San Isidro” is the one all stories will share; you can also make your own. Videos cannot use a world yet.</p>
+    <p className="muted">A world is a whole town in 3D, built from the places saved in Assets. Choose a built-in world or make your own, then assign it in Creative Studio or Scene Production.</p>
     <button type="button" disabled={!!busy} onClick={()=>void act('Reading Assets',async()=>setChoices(await request<Choices>('/worlds/choices')))}>New world</button>
     {busy&&<p role="status">{busy}…</p>}{error&&<p className="message" role="alert">{error}</p>}
     <div className="cards">{items?.map(item=><article className="library-card" key={item.id}>

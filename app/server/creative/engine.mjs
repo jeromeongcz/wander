@@ -1,4 +1,5 @@
 import {worldById} from '../worlds/library.mjs';
+import {placesIn} from '../../shared/worlds/spots.mjs';
 import {createReferencePhotos} from './reference-photos.mjs';
 import {designTargets} from './stick-design.mjs';
 import {canPick,outOfRoom} from './saved-homes.mjs';
@@ -234,10 +235,17 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       next.town=body.town||undefined;delete next.townSpots;
     }
     // One scene's place in the town; no value goes back to the scene's own setting.
-    if(body?.spot){const {[String(body.spot.scene)]:_was,...others}=next.townSpots??{};next.townSpots={...others,...(body.spot.place?{[String(body.spot.scene)]:String(body.spot.place)}:{})};}
+    if(body?.spot){
+      const {scene,place}=body.spot;
+      if(!c.draft.scenes.some(s=>s.production?.id===scene))throw error(400,'Choose a scene in this project.');
+      const world=next.town&&worldById(store,next.town);
+      if(place&&(!world||(place!=='own'&&!placesIn(world).some(p=>p.key===place))))throw error(400,'Choose a place in the selected world.');
+      const {[scene]:_was,...others}=next.townSpots??{};
+      next.townSpots={...others,...(place?{[scene]:place}:{})};
+    }
     if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for this project’s creative job to finish.');
     persist(id,{...c,config:settingsInput(next),draft:restyledDraft(c.draft,p,c.config,settingsInput(next)),version:c.version+1});
-    publish();return {message:'Artwork changed. Your plan, recordings and approvals are kept.'};
+    publish();return {message:'Artwork and world settings saved. Your script and recordings are kept.'};
   }
   function initialize(id,config){
     projectBy(id);

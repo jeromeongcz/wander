@@ -46,7 +46,7 @@ export const stageSchema=object({
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
     distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
-  props:array(object({model:string,x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),side:optional(choice(phoneSides)),caller:optional(string),depth:optional(number)})),
+  props:array(object({model:string,instance:optional(string),x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),side:optional(choice(phoneSides)),caller:optional(string),depth:optional(number)})),
   objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,view:optional(choice(objectViews)),riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
@@ -106,6 +106,12 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
       riders:list(o.riders).filter(r=>cast.has(r.actor)).map(r=>({actor:r.actor,seat:Math.round(within(r.seat,0,5,0))}))};
   });
   // Whoever is seen on a video call is not in the shot, but their face can act on the screen.
+  const props=list(stage.props).slice(0,12),instances=new Set();
+  for(const p of props)if(p.instance!==undefined){
+    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(p.instance)||instances.has(p.instance))fail('Every prop instance needs a unique stable ID.');
+    instances.add(p.instance);
+  }
+  const actionProp=id=>props.some(p=>(p.instance??p.model)===id);
   const objects=new Map(out.objects.map(o=>[o.id,o])),callers=new Set(list(stage.props).filter(p=>p?.side==='video'&&p.caller).map(p=>p.caller));
   // A look only turns a head toward someone, so one aimed at a thing or at oneself is dropped, not worth losing the scene over.
   out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(asked=>{
@@ -133,8 +139,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
       const {onto,spot,...own}=a;a={...own,...(a.kind!=='putdown'?{}:ofPlace(onto)?{onto}:list(spot).length===2&&spot.every(v=>Number.isFinite(v)&&Math.abs(v)<=20)?{spot}:{})};
     }
     // Work with the hands can also be done on a part of the drawn place, so a thing that is not here is no reason to lose the scene.
-    else if(workKinds.includes(a.kind)){if(!list(stage.props).some(p=>p.model===a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
-    else if(handKinds.includes(a.kind)&&!list(stage.props).some(p=>p.model===a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
+    else if(workKinds.includes(a.kind)){if(!actionProp(a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
+    else if(handKinds.includes(a.kind)&&!actionProp(a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}
     return {...a,...(a.targetX!==undefined?{targetX:within(a.targetX,-12,12,0)}:{}),...(a.height!==undefined?{height:within(a.height,a.kind==='jump'?.2:0,a.kind==='jump'?2:6,1)}:{}),
@@ -144,7 +150,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const busy=out.actions.filter(a=>['walk','run','sit'].includes(a.kind));
   for(const [i,a] of busy.entries())for(const b of busy.slice(i+1))
     if(a.subject===b.subject&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)fail(`${a.subject}: ${a.kind} and ${b.kind} overlap.`);
-  out.props=list(stage.props).slice(0,12).map(p=>({model:String(p.model),...(p.depth!==undefined?{depth:depth(p.depth,`prop ${p.model}`)}:{}),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
+  out.props=props.map(p=>({model:String(p.model),...(p.instance?{instance:p.instance}:{}),...(p.depth!==undefined?{depth:depth(p.depth,`prop ${p.model}`)}:{}),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
     ...(p.motion&&p.motion!=='none'?{motion:p.motion}:{}),...(p.holder&&cast.has(p.holder)?{holder:p.holder}:{}),...(phoneSides.includes(p.side)?{side:p.side}:{}),...(p.side==='video'&&/^[\w-]{1,80}$/.test(p.caller??'')?{caller:p.caller}:{})}));
   out.comic=list(stage.comic).slice(0,8).map(c=>{
     if(!comicKinds.includes(c.kind))fail(`unknown comic mark "${c.kind}".`);

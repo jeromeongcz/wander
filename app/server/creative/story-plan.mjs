@@ -20,16 +20,16 @@ export const planRule=plan=>' Follow this approved story plan scene by scene. Re
 /** Speech with room to breathe, in place of filling every second. */
 export const roomToBreathe='Speech fills about two thirds of each scene, about 1.6 words for each second, and never more than 2.2. Leave silence where the story plan asks for it, especially before and after a discovery. Never pad to fill time. ';
 
-export const readerPrompt=script=>'You watch this short video for the first time. You know only what is said below, scene by scene. After each scene, write what you now suspect is really going on (from that scene and the ones before it only), and, if your attention drifted, why (else leave bored empty). Answer in the language of the instructions, briefly. Scenes: '+
-  JSON.stringify(script.scenes.map((s,i)=>({scene:i+1,narration:s.narration,dialogue:s.dialogue})));
+export const readerPrompt=(script,count)=>'You watch this short video for the first time. You know only what is said below, scene by scene. After each scene, write what you now suspect is really going on (from that scene and the ones before it only), and, if your attention drifted, why (else leave bored empty). Answer in the language of the instructions, briefly. Report only the last scene in this excerpt. Scenes: '+
+  JSON.stringify(script.scenes.slice(0,count).map((s,i)=>({scene:i+1,beat:s.beat,narration:s.narration,dialogue:s.dialogue})));
 
 /** Asks for the plan, and once more when what can be counted in it does not hold up. */
 export async function writeStoryPlan(ask,brief,progress){
   progress('Planning the story');
-  let plan=parse(await ask(planPrompt(brief),storyPlanSchema)),problems=planProblems(plan);
+  let plan=parse(await ask(planPrompt(brief),storyPlanSchema)),problems=planProblems(plan,brief.scenes);
   if(problems.length){
     progress('Improving the story plan');
-    const again=parse(await ask(planPrompt(brief,problems),storyPlanSchema)),left=planProblems(again);
+    const again=parse(await ask(planPrompt(brief,problems),storyPlanSchema)),left=planProblems(again,brief.scenes);
     if(left.length<=problems.length){plan=again;problems=left;}
   }
   return {...plan,problems};

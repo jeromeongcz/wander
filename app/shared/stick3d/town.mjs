@@ -21,11 +21,17 @@ export function townStick(stick){
   const have=town.at.half&&roomOf(town),names=new Map((stick.designs.models??[]).map(m=>[m.id,m.name??'']));
   let stage=stick.stage;
   if(town.ride){
-    const {actor,object}=town.ride,thing=stage.objects.find(o=>o.id===object),rider={id:actor,x:thing.x,depth:thing.depth,riding:object};
-    // Our character is the passenger. A vehicle that moves has a driver in front.
-    const moves=(stage.actions??[]).some(q=>q.subject===object&&q.kind==='drive'),driver={...rider,id:'driver',color:'#888888',face:1,scale:1};
-    if(moves)designs={...designs,people:{...designs.people,driver:DRIVER}};
-    stage={...stage,actors:[...stage.actors.filter(a=>a.id!==actor),{face:1,scale:1,color:'#888888',...stage.actors.find(a=>a.id===actor),...rider},...(moves?[driver]:[])],objects:stage.objects.map(o=>o===thing?{...o,riders:[{actor,seat:1},...(moves?[{actor:'driver',seat:0}]:[])]}:o),actions:(stage.actions??[]).filter(q=>q.subject!==actor||!['walk','sit'].includes(q.kind))};
+    const {actor,object,driver:drives}=town.ride,thing=stage.objects.find(o=>o.id===object);
+    const rider={id:actor,x:thing.x,depth:thing.depth,riding:object};
+    const backup=stage.actions?.some(q=>q.subject===object&&q.kind==='drive')&&!drives;
+    let driverId='town-driver';
+    while(stage.actors.some(a=>a.id===driverId))driverId+='-';
+    const driver={...rider,id:driverId,color:'#888888',face:1,scale:1};
+    if(backup)designs={...designs,people:{...designs.people,[driverId]:DRIVER}};
+    stage={...stage,
+      actors:[...stage.actors.filter(a=>a.id!==actor),{face:1,scale:1,color:'#888888',...stage.actors.find(a=>a.id===actor),...rider},...(backup?[driver]:[])],
+      objects:stage.objects.map(o=>o===thing?{...o,riders:[{actor,seat:drives?0:1},...(backup?[{actor:driverId,seat:0}]:[])]}:o),
+      actions:(stage.actions??[]).filter(q=>q.subject!==actor||!['walk','sit'].includes(q.kind))};
   }
   if(town.arrive?.length)stage={...stage,actors:stage.actors.map(a=>town.arrive.includes(a.id)?{...a,x:4.5}:a),
     actions:[...(stage.actions??[]),...stage.actors.filter(a=>town.arrive.includes(a.id)).map(a=>({subject:a.id,kind:'walk',start:0,duration:2.2,targetX:2.2}))]};
@@ -125,7 +131,6 @@ export function vehicleOf(stage,cutouts){
   const i=(stage.objects??[]).findIndex(o=>(stage.actions??[]).some(a=>a.subject===o.id&&a.kind==='drive'));if(i<0)return null;
   return cutouts.find(c=>c.id===stage.objects[i].id)?.position??null;
 }
-const built=new Map();
 /** Outdoors, whatever of the town would stand in front of the people is cut away: a post, a wall, a tree, a stall. */
 function clearView(group,town,streetZ){
   // A kitchen keeps its table in front; a sala and a bedroom have theirs cleared too, inside the front wall.
@@ -138,17 +143,15 @@ function clearView(group,town,streetZ){
 export function townSet(town,time,streetZ){
   const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
   if(!world)throw new Error('The story’s town is missing.');
-  const hour=time==='sunset'?'afternoon':time??world.time,key=town.id+'|'+hour+'|'+(town.world?JSON.stringify(town.world):'');
-  let group=built.get(key);
-  if(!group){
-    group=new THREE.Group();
-    // shortcut: a saved town's drawn buildings stay plain in videos; hand their drawings over when somebody films such a town.
-    const made=buildWorld(group,{...world,time:hour},{}),low=new THREE.PerspectiveCamera();low.position.set(0,2,0);made.openFor(low,new THREE.Vector3());
-    const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
-    group.userData.clear=planes;
-    group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
-    built.set(key,group);
-  }
+  const hour=time==='sunset'?'afternoon':time??world.time;
+  const group=new THREE.Group(),camera=new THREE.PerspectiveCamera();
+  camera.position.set(0,2,0);
+  const built=buildWorld(group,{...world,time:hour},town.designs??{});
+  built.openFor(camera,new THREE.Vector3());
+  group.userData.dispose=()=>built.dispose();
+  const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
+  group.userData.clear=planes;
+  group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
   group.position.set(-town.at.x,-town.at.y,streetZ-town.at.z);
   clearView(group,town,streetZ);
   return group;

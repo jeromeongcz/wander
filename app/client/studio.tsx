@@ -30,7 +30,6 @@ import { currentWorld, defaultWorld } from '../shared/stick3d/looks.mjs';
 import { generationDefaults, migrateVisualConfig, renderingStyles } from '../shared/image-generation-v2.ts';
 import { characterStyles } from '../shared/rendering-styles.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
-import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
 import { AudioAssets } from './audio-assets.tsx';
 import { MediaLibrary } from './stick-library.tsx';
@@ -41,6 +40,7 @@ import {coalesce} from '../shared/coalesce.ts';
 import {NextTime} from './facebook.tsx';
 import {getPreviewBuildInfo,isPreview,resetPreviewData} from './preview/demo-api.ts';
 
+const CreativePlanner=lazy(()=>import('./creative.tsx').then(module=>({default:module.CreativePlanner})));
 const ImportExport=lazy(()=>import('./import-export.tsx').then(module=>({default:module.ImportExport})));
 const SequenceProduction=lazy(()=>import('./sequence-production.tsx').then(module=>({default:module.SequenceProduction})));
 const ProjectCover=lazy(()=>import('./project-cover.tsx'));
@@ -589,7 +589,7 @@ export function Studio() {
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
         {project.step===0&&workspaceReady&&<div className="creative-studio">
           <div className="studio-col">
-          {renderPlanner()}
+          <Suspense fallback={panelLoading}>{renderPlanner()}</Suspense>
           </div>
         </div>}
         {project.step>=1&&workspaceReady&&<>

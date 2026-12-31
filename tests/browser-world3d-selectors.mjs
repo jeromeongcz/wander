@@ -17,28 +17,26 @@ test('the 3D world is chosen apart from the character artwork, saved by name, an
   await page.addInitScript(id=>localStorage.setItem('wanderer.view.'+id+'.planTab','"research"'),setup.id);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Creative Studio/}).click();
-  const styles=page.getByRole('group',{name:'Artwork style'}),worlds=page.getByRole('group',{name:'3D world'});
-  await worlds.waitFor();
-  assert.equal(await styles.getByRole('button').count(),3);
-  assert.deepEqual(await worlds.getByRole('button').allInnerTexts().then(t=>t.map(x=>x.trim())),['Sculpted Line 3D','Soft Studio 3D','Graphic Novel 3D','Paper Model 3D','Woodcut 3D','Low Poly Storybook 3D']);
-  await page.getByText('3D + 2D Character').waitFor();
-  const pressed=async group=>group.getByRole('button',{pressed:true}).allInnerTexts().then(t=>t.map(x=>x.trim()));
-  assert.deepEqual(await pressed(worlds),[],'an old project has no world');
-  await page.getByText('This project was made without 3D').waitFor();
-  await page.locator('#brief-form').evaluate(form=>form.requestSubmit());await page.waitForTimeout(800);
-  assert.equal((await plan()).config.world3d,undefined,'saving the brief does not choose one');
-  assert.deepEqual(await pressed(styles),['Storytime Stickman']);
-  // World tiles preview the chosen character style: they are drawn pictures.
-  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="3D world"] img')];return all.length===6&&all.every(i=>i.src.startsWith('data:'));},null,{timeout:30000});
-  // Changing the world leaves the character artwork alone, and the other way round.
-  await worlds.getByRole('button',{name:'Sculpted Line 3D'}).click();
-  assert.deepEqual(await pressed(styles),['Storytime Stickman']);
-  await styles.getByRole('button',{name:'Cinematic Cartoon'}).click();
-  assert.deepEqual(await pressed(worlds),['Sculpted Line 3D']);
+  const styles=page.getByRole('group',{name:'Character art style'}),worlds=page.getByRole('group',{name:'3D world'});
+  const isidro=worlds.getByRole('button',{name:/^(?:✓ Chosen )?Bayan ng San Isidro$/});
+  const town=worlds.getByRole('button',{name:'The town',exact:true});
+  await isidro.waitFor();
+  await town.waitFor();
+  const pressed=group=>group.getByRole('button',{pressed:true}).allInnerTexts().then(t=>t.map(x=>x.trim()));
+  assert.deepEqual(await pressed(worlds),[]);
   await page.locator('#brief-form').evaluate(form=>form.requestSubmit());
-  for(let i=0;i<50&&((await plan()).config.world3d!=='Sculpted Line 3D');i++)await new Promise(r=>setTimeout(r,200));
-  assert.equal((await plan()).config.world3d,'Sculpted Line 3D');
-  assert.equal((await plan()).config.renderingStyle,'Cinematic Cartoon');
+  await page.waitForFunction(()=>!document.querySelector('#brief-form [aria-busy="true"]'));
+  assert.equal((await plan()).config.town,undefined);
+  assert.equal((await plan()).config.renderingStyle,'Storytime Stickman');
+  const before=await pressed(styles);
+  await isidro.click();
+  assert.deepEqual(await pressed(styles),before);
+  await styles.getByRole('button',{name:'Cinematic Cartoon 3D',exact:true}).click();
+  assert.equal(await isidro.getAttribute('aria-pressed'),'true');
+  await page.locator('#brief-form').evaluate(form=>form.requestSubmit());
+  for(let i=0;i<50&&(await plan()).config.town!=='built-in-isidro';i++)await new Promise(r=>setTimeout(r,100));
+  assert.equal((await plan()).config.town,'built-in-isidro');
+  assert.equal((await plan()).config.renderingStyle,'Cinematic Cartoon 3D');
   if(process.env.SHOTS){await worlds.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOTS+'/worlds-390.png'});await page.setViewportSize({width:1440,height:1000});await worlds.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOTS+'/worlds-1440.png'});await page.setViewportSize({width:390,height:900});}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=390);
   assert.deepEqual(errors,[]);

@@ -53,8 +53,11 @@ export function createGraph({at=hosts,version=VERSION}={}){
   function sendFile(address,{token,file,offset=0,size,offsetHeader,headers={},signal,onProgress=()=>{},idle=120_000}){
     const url=new URL(address);
     // The upload address comes from Facebook's answer. The token only ever goes to Facebook.
-    const own=new Set(Object.values(at).map(x=>new URL(x).host));
-    if(!own.has(url.host)&&!(url.protocol==='https:'&&/(^|\.)facebook\.com$/.test(url.hostname)))return Promise.reject(new FacebookError(502,'Facebook gave an upload address that is not its own.'));
+    const own=new Set(Object.values(at).map(x=>new URL(x).origin));
+    // Local mock servers may use the exact configured loopback origin.
+    const local=url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&own.has(url.origin);
+    const https=url.protocol==='https:'&&(own.has(url.origin)||/(^|\.)facebook\.com$/.test(url.hostname));
+    if(url.username||url.password||(!local&&!https))return Promise.reject(new FacebookError(502,'Facebook gave an upload address that is not its own.'));
     return new Promise((resolve,reject)=>{
       const stream=createReadStream(file,{start:offset});let sent=offset,settled=false;
       const fail=e=>{if(settled)return;settled=true;stream.destroy();req.destroy();reject(e instanceof FacebookError?e:networkError(e,signal));};

@@ -1,4 +1,6 @@
 /** Check video: what does not sit right in each shot, and the change that puts it right. No AI. */
+import {continuityProblems} from './continuity.mjs';
+import {planProblems} from './story-plan.mjs';
 import {seatedAt} from './stick/natural.mjs';
 import {approvedViews} from './stick/designs.mjs';
 import {ofShape,viewOf} from './stick/views.mjs';
@@ -30,9 +32,23 @@ export const blocking=(findings:VideoFinding[])=>findings.filter(f=>!f.minor);
 export const findingKey=(f:{shotId?:string;text:string})=>f.shotId+' '+f.text;
 /** One for each shot. It changes when something that is seen or heard in the shot changes; approving changes nothing. */
 export function shotSigns(input:object){
-  const sheet=input as {stickDesigns?:object;renderingStyle?:string;world3d?:string|null;town?:string;townScenes?:unknown;captions:{enabled:boolean;styles:unknown;cues:{shotId?:string}[]};audio:{id:string;shotId?:string;pending?:{assetId?:string}|null;assetId?:string|null;duration?:number|null;mix?:{gain?:number}|null}[];shots:(Omit<VideoShot,'sequences'>&{sequences:{id:string;start:number;end:number;description?:string}[]})[]};
-  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown},all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,...(sheet.town?[sheet.town,sheet.townScenes]:[]),designs,sheet.captions.enabled,sheet.captions.styles]));
-  return new Map(sheet.shots.map(q=>[q.id,textHash(JSON.stringify([all,q.stage,q.seconds,q.sequences.map(s=>[s.id,s.start,s.end,s.description]),sheet.audio.filter(a=>a.shotId===q.id).map(a=>[a.id,a.pending?.assetId??a.assetId,a.duration,a.mix?.gain]),sheet.captions.cues.filter(c=>c.shotId===q.id)]))]));
+  type Scoped = {shotId?:string;sceneId?:string};
+  const sheet=input as {
+    stickDesigns?:object;renderingStyle?:string;world3d?:string|null;town?:string;townScenes?:unknown;townRevision?:string;
+    format?:string;selectedFps?:number;levels?:unknown;stickSounds?:unknown;intro?:unknown;compositionEdits?:unknown;
+    placements?:Scoped[];sources?:Scoped[];attachments?:unknown;adjustments?:unknown;staleClips?:unknown;
+    captions?:{enabled:boolean;styles:unknown;cues:Scoped[]};audio?:Scoped[];
+    shots:(VideoShot&{visualEffects?:unknown;renderDependencies?:unknown})[];
+  };
+  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
+  const all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d,sheet.town,sheet.townScenes,sheet.townRevision,designs,
+    sheet.format,sheet.selectedFps,sheet.levels,sheet.stickSounds,sheet.intro,sheet.compositionEdits,sheet.captions?.enabled,sheet.captions?.styles,
+    sheet.attachments,sheet.adjustments,sheet.staleClips]));
+  return new Map(sheet.shots.map(q=>{
+    const applies=(x:Scoped)=>x.shotId?x.shotId===q.id:x.sceneId?x.sceneId===q.sceneId:true;
+    return [q.id,textHash(JSON.stringify([all,q.stage,q.seconds,q.sequences,q.visualEffects,q.renderDependencies,
+      sheet.audio?.filter(applies),sheet.captions?.cues.filter(applies),sheet.placements?.filter(applies),sheet.sources]))];
+  }));
 }
 
 export function applyFix(stage:VideoStage,fix:StageFix):VideoStage{
@@ -159,9 +175,14 @@ export const lookText=(p:{what:string;fix:string})=>p.what+(p.fix?' Try: '+p.fix
 export function videoFindings(sheet:VideoSheet,{seen=[],look,kept=[]}:{seen?:VideoFinding[];look?:Looked|null;kept?:string[]}):VideoFinding[]{
   const scenes=[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:''}])).values()],showing=(id?:string)=>id?sheet.shots.find(q=>JSON.stringify(q.stage??null).includes(id))?.id:undefined;
   const plan=planFindings(sheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??showing(f.designId)));
+  const names=videoNames(sheet);
+  const continuity:VideoFinding[]=continuityProblems(sheet.shots,id=>sheet.stickCast?.find(c=>c.id===id)?.name??modelsOf(sheet).find(m=>m.id===id)?.name??id)
+    .filter(p=>p.blocking).map(p=>({line:'follows',shotId:p.shotId,text:p.text}));
+  const story:VideoFinding[]=sheet.storyPlan&&sheet.shots.length?planProblems(sheet.storyPlan,scenes.length)
+    .map(text=>({line:'follows',shotId:sheet.shots[0]!.id,text:'Story: '+text})):[];
   const late=((sheet.captions?.cues??[]) as {shotId?:string;late?:boolean}[]).filter(c=>c.late&&c.shotId).map((c):VideoFinding=>({line:'captions',shotId:c.shotId!,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
   const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:lookText(p),...(p.level==='note'?{minor:true}:{}),source:remarks[i]!}));
-  return [...stageFindings(sheet.shots,videoNames(sheet)),...viewFindings(sheet),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
+  return [...stageFindings(sheet.shots,names),...continuity,...story,...viewFindings(sheet),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
 }
 /** The same problem as a request the AI can work on. */
 export const forAi=(f:VideoFinding,sceneId?:string):Finding=>f.source&&fixItems([f.source]).length?f.source:{line:'moves',tab:'Motion & Animation',look:true,text:f.text,shotId:f.shotId,sceneId};
