@@ -14,7 +14,14 @@ export {handKinds,workKinds};
 
 export const environments=['village','room','forest','school','stage'];
 export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud'];
-export const actionKinds=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','kneel',...handKinds,'drive','sail','path','custom'];
+/** Following somebody is walking after them: the follower ends a step short of where the other goes, on the side they came from. */
+function followed({with:whom,...a},actors,actions,cast,fail){
+  const me=actors.find(p=>p.id===a.subject),them=actors.find(p=>p.id===whom);
+  if(!cast.has(whom)||!me||!them||whom===a.subject)fail(`follow needs another character in the shot, not "${whom??''}".`);
+  const goes=actions.findLast(q=>q.subject===whom&&(q.kind==='walk'||q.kind==='run')&&Number.isFinite(q.targetX))?.targetX??them.x;
+  return {...a,kind:'walk',targetX:goes+(me.x<=goes?-1.4:1.4)};
+}
+export const actionKinds=['idle','walk','run','follow','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','kneel',...handKinds,'drive','sail','path','custom'];
 const choices={environment:environments,camera:['static','track','pan','zoom','push','reveal'],shot:['wide','medium','close','shoulder'],time:dayTimes,life:['still','gentle','lively'],transition:transitionKinds};
 export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,write:1};
 const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
@@ -97,7 +104,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   // Whoever is seen on a video call is not in the shot, but their face can act on the screen.
   const objects=new Map(out.objects.map(o=>[o.id,o])),callers=new Set(list(stage.props).filter(p=>p?.side==='video'&&p.caller).map(p=>p.caller));
   // A look only turns a head toward someone, so one aimed at a thing or at oneself is dropped, not worth losing the scene over.
-  out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(a=>{
+  out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(asked=>{
+    const a=asked.kind==='follow'?followed(asked,list(stage.actors),list(stage.actions),cast,fail):asked;
     if(!actionKinds.includes(a.kind))fail(`unknown action "${a.kind}".`);
     for(const key of ['camera','shot'])if(a[key]!==undefined&&!choices[key].includes(a[key]))fail(`unknown ${key} "${a[key]}".`);
     if(!(a.start>=0&&a.duration>0&&a.start+a.duration<=seconds+1e-6))fail(`${a.kind} must start and end inside the ${seconds}s shot.`);

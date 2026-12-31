@@ -63,7 +63,7 @@ export function townShot(shots,i,sceneOf,town,cast=[],models=[]){
   const shot=shots[i],{actors=[],actions=[],objects=[]}=shot.stage,scene=sceneOf.get(shot.id),before=placeOf(i-1),enter=before?.key!==at.key;
   // Whoever is placed at the edge of a room they were not in comes in by its door.
   const arrive=enter&&before&&at.half?actors.filter(a=>a.x>=2.5&&!actions.some(q=>q.subject===a.id&&q.kind==='walk')).map(a=>a.id):[];
-  const mender=at.key.includes('kitchen')&&DRIP.test(JSON.stringify([shot.title,shot.fields,scene.title,scene.beat,scene.narration]))&&actions.find(q=>q.kind==='fix')?.subject;
+  const tap=actions.find(q=>q.kind==='fix'&&q.at==='tap'),mender=at.key.includes('kitchen')&&(tap??(DRIP.test(JSON.stringify([shot.title,shot.fields,scene.title,scene.beat,scene.narration]))&&actions.find(q=>q.kind==='fix')))?.subject;
   // Somebody the shot's words seat in its vehicle rides it, though the flat plan left them off.
   const words=JSON.stringify(shot.fields??{})+' '+(shot.title??''),mount=objects.find(o=>!o.riders?.length&&RIDDEN.test(models.find(m=>m.id===o.model)?.name??''));
   const rider=mount&&cast.find(c=>c.name&&new RegExp('\\b'+c.name+'\\b[^.;"]{0,60}('+SEATED.source+')','i').test(words));
