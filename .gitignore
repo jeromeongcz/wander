@@ -9,3 +9,5 @@ workspace/
 /.env
 /.env.*
 !/.env.example
+prototypes/world-sample/index.html
+prototypes/world-sample/story.json
