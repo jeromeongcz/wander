@@ -59,7 +59,7 @@ export function settingsInput(value){
     const r=object(g.referenceConditioning);
     if(Object.keys(r).some(k=>!['weight','startAt','endAt'].includes(k))||!Number.isFinite(r.weight)||r.weight<.05||r.weight>1||!Number.isFinite(r.startAt)||!Number.isFinite(r.endAt)||r.startAt<0||r.endAt>1||r.startAt>=r.endAt)throw bad('Reference conditioning needs weight 0.05–1 and sampling start/end between 0 and 1, with end after start.');
   }
-  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.town?{town:v.town,...(v.townSpots?{townSpots:{...v.townSpots}}:{})}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
+  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.storyPlan===true?{storyPlan:true}:{}),...(v.town?{town:v.town,...(v.townSpots?{townSpots:{...v.townSpots}}:{})}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
     style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),...(v.autoLength===true?{autoLength:true}:{}),

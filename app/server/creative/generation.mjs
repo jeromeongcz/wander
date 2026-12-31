@@ -6,6 +6,7 @@ import {placeStep} from '../../shared/stick/picks.mjs';
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {followSelection} from './follow-selection.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
+import {writeStoryPlan,readerPrompt,readerSchema,parse as parsePlan} from './story-plan.mjs';
 import {plannedShotRefinement,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,stagedStatus,retainStaging,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways} from './staged.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {scopedRepair,mergeRepairQueue} from './scoped-repair.mjs';
@@ -209,7 +210,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         if(design?.photo)update('Getting the photo');
         const photo=design?.photo?await photos.file(id,design.photo,'large',controller.signal):null;
         update('Waiting for '+route.provider);
-        const request=async(input,schema,images)=>{
+        const request=async(input,schema,images,side=false)=>{
           // Full-plan scene counts can be constrained before inference; continuation batches have their own count.
           const fullPlan=schema===planSchema||schema===sequencePlanSchema;
           const responseSchema=!continued&&(fullPlan||schema===narrativeSchema)
@@ -231,7 +232,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
             // app stops before validation. Multi-request legacy continuation
             // retains its raw receipts but cannot import a constituent batch
             // as a whole plan.
-            if((stage||!continued&&!target&&!sourcesMode&&scene===null)&&raw.length<=600_000)run('INSERT OR REPLACE INTO creative_rejected VALUES (?,?,?)',job,raw,now());
+            if(!side&&(stage||!continued&&!target&&!sourcesMode&&scene===null)&&raw.length<=600_000)run('INSERT OR REPLACE INTO creative_rejected VALUES (?,?,?)',job,raw,now());
           });
           return answer;
         };
@@ -300,13 +301,18 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           });
           return;
         }
+        // Careful story writing: the plan comes first, and the script is written from it.
+        const careful=stage==='script'&&c.config.storyPlan===true;
+        const storyPlan=careful?await writeStoryPlan(async(input,schema)=>(await request(input,schema,undefined,true)).result,{premise:p.premise,kind:p.kind,title:p.title_custom?p.title:'',language:c.config.language,genre:c.config.genre,seconds:c.config.autoLength?undefined:c.config.duration,scenes:c.config.sceneCount||undefined,brief:c.config.details?.fields},update):null;
+        controller.signal.throwIfAborted();
+        if(careful)update('Writing the script');
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
           photo?await drawFromPhoto({photo,prompt,update,signal:controller.signal,notes:repairNotes,ask:(text,images)=>request(text,stickDesignSchema(design.ids,true,design.view),images),
             compile:raw=>compileStickDesigns(raw,read(id).draft,design.ids,[],{...design,style:visual.renderingStyle,traced:true}),
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
             draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(refused+prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(refused+(careful?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null,storyPlan):prompt),work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
@@ -366,6 +372,13 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         const base=stage==='stick-design'?read(id):c;
         const draft=stage?compileStage(parsed,base,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
+        if(careful){
+          draft.stagedPlanning={...draft.stagedPlanning,storyPlan};
+          // A reader who knows only the script. Its failing never loses the script.
+          update('Reading it as a viewer');
+          try{draft.stagedPlanning.storyPlan.reader=parsePlan((await request(readerPrompt(draft),readerSchema,undefined,true)).result).scenes;}
+          catch(e){if(controller.signal.aborted)throw e;repairNotes.push('The viewer’s reading could not be made: '+e.message);}
+        }
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
         const openSceneWrite=stage==='scene-shots'&&(singleSceneRegeneration||(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned));

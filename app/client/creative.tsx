@@ -1,3 +1,5 @@
+import {StoryPlanView} from './story-plan-view.tsx';
+import type {StoryPlan} from '../shared/story-plan.mjs';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {renderingStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
@@ -970,6 +972,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <SampleGrid label="3D world" items={worlds3d.map(l=>l.name)} art={name=>worldThumbnail(visual.renderingStyle,name)}
               selected={config.world3d?[config.world3d]:[]} onPick={name=>patch('world3d',name)}/>
             <p>{config.world3d?<strong>{config.world3d}</strong>:'This project was made without 3D and stays that way until you choose a world.'}</p>
+            <label><input type="checkbox" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/> Plan the story first <small>secrets, clues and turns are planned and checked before the script, and a first viewer’s guesses are shown. Uses two or three more AI requests.</small></label>
             {!!config.world3d&&<label>Story town<select value={config.town??''} onChange={e=>patch('town',e.target.value)}><option value="">No town: each scene gets its own setting</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select><small className="muted">The whole story happens in this one town. You choose its places in Scene Production.</small></label>}
           </div>
         </fieldset>
@@ -1048,6 +1051,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         onClick={()=>setDraft(starter(project,config))}>Manual draft</button></div>}
       {!draft?needDraft:<fieldset className="script-view" disabled={disabled||locked||stale||scriptLocked}>
         <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} · {total}s · {config.language}</small></div></div>
+        {(draft as {stagedPlanning?:{storyPlan?:StoryPlan}}).stagedPlanning?.storyPlan&&<StoryPlanView plan={(draft as unknown as {stagedPlanning:{storyPlan:StoryPlan}}).stagedPlanning.storyPlan} scenes={draft.scenes.length}/>}
         <div className="story-hero">
           <label className="hero-title"><span className="story-label">Plan title</span><input value={draft.title} maxLength={100} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
           <div className="story-pair">
