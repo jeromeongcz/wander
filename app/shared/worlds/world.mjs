@@ -3,9 +3,9 @@ import {townWorld} from './town.mjs';
 import {sanIsidro} from './isidro.mjs';
 import {footprints} from './footprints.mjs';
 import {vehicles} from './places.mjs';
-export const itemTypes=['house','store','stall','palm','banana','bush','lamp','pole','fence','bunting','rock','drum','road','place','vehicle','field','plaza','water','civic','ride','tree'];
+export const itemTypes=['house','store','stall','palm','banana','bush','lamp','pole','fence','bunting','rock','drum','road','place','vehicle','field','plaza','water','civic','ride','tree','tag'];
 export const rides=['bus','van','jeepney','tricycle','motorcycle','firetruck'];
-export const times=['night','afternoon','morning'];
+export const times=['night','afternoon','morning','day'];
 const label=v=>String(v).trim().slice(0,100);
 const num=(v,lo,hi,d)=>typeof v==='number'&&Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 const color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v??'')?v:d;
@@ -19,7 +19,9 @@ export function cleanWorld(world){
     // Names of places saved in Assets whose drawings the building shows.
     ...(typeof i.front==='string'&&{front:label(i.front)}),...(typeof i.room==='string'&&{room:label(i.room)}),
     ...(i.type==='place'&&{name:label(i.name??'')}),...(i.type==='vehicle'&&{kind:Object.hasOwn(vehicles,i.kind)?i.kind:'tricycle'}),...(i.type==='civic'&&{kind:Object.hasOwn(footprints,i.kind)?i.kind:'hut'}),...(i.type==='ride'&&{kind:rides.includes(i.kind)?i.kind:'tricycle'}),
-    ...(typeof i.label==='string'&&{label:label(i.label)}),...Object.fromEntries(['dirt','grass','crop','paddy','bare'].filter(k=>i[k]===true).map(k=>[k,true]))}));
+    // The line a river or a winding road follows.
+    ...(Array.isArray(i.points)&&i.points.length>1&&{points:i.points.slice(0,60).map(p=>[num(p?.[0],-200,200,0),num(p?.[1],-200,200,0)])}),
+    ...(typeof i.label==='string'&&{label:label(i.label)}),...Object.fromEntries(['dirt','grass','crop','paddy','bare','tall'].filter(k=>i[k]===true).map(k=>[k,true]))}));
   return {name:String(world.name??'').trim().slice(0,80)||'Untitled world',time:times.includes(world.time)?world.time:'night',items};
 }
 

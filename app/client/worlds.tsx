@@ -39,7 +39,7 @@ function NewWorld({choices,busy,onClose,onCreate}:{choices:Choices;busy:boolean;
   return <Popup title="New world" className="world-dialog" onClose={onClose}>
     <form onSubmit={e=>{e.preventDefault();onCreate({name,time,places:chosen(choices.places),vehicles:chosen(choices.vehicles)});}}>
       <label>Name <input required maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
-      <label>Time <select value={time} onChange={e=>setTime(e.target.value)}><option value="night">Night</option><option value="afternoon">Afternoon</option><option value="morning">Morning</option></select></label>
+      <label>Time <select value={time} onChange={e=>setTime(e.target.value)}><option value="night">Night</option><option value="afternoon">Afternoon</option><option value="morning">Morning</option><option value="day">Day</option></select></label>
       {boxes('Buildings',choices.places)}{boxes('Vehicles',choices.vehicles)}
       <button type="submit" disabled={busy||!name.trim()}>Create world</button>
     </form>

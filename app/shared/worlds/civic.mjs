@@ -26,7 +26,7 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
   /** A block with windows on all sides. */
   function hallBlock(g,w,d,floors,wall,x=0,z=0,turn=0){
     const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=turn;g.add(b);const h=floors*2.6;
-    box(b,w+.4,.3,d+.4,'#9a9184',0,.15,0,2);box(b,w,h,d,wall,0,h/2+.2,0,2);
+    box(b,w+.4,.3,d+.4,'#9a9184',0,.15,0,2);box(b,w,h,d,wall,0,h/2+.2,0,1,'smooth');
     for(let f=0;f<floors;f++){const y=1.55+f*2.6;windows(b,w,y,d/2+.05,0);windows(b,w,y,-d/2-.05,Math.PI);for(const s of [-1,1]){const side=new THREE.Group();side.position.x=s*(w/2+.05);side.rotation.y=s*Math.PI/2;b.add(side);windows(side,d,y,0,0);}
       if(f)box(b,w+.1,.12,d+.1,'#7a4a24',0,f*2.6+.25,0);}
     return {b,h:h+.2};
@@ -36,17 +36,17 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
   const flag=(g,x,z)=>{tube(g,.05,.07,6,'#d8d8d8',x,3,z);box(g,1.5,.42,.03,'#0038a8',x+.8,5.75,z);box(g,1.5,.42,.03,'#ce1126',x+.8,5.33,z);add(g,new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0,.42),new THREE.Vector2(.75,0),new THREE.Vector2(0,-.42)])),lit('#ffffff'),x+.06,5.54,z+.03);ball(g,.11,lit('#fcd116'),x+.3,5.54,z+.04,8);};
   const make={
     church(g,it){
-      const stone='#e2d0a8';
-      box(g,9,.4,13,'#9a9184',0,.2,0,2);box(g,8,5,12,stone,0,2.7,0,2);gable(g,12,8,5.2,2.6,'#a8453a',0,0,Math.PI/2);
+      const stone='#ead7ae';
+      box(g,9,.4,13,'#9a9184',0,.2,0,2);box(g,8,5,12,stone,0,2.7,0,1,'smooth');gable(g,12,8,5.2,2.6,'#a8453a',0,0,Math.PI/2);
       // The front rises above the roof, with its door, round window and cross.
-      box(g,8.4,6.2,.4,stone,0,3.3,6.1,2);add(g,new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-4.2,0),new THREE.Vector2(4.2,0),new THREE.Vector2(0,2.6)])),paint(stone),0,6.4,6.32);
+      box(g,8.4,6.2,.4,stone,0,3.3,6.1,1,'smooth');add(g,new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-4.2,0),new THREE.Vector2(4.2,0),new THREE.Vector2(0,2.6)])),paint(stone,1,'smooth'),0,6.4,6.32);
       door(g,0,6.34,2,3);add(g,new THREE.TorusGeometry(1,.14,8,24),paint('#7a5a3a'),0,5.1,6.34);add(g,new THREE.CircleGeometry(.95,24),night?lit('#ffd27a'):paint('#6a8ab8'),0,5.1,6.33);
       for(const x of [-3.6,-1.7,1.7,3.6])box(g,.35,6,.25,'#c9b48a',x,3.2,6.35);
       box(g,.16,1.3,.16,'#f4efe2',0,9.7,6.1);box(g,.7,.16,.16,'#f4efe2',0,9.9,6.1);
       // The bell tower at the side.
-      box(g,3,9,3,stone,5.7,4.5,4.4,2);for(const y of [3,6])box(g,3.3,.25,3.3,'#b89a6a',5.7,y,4.4);
+      box(g,3,9,3,stone,5.7,4.5,4.4,1,'smooth');for(const y of [3,6])box(g,3.3,.25,3.3,'#b89a6a',5.7,y,4.4);
       for(const s of [-1,1]){box(g,1.1,1.6,.1,'#2a1c14',5.7,7.6,4.4+s*1.52);box(g,.1,1.6,1.1,'#2a1c14',5.7+s*1.52,7.6,4.4);}
-      tube(g,0,2.4,2.4,'#a8453a',5.7,10.2,4.4,8);box(g,.12,1,.12,'#f4efe2',5.7,11.8,4.4);box(g,.5,.12,.12,'#f4efe2',5.7,11.95,4.4);
+      tube(g,1.5,1.7,.6,'#c9b48a',5.7,9.3,4.4,8);add(g,new THREE.SphereGeometry(1.5,16,8,0,Math.PI*2,0,Math.PI/2),paint('#a8453a',2),5.7,9.6,4.4);box(g,.12,1,.12,'#f4efe2',5.7,11.55,4.4);box(g,.5,.12,.12,'#f4efe2',5.7,11.7,4.4);
       for(const s of [-1,1])for(let i=0;i<4;i++)window_(g,s*4.08,2.6,-4+i*2.6,dim,s*Math.PI/2);
       box(g,4,.25,1.4,'#b0a390',0,.12,7.2);sign(g,it.label,0,3.75,6.53,3.2);
     },
@@ -80,16 +80,23 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
     shed(g,it){posts(g,8,3.4,2.5,'#6b4a2a',4);gable(g,8.2,3.8,2.5,1,'#a8622f');box(g,8,.12,.5,'#6b3f1f',0,.5,-1.8);sign(g,it.label,0,2.55,2.3,6);},
     gas(g,it){
       flat(g,11,8,paint('#9a9a9e',4),0,.035,0);for(const x of [-3.5,3.5])tube(g,.22,.22,3.4,'#f4f4f4',x,1.7,0);
-      box(g,10,.6,5,'#f4f4f4',0,3.6,0);box(g,10.1,.2,5.1,'#c8302a',0,3.45,0);
+      box(g,10,.6,5,'#f4f4f4',0,3.6,0,1,'smooth');box(g,10.1,.2,5.1,'#c8302a',0,3.45,0);
       for(const x of [-2.4,0,2.4]){box(g,.6,1.3,.4,'#c8302a',x,.75,0);box(g,.44,.35,.06,lit('#dff4ff'),x,1.15,.22);box(g,1.2,.15,.8,'#b0a390',x,.08,0);}
       box(g,4,2.6,2.6,'#f0ece0',0,1.3,-5);window_(g,-1,1.5,-3.68,glass);door(g,1,-3.68,.9,1.9);sign(g,it.label,0,3.62,2.53,6,'#c8302a','#ffffff');
     },
     gazebo(g){
       tube(g,2.8,3,.4,'#c9b8a0',0,.2,0,8);for(let i=0;i<8;i++){const a=i*Math.PI/4;tube(g,.11,.13,2.8,'#f4efe2',Math.cos(a)*2.4,1.8,Math.sin(a)*2.4);if(i!==2){const r=box(g,1.85,.1,.08,'#7a4a24',Math.cos(a+Math.PI/8)*2.25,1,Math.sin(a+Math.PI/8)*2.25);r.rotation.y=-a-Math.PI*5/8;}}
       tube(g,.3,3.2,1.7,'#a8453a',0,4,0,8);ball(g,.25,'#e8c04a',0,5,0);
-      // Flower beds and walks around it.
+      // Four lawns with walks crossing between them.
+      for(const sx of [-1,1])for(const sz of [-1,1]){flat(g,8.4,10.4,paint('#c9bfa8',4),sx*6.4,.045,sz*7.6);flat(g,8,10,paint('#62a040',3),sx*6.4,.055,sz*7.6);
+        for(const [dx,dz] of [[-2.8,-3.6],[2.8,3.6]])for(let i=0;i<3;i++)ball(g,.45,['#3f8a3a','#2f7238','#52963e'][i],sx*6.4+dx+i*.5-.5,.4,sz*7.6+dz+(i%2)*.4,7);}
+      // Flower beds in the lawns.
       for(const sx of [-1,1])for(const sz of [-1,1]){tube(g,1.8,1.9,.25,'#8d857a',sx*6,.12,sz*7,12);tube(g,1.6,1.6,.2,'#4f8a3a',sx*6,.26,sz*7,12);for(let i=0;i<9;i++)ball(g,.18,['#d8567a','#e9c02a','#d84a2b'][i%3],sx*6+Math.cos(i*.7)*1.2,.45,sz*7+Math.sin(i*.7)*1.2,7);}
     },
+    crossing(g){for(let z=-2.6;z<=2.6;z+=1)flat(g,3,.55,paint('#f2f0e8',1,'smooth'),0,.042,z);},
+    goal(g){for(const z of [-1.8,1.8])tube(g,.07,.07,2,'#f4f4f4',0,1,z);box(g,.12,.12,3.7,'#f4f4f4',0,2,0);},
+    folk(g,it){const shirt=['#d8432f','#2e6fb0','#f2ead8','#e9b02a','#3f8a4c'];for(let i=0;i<4;i++){const x=Math.cos(i*2.4)*(.5+i*.25),z=Math.sin(i*2.4)*(.5+i*.25);
+      for(const s of [-.1,.1])tube(g,.07,.07,.55,'#33405a',x+s,.28,z,6);tube(g,.17,.24,.65,shirt[(i+Math.abs(it.x|0))%5],x,.85,z,8);ball(g,.2,'#c8906a',x,1.37,z,10);ball(g,.21,'#2a1c14',x,1.44,z-.04,10);}},
     flag(g){box(g,1.4,.5,1.4,'#cfcac0',0,.25,0);flag(g,0,0);},
     playground(g){
       flat(g,9,7,paint('#d8c08a',3),0,.035,0);

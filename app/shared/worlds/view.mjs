@@ -19,7 +19,7 @@ export function spotsOf(world){
   // A town with public buildings is shown from the south, like its map, with a view of each place.
   const civic=kind=>world.items.find(i=>i.type==='civic'&&i.kind===kind);
   if(civic('church')){
-    spots['Whole town']=[V(2,96,88),V(0,0,-58)];spots['Top view']=[V(0,230,-52),V(0,0,-58)];
+    spots['Whole town']=[V(2,92,70),V(0,0,-62)];spots['Top view']=[V(0,230,-52),V(0,0,-58)];
     for(const [label,kind,back,high] of [['Plaza','gazebo',30,17],['Church','church',24,11],['Market','market',22,11],['School','school',36,22],['Terminal','terminal',24,12],['Cemetery','cemetery',20,13],['River','bridge',30,14],['Province','hut',34,22],['Lookout','lookout',34,18]]){
       const p=civic(kind);if(p)spots[label]=[V(p.x+4,high,p.z+back),V(p.x,2,p.z)];
     }
