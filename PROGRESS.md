@@ -4,6 +4,7 @@
 - Brought closer to the map: daylight, a winding river and dirt roads, sidewalks and crossings, more and two-storey homes, plaza lawns, forests, small people, more vehicles, and place names that show from high up.
 - The remote province side was refined: nipa houses on posts with yards and lanes, a chapel, footbridges, carabaos, hens, haystacks, rows of vegetables and corn, people in the paddies, barns and steps up the lookout.
 - In San Isidro the story's house is drawn on its own (story-house.mjs): a green home with capiz windows, a porch and yard, and a furnished kitchen. The characters and the table keep their places, so scene 1 plays as before.
+- Trees, palms, bananas, bushes and the forest are redrawn with leaf textures and fuller shapes. Roads have asphalt, sidewalks, curbs, lane lines and manholes; dirt roads have wheel tracks and pebbles. Whole-town view fell from about 47 to 38 frames a second on this computer.
 - Buildings and vehicles are simple solid shapes drawn by the app; only the story's house has an inside. Parts that never move are joined by material so the town draws fast.
 - Checked in the desktop browser and at phone size; speed on a real phone is not checked. Videos still cannot use a world.
 
