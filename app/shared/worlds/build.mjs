@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {civics,footprints} from './civic.mjs';
 import {curve} from './footprints.mjs';
-import {storyHouse} from './story-house.mjs';
+import {BEDROOM,LIVING,storyHouse} from './story-house.mjs';
 import {boundsOf,partsOf,textureOf} from './designs.mjs';
 import {bodyOf,recipeFor,startsAny,vehicles} from './places.mjs';
 
@@ -110,7 +110,7 @@ export function buildWorld(scene,world,designs={}){
   function house(it,store){
     const {w=4,d=3.4,wall='#c8a86a',roof:top='#7a62a8',inside}=it,outer=designs[it.front],inner=designs[it.room],h=outer||inner?3:it.tall?4.7:2.7,g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
     // The story's house is drawn on its own.
-    if(it.story){const base=new THREE.Group();base.position.y=.18;g.add(base);const {hide,overhead}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,3);homes.push({group:g,hide,overhead,eave:3.18});return;}
+    if(it.story){const base=new THREE.Group();base.position.y=.18;g.add(base);const {hide,overhead,rooms}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,3);homes.push({group:g,hide,overhead,eave:3.18,rooms});return;}
     box(g,w+.3,.18,d+.3,'#8d857a',0,.09,0,2);
     const base=new THREE.Group();base.position.y=.18;g.add(base);
     for(const a of [-1,1])for(const b of [-1,1])box(base,.18,h,.18,'#5a3418',a*w/2,h/2,b*d/2);
@@ -365,6 +365,7 @@ export function buildWorld(scene,world,designs={}){
   // Grass tufts, kept off roads and buildings.
   // Grass stays off roads, buildings and everything else with a floor of its own.
   const taken=world.items.flatMap(it=>{
+    if(it.story){const wide=(it.w??5.4)+LIVING+BEDROOM;return [{x:it.x-(LIVING+BEDROOM)/2,z:it.z,w:wide,d:it.d??4.4}];}
     if(it.points)return curve(it.points,it.w).map(([x,z])=>({x,z,w:it.w,d:it.w}));
     if(it.type==='place'){const r=recipeFor(it.name),across=Math.abs(Math.sin(it.turn??0))>.7;return [{x:it.x,z:it.z,w:(across?r.d:r.w)+1,d:(across?r.w:r.d)+1}];}
     if(it.type==='civic'){const [w,d]=footprints[it.kind]??[4,4];return [{x:it.x,z:it.z,w:it.w??w,d:it.d??d}];}
@@ -408,7 +409,9 @@ export function buildWorld(scene,world,designs={}){
       for(const home of homes){
         if(!home.hide.length)continue;
         home.group.worldToLocal(local.copy(camera.position));
-        const open=target.distanceTo(home.group.position)<4&&(local.z>2.2||local.y>4);
+        // A house of several rooms opens for a look at any of them.
+        const at=home.rooms&&home.group.worldToLocal(target.clone()),near=at?at.x>home.rooms[0]-1&&at.x<home.rooms[1]+1&&Math.abs(at.z)<4:target.distanceTo(home.group.position)<4;
+        const open=near&&(local.z>2.2||local.y>4);
         for(const part of home.hide)part.visible=!open;
         // Somebody inside, or looking in from below the eaves, still sees a roof.
         for(const part of home.overhead)part.visible=!(open&&local.y>home.eave);

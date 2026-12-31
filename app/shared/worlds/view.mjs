@@ -10,6 +10,8 @@ export function spotsOf(world){
   const home=world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
   const spots={'Whole town':[V(44,46,48),V(0,0,-10)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(0,100,2),V(0,0,-6)]};
   if(home)spots[home.inside?'Kitchen':'House']=[V(home.x+.3,2.5,home.z+6.8),V(home.x,1.4,home.z)];
+  if(home?.story)for(const [label,x] of [['Living room',-4.45],['Bedroom',-7.85]])spots[label]=[V(home.x+x+.2,2.7,home.z+6.6),V(home.x+x,1.2,home.z)];
+  if(home?.story)spots['Whole house']=[V(home.x-3.4,8.5,home.z+14),V(home.x-3.4,.8,home.z)];
   if(home?.front||home?.story)spots['House front']=[V(home.x-1.5,2.4,home.z+11.4),V(home.x,1.8,home.z+5.4)];
   // A look at each part of town that has something in it, from far and high enough to see over the buildings across the street.
   for(const [label,name] of [['Church','Harap ng simbahan'],['School','Harap ng paaralan'],['Hospital','Hospital: Exterior'],['Terminal','City terminal'],['Village','Harap ng bahay kubo'],['Cemetery','Harap ng sementeryo']]){

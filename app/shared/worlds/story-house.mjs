@@ -1,9 +1,14 @@
-/** The story's own house, a green wooden home with capiz windows and a porch, and the kitchen inside it. The characters stand
+/** How far the living room and then the bedroom reach to the left of the kitchen. */
+export const LIVING=3.5,BEDROOM=3.3;
+
+/** The story's own house, a green wooden home with capiz windows and a porch: bedroom, living room, and dining table with the kitchen. The characters stand
  * behind the table, between it and the back counter, so the table keeps its place and nothing tall stands in front of it. */
 import * as THREE from 'three';
 
 export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h){
   const front=new THREE.Group();base.add(front);
+  // Where the living room and the bedroom meet, and the house's far end; `all` is its whole width.
+  const x1=-w/2-LIVING,x0=x1-BEDROOM,all=w/2-x0,middle=(w/2+x0)/2;
   const GREEN='#86bd92',DEEP='#2f6b49',TRIM='#f7f1de',WOOD='#8a5a32',DARK='#5a3418',CREAM='#f4e2b4';
   const group=(to,x,y,z,facing=0)=>{const q=new THREE.Group();q.position.set(x,y,z);q.rotation.y=facing;to.add(q);return q;};
   /** A sliding window of capiz shells in a wooden frame, with a sill; `hood` shades it outside. */
@@ -18,11 +23,13 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   function blooms(to,x,y,z,wide,color){box(to,wide,.16,.2,'#a4522f',x,y,z);for(let i=0;i<wide*14;i++){const px=x-wide/2+rnd()*wide;ball(to,.07+rnd()*.03,i%3?'#3f8a3a':color,px,y+.13+rnd()*.1,z+rnd()*.14-.07,6);}}
 
   // ---- Outside: a stone footing, painted boards above a darker green skirt, white trim.
-  box(g,w+.34,.2,d+.34,'#8f897c',0,.1,0,3);
-  for(let i=0;i<40;i++){const x=-w/2+i*w/39;ball(g,.11+rnd()*.05,['#a7a092','#8f897c','#b8b0a0'][i%3],x,.09,d/2+.2,6).scale.y=.7;}
+  box(g,all+.34,.2,d+.34,'#8f897c',middle,.1,0,5);
+  for(let i=0;i<90;i++){const x=x0+i*all/89;ball(g,.11+rnd()*.05,['#a7a092','#8f897c','#b8b0a0'][i%3],x,.09,d/2+.2,6).scale.y=.7;}
   const shell=(wide,x,z,facing,parent=base)=>{const q=group(parent,x,0,z,facing);box(q,wide,h,.12,GREEN,0,h/2,0,2,'boards');box(q,wide+.02,.95,.16,DEEP,0,.48,0,3,'ribs');box(q,wide+.06,.09,.2,TRIM,0,.99,0);box(q,wide+.06,.1,.2,TRIM,0,h-.06,0);return q;};
-  const back=shell(w,0,-d/2,Math.PI),left=shell(d,-w/2,0,-Math.PI/2),right=shell(d,w/2,0,Math.PI/2);
-  for(const a of [-1,1])for(const b of [-1,1])box(base,.2,h,.2,TRIM,a*w/2,h/2,b*d/2);
+  const back=shell(all,middle,-d/2,Math.PI),left=shell(d,x0,0,-Math.PI/2),right=shell(d,w/2,0,Math.PI/2);
+  for(const x of [x0,x1,-w/2,w/2])for(const b of [-1,1])if(b<0||x===x0||x===w/2)box(base,.2,h,.2,TRIM,x,h/2,b*d/2);
+  // The back wall faces out, so along it a place x is at middle-x.
+  for(const x of [(x0+x1)/2,(x1-w/2)/2])capiz(back,middle-x,1.85,.09,1.3,.95,0,true);
   capiz(back,0,1.85,.09,1.6,1,0,true);for(const side of [left,right])capiz(side,.2,1.8,.09,1.3,.95,0,true);
   // The front wall: a capiz window with flowers under it, and a two-leaf door with a fan light.
   box(front,w,h,.12,GREEN,0,h/2,d/2,2,'boards');box(front,w+.02,.95,.16,DEEP,0,.48,d/2,3,'ribs');box(front,w+.06,.09,.2,TRIM,0,.99,d/2);box(front,w+.06,.1,.2,TRIM,0,h-.06,d/2);
@@ -30,31 +37,37 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   box(front,1.3,2.3,.08,TRIM,1.45,1.15,d/2+.06);for(const s of [-1,1]){box(front,.55,1.95,.08,WOOD,1.45+s*.29,.98,d/2+.1,1,'boards');for(const y of [.55,1.4])box(front,.36,.6,.03,DARK,1.45+s*.29,y,d/2+.15);ball(front,.035,'#e0b84a',1.45+s*.07,1.05,d/2+.17,8);}
   add(front,new THREE.CircleGeometry(.56,18,0,Math.PI),lit('#e9e4cf'),1.45,1.98,d/2+.11).scale.y=.45;for(const a of [-.7,0,.7])box(front,.03,.28,.02,DARK,1.45+Math.sin(a)*.14,2.11,d/2+.125).rotation.z=-a;
 
+  // The bedroom's window and the living room's door and window.
+  const wing=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
+  const bed=wing(x0,x1),sala=wing(x1,-w/2);capiz(bed,0,1.8,.09,1.6,1,0,true);blooms(bed,0,1.1,.2,1.6,'#e9b02a');capiz(sala,-.7,1.8,.09,1.3,1,0,true);
+  box(sala,1.02,2.15,.08,TRIM,.85,1.07,.08);box(sala,.86,2,.09,WOOD,.85,1,.11,1,'boards');for(const y of [.55,1.45])box(sala,.56,.6,.03,DARK,.85,y,.165);ball(sala,.035,'#e0b84a',.55,1.05,.19,8);
+
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
-  const overhead=roof(base,w,d,h,'#a8352c',GREEN);
-  for(const s of [-1,1])for(let x=-w/2-.3;x<=w/2+.3;x+=.22){const t=add(s>0?front:base,new THREE.ConeGeometry(.11,.18,4),paint(TRIM),x,h-.06,s*(d/2+.46));t.rotation.x=Math.PI;t.castShadow=false;if(s<0)overhead.push(t);}
-  for(const s of [-1,1])for(let i=0;i<4;i++)overhead.push(box(base,.05,.07,.8-i*.17,TRIM,s*(w/2+.03),h+.2+i*.17,0));
+  const overhead=roof(group(base,middle,0,0),all,d,h,'#a8352c',GREEN);
+  for(const s of [-1,1])for(let x=x0-.3;x<=w/2+.3;x+=.22){const t=add(s>0?front:base,new THREE.ConeGeometry(.11,.18,4),paint(TRIM),x,h-.06,s*(d/2+.46));t.rotation.x=Math.PI;t.castShadow=false;if(s<0)overhead.push(t);}
+  for(const s of [-1,1])for(let i=0;i<4;i++)overhead.push(box(base,.05,.07,.8-i*.17,TRIM,s<0?x0-.03:w/2+.03,h+.2+i*.17,0));
   overhead.push(tube(base,.11,.11,.9,'#6b6f76',-w/2+.7,h+1,-d/2+.7,10),tube(base,.19,.14,.14,'#4a4e55',-w/2+.7,h+1.5,-d/2+.7,10));
 
   // ---- The porch: a plank deck and steps, and a lean-to roof on posts with a rail.
-  box(g,w,.1,1.35,WOOD,0,.2,d/2+.76,3,'boards');box(g,1.3,.09,.34,WOOD,1.45,.11,d/2+1.6,1,'boards');box(g,1.3,.06,.34,DARK,1.45,.03,d/2+1.9);
-  const porch=box(front,w+.45,.07,1.65,'#a8352c',0,h-.3,d/2+.8,3,'ribs');porch.rotation.x=.2;
-  for(const x of [-w/2+.08,.6,w/2-.08]){box(front,.12,h-.5,.12,TRIM,x,(h-.5)/2,d/2+1.4);box(front,.2,.14,.2,DEEP,x,.14,d/2+1.4);}
-  for(const [a,b] of [[-w/2+.08,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
+  box(g,all,.1,1.35,WOOD,middle,.2,d/2+.76,6,'boards');box(g,1.3,.09,.34,WOOD,1.45,.11,d/2+1.6,1,'boards');box(g,1.3,.06,.34,DARK,1.45,.03,d/2+1.9);
+  const porch=box(front,all+.45,.07,1.65,'#a8352c',middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
+  for(const x of [x0+.08,x1,-w/2,.6,w/2-.08]){box(front,.12,h-.5,.12,TRIM,x,(h-.5)/2,d/2+1.4);box(front,.2,.14,.2,DEEP,x,.14,d/2+1.4);}
+  for(const [a,b] of [[x0+.08,x1],[x1,-w/2],[-w/2,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
   for(const x of [-1.9,.05]){tube(front,.008,.008,.5,'#3a3a3a',x,h-.75,d/2+1.3,4);tube(front,.14,.09,.18,'#a4522f',x,h-1.08,d/2+1.3,10);for(let i=0;i<9;i++)ball(front,.08,'#4f9a3a',x+rnd()*.3-.15,h-.98-rnd()*.22,d/2+1.3+rnd()*.2-.1,6);}
   box(front,1.4,.09,.42,WOOD,-1.3,.52,d/2+.34,1,'boards');box(front,1.4,.4,.07,WOOD,-1.3,.86,d/2+.16,1,'boards');for(const s of [-1,1])box(front,.08,.34,.38,DARK,-1.3+s*.62,.34,d/2+.34);
 
   // ---- The yard: flat stones to the gate, flower beds, a rain drum and the washing.
   for(let i=0;i<5;i++)tube(g,.26,.28,.05,'#b8b0a0',1.45+(i%2?.14:-.14),.035,d/2+2.35+i*.55,9);
   for(const x of [-2.1,-1.3,-.5,.3]){tube(g,.17,.12,.3,'#a4522f',x,.15,d/2+1.72,10);for(let i=0;i<7;i++)ball(g,.11,i%3?'#3f8a3a':['#e05a7a','#e9b02a','#d8432f','#f2ead8'][Math.abs(Math.round(x*3))%4],x+rnd()*.24-.12,.36+rnd()*.16,d/2+1.72+rnd()*.2-.1,7);}
-  tube(g,.4,.4,1,'#2f6fa0',-w/2-.55,.5,d/2-.3,16);for(const y of [.25,.75])tube(g,.42,.42,.05,'#245a82',-w/2-.55,y,d/2-.3,16);
-  for(const z of [-1.5,.9])tube(g,.04,.05,1.8,DARK,-w/2-1.5,.9,z,6);box(g,.015,.015,2.4,TRIM,-w/2-1.5,1.75,-.3);['#d8432f','#f2ead8','#2e6fb0','#e9b02a'].forEach((c,i)=>box(g,.03,.55+(i%2)*.15,.42,c,-w/2-1.5,1.44,-1.2+i*.6,1,'smooth'));
+  tube(g,.4,.4,1,'#2f6fa0',x0-.55,.5,d/2-.3,16);for(const y of [.25,.75])tube(g,.42,.42,.05,'#245a82',x0-.55,y,d/2-.3,16);
+  for(const z of [-1.5,.9])tube(g,.04,.05,1.8,DARK,x0-1.5,.9,z,6);box(g,.015,.015,2.4,TRIM,x0-1.5,1.75,-.3);['#d8432f','#f2ead8','#2e6fb0','#e9b02a'].forEach((c,i)=>box(g,.03,.55+(i%2)*.15,.42,c,x0-1.5,1.44,-1.2+i*.6,1,'smooth'));
 
   // ---- Inside: warm plank floor, cream walls over green panelling.
   const back0=-d/2+.075,hide=[front];
   flat(base,w-.12,d-.08,paint('#b07a48',2,'boards'),0,.02,0);
+  flat(base,LIVING-.1,d-.08,paint('#8f5c34',2,'boards'),(x1-w/2)/2,.021,0);flat(base,BEDROOM-.1,d-.08,paint('#a06a3e',2,'boards'),(x0+x1)/2,.022,0);
   const lining=(wide,x,z,facing)=>{const q=group(base,x,0,z,facing);box(q,wide,h-.02,.02,CREAM,0,h/2,0,1,'smooth');box(q,wide,.95,.04,'#5f9a6c',0,.48,.01,4,'ribs');box(q,wide,.08,.07,WOOD,0,.99,.02);box(q,wide,.12,.06,DARK,0,.06,.02);return q;};
-  lining(w-.14,0,back0,0);const lw=lining(d-.14,-w/2+.075,0,Math.PI/2),rw=lining(d-.14,w/2-.075,0,-Math.PI/2);
+  lining(w-.14,0,back0,0);lining(BEDROOM-.14,(x0+x1)/2,back0,0);lining(LIVING-.14,(x1-w/2)/2,back0,0);const rw=lining(d-.14,w/2-.075,0,-Math.PI/2);
   // The window over the sink, open to the garden, with checked curtains.
   const wx=.35,wy=1.83,face=back0+.03;
   box(base,1.86,1.16,.04,DARK,wx,wy,face);box(base,1.7,1,.02,lit('#bfe3f5'),wx,wy,face+.025);
@@ -85,8 +98,14 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   for(const [x,y,fw,fh,c] of [[.95,1.95,.5,.4,'#c8a27a'],[.35,1.78,.34,.46,'#9ab8c8'],[.4,2.36,.4,.3,'#b8c89a']]){box(rw,fw+.08,fh+.08,.04,DARK,x,y,.04);box(rw,fw,fh,.02,c,x,y,.065,1,'smooth');for(const s of [-.1,.1]){ball(rw,.055,'#c8906a',x+s,y+.02,.075,8).scale.z=.25;box(rw,.11,.1,.012,'#8c3a2c',x+s,y-.09,.078);}}
   {const clock=add(rw,new THREE.CircleGeometry(.2,24),lit('#f7f1de'),-.35,2.45,.06);clock.castShadow=false;add(rw,new THREE.TorusGeometry(.21,.028,8,28),paint(DARK),-.35,2.45,.06);box(rw,.02,.13,.01,DARK,-.35,2.5,.075);box(rw,.1,.02,.01,DARK,-.31,2.45,.075);}
   box(rw,.42,.56,.02,'#f7f1de',-.95,1.75,.045,1,'smooth');box(rw,.42,.16,.025,'#c8392f',-.95,1.95,.048);for(let i=0;i<20;i++)box(rw,.035,.035,.01,'#8a8478',-1.1+(i%5)*.075,1.78-Math.floor(i/5)*.075,.06);
-  capiz(lw,-.1,1.85,.06,1.25,.95);for(const s of [-1,1])box(lw,.2,1.15,.04,'#e9b02a',-.1+s*.78,1.82,.11,2,'ribs');
-  tube(base,.022,.022,1.4,'#c89a5a',-w/2+.2,.82,.9,6).rotation.z=-.12;tube(base,.04,.16,.35,'#d8b85a',-w/2+.12,.17,.9,10);
+  /** A wall between two rooms, open toward the front, with a curtain drawn aside in the doorway. */
+  const between=x=>{
+    for(const [a,b] of [[-d/2,.85],[1.95,d/2]]){box(base,.12,h,b-a,CREAM,x,h/2,(a+b)/2,1,'smooth');box(base,.16,.95,b-a,'#5f9a6c',x,.48,(a+b)/2,3,'ribs');box(base,.18,.08,b-a,WOOD,x,.99,(a+b)/2);}
+    box(base,.12,h-2.2,1.1,CREAM,x,(h+2.2)/2,1.4,1,'smooth');for(const z of [.82,1.98])box(base,.18,2.26,.09,WOOD,x,1.13,z);box(base,.18,.09,1.25,WOOD,x,2.24,1.4);
+    for(let i=0;i<3;i++)box(base,.04,1.9,.09,i%2?'#f4ece0':'#c8392f',x,1.25,.92+i*.08,1,'smooth');
+  };
+  between(-w/2);between(x1);
+  furnish({box,tube,ball,flat,paint,lit,add,lamp,rnd,group,capiz},base,{x0,x1,x2:-w/2,d,h});
   // The table, set for four on a cloth, with rice and the dish in the middle.
   const tx=-1.44,tz=.17,tw=1.88;
   box(base,tw,.09,.9,WOOD,tx,.805,tz,1,'boards');for(const a of [-1,1])for(const b of [-1,1])box(base,.1,.78,.1,DARK,tx+a*(tw/2-.1),.39,tz+b*.35);
@@ -97,9 +116,58 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   {const x=tx-tw/2-.35;box(base,.45,.07,.45,'#7a4a24',x,.5,tz);box(base,.07,.55,.45,'#7a4a24',x-.23,1.02,tz);for(const [a,b] of [[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]])box(base,.06,a<0?.95:.5,.06,DARK,x+a,a<0?.47:.25,tz+b);}
   // A woven mat, and the lamp with its shade.
   flat(base,2.2,1.3,paint('#c8a25e',4,'ribs'),.5,.028,.55);flat(base,2.02,1.12,paint('#d9b974',4,'ribs'),.5,.031,.55);
-  tube(base,.008,.008,.35,'#222222',0,h-.2,.3,4);tube(base,.08,.22,.14,'#2f6b49',0,h-.38,.3,18);ball(base,.09,lit('#fff0c0'),0,h-.47,.3);lamp(base,0,h-.6,.3,7,7);
+  tube(base,.008,.008,.35,'#222222',-.9,h-.2,.3,4);tube(base,.08,.22,.14,'#2f6b49',-.9,h-.38,.3,18);ball(base,.09,lit('#fff0c0'),-.9,h-.47,.3);lamp(base,-.9,h-.6,.3,7,7);
 
-  const ceiling=flat(base,w-.1,d-.02,lit('#a8774a'),0,h-.02,0);ceiling.rotation.x=Math.PI/2;ceiling.castShadow=false;overhead.push(ceiling);
-  for(let z=-d/2+.5;z<d/2;z+=.9){const beam=box(base,w-.1,.09,.12,DARK,0,h-.07,z);beam.castShadow=false;overhead.push(beam);}
-  return {hide,overhead};
+  const ceiling=flat(base,all-.1,d-.02,lit('#a8774a'),middle,h-.02,0);ceiling.rotation.x=Math.PI/2;ceiling.castShadow=false;overhead.push(ceiling);
+  for(let z=-d/2+.5;z<d/2;z+=.9){const beam=box(base,all-.1,.09,.12,DARK,middle,h-.07,z);beam.castShadow=false;overhead.push(beam);}
+  return {hide,overhead,rooms:[x0,w/2]};
+}
+
+/** The living room (from x1 to x2) and the bedroom (from x0 to x1). Tall things stand at the back, out of the view. */
+function furnish({box,tube,ball,flat,paint,lit,add,group,capiz},base,{x0,x1,x2,d,h}){
+  const WOOD='#8a5a32',DARK='#5a3418',back=-d/2+.11;
+  const lantern=(x,shade)=>{tube(base,.008,.008,.35,'#222222',x,h-.2,.1,4);tube(base,.1,.26,.17,shade,x,h-.4,.1,18);ball(base,.09,lit('#fff0c0'),x,h-.5,.1);};
+  const picture=(x,y,w,ph,c)=>{box(base,w+.08,ph+.08,.04,DARK,x,y,back);box(base,w,ph,.02,c,x,y,back+.025,1,'smooth');};
+  const plant=(x,z)=>{tube(base,.18,.13,.34,'#a4522f',x,.17,z,12);for(let i=0;i<9;i++){const a=i*.7,leaf=ball(base,.2,i%2?'#3f8a3a':'#56a044',x+Math.cos(a)*.14,.55+(i%3)*.14,z+Math.sin(a)*.14,8);leaf.scale.set(1,.3,.5);leaf.rotation.set(0,-a,.6);}};
+
+  // ---- Living room: a wooden sofa under the window, an armchair, a low table, the television and the family's things.
+  const s=(x1+x2)/2;
+  flat(base,2.5,1.7,paint('#a8453a',3,'ribs'),s,.035,.25);flat(base,2.25,1.45,paint('#d9b974',3,'ribs'),s,.04,.25);
+  const sofa=(x,z,wide,facing)=>{const q=group(base,x,0,z,facing);box(q,wide,.16,.7,WOOD,0,.36,0,1,'boards');box(q,wide-.16,.16,.58,'#3f7a6a',0,.52,.04,2,'smooth');box(q,wide,.62,.12,WOOD,0,.78,-.32,1,'boards');
+    for(let i=0;i<Math.round(wide/.6);i++)box(q,.5,.4,.14,'#4f8a78',-wide/2+.34+i*.6,.8,-.22,1,'smooth');
+    for(const e of [-1,1]){box(q,.1,.42,.72,DARK,e*(wide/2+.02),.55,0);for(const z2 of [-.28,.28])box(q,.08,.3,.08,DARK,e*(wide/2-.06),.15,z2);}
+    box(q,.32,.3,.1,'#e9b02a',-wide/2+.3,.74,-.08).rotation.z=.15;box(q,.32,.3,.1,'#c8392f',wide/2-.3,.74,-.08).rotation.z=-.15;};
+  sofa(s-.1,-d/2+.6,1.9,0);sofa(x1+.55,.25,.85,Math.PI/2);
+  box(base,1,.07,.55,WOOD,s,.45,.15,1,'boards');for(const a of [-1,1])for(const b of [-1,1])box(base,.07,.42,.07,DARK,s+a*.43,.21,.15+b*.2);
+  tube(base,.08,.06,.22,'#7fb5a0',s-.2,.6,.15,12);for(let i=0;i<6;i++)ball(base,.06,['#e05a7a','#e9b02a','#f2ead8'][i%3],s-.2+Math.cos(i)*.08,.78+(i%2)*.06,.15+Math.sin(i)*.08,7);box(base,.3,.03,.22,'#2e6fb0',s+.2,.5,.18);
+  // The television on its cabinet, against the kitchen wall.
+  box(base,.5,.55,1.1,WOOD,x2-.34,.28,-.55,1,'boards');for(const z of [-.82,-.28])box(base,.02,.36,.46,DARK,x2-.6,.3,z);
+  box(base,.1,.62,.98,'#1c1d22',x2-.3,.9,-.55,1,'smooth');box(base,.02,.52,.86,lit('#5f8fb8'),x2-.36,.91,-.55);box(base,.02,.1,.3,lit('#cfe6f4'),x2-.375,1.02,-.7);
+  // Family pictures, a shelf with the santo and a candle, books, and the electric fan.
+  picture(s-.95,2.1,.34,.44,'#c8a27a');picture(s+.95,2.15,.44,.34,'#9ab8c8');picture(s+.55,2.55,.3,.24,'#b8c89a');
+  box(base,.6,.05,.24,WOOD,x2-.55,2.05,back+.1);tube(base,.04,.11,.34,'#2e6fb0',x2-.55,2.25,back+.1,10);ball(base,.07,'#e8b890',x2-.55,2.47,back+.1,10);add(base,new THREE.TorusGeometry(.09,.012,6,18),lit('#e8c04a'),x2-.55,2.5,back+.06);
+  for(const e of [-1,1]){tube(base,.025,.025,.14,'#f7f1de',x2-.55+e*.2,2.15,back+.1,8);ball(base,.025,lit('#ffc24a'),x2-.55+e*.2,2.25,back+.1,6);}
+  for(const y of [.3,.75,1.2]){box(base,.62,.05,.3,WOOD,x1+.45,y,back+.14);for(let i=0;i<7;i++)box(base,.06,.26+(i%3)*.04,.2,['#c8392f','#2e6fb0','#e9b02a','#3f8a4c','#f2ead8'][(i+Math.round(y*3))%5],x1+.22+i*.075,y+.17+(i%3)*.02,back+.14,1,'smooth');}
+  for(const x of [x1+.12,x1+.78])box(base,.06,1.3,.32,DARK,x,.65,back+.14);
+  tube(base,.2,.22,.06,'#d8d4ca',x2-.45,.03,1.0,14);tube(base,.025,.025,1.1,'#d8d4ca',x2-.45,.6,1.0,8);const cage=add(base,new THREE.TorusGeometry(.24,.02,6,22),paint('#8a9098'),x2-.45,1.22,1.0);cage.rotation.y=-.6;for(let i=0;i<3;i++){const blade=box(base,.2,.09,.015,'#7fc0d8',x2-.45,1.22,1.0,1,'smooth');blade.rotation.set(0,-.6,i*2.09);}
+  plant(x1+.35,d/2-.45);lantern(s,'#a8352c');
+
+  // ---- Bedroom: a bed with its head to the wall, a cabinet with a mirror, a bedside table and a child's corner.
+  const b=(x0+x1)/2,bx=b-.35;
+  box(base,1.7,.3,2.3,WOOD,bx,.25,-d/2+1.3,1,'boards');box(base,1.6,.18,2.18,'#f4efe2',bx,.48,-d/2+1.3,1,'smooth');
+  box(base,1.66,.08,1.45,'#5f7fb8',bx,.6,-d/2+1.72,1,'smooth');for(let i=0;i<4;i++)box(base,1.68,.085,.09,i%2?'#f2ead8':'#c8392f',bx,.605,-d/2+1.35+i*.36,1,'smooth');
+  for(const e of [-.4,.4]){const pillow=ball(base,.3,'#fbf8ef',bx+e,.66,-d/2+.6,14);pillow.scale.set(1.15,.42,.75);}
+  box(base,1.82,1,.1,DARK,bx,.75,back+.05,1,'boards');box(base,1.82,.1,.14,WOOD,bx,1.28,back+.05);
+  // The bedside table and lamp.
+  box(base,.45,.55,.42,WOOD,x1-.42,.28,-d/2+.42,1,'boards');ball(base,.03,'#e0b84a',x1-.42,.36,-d/2+.65,7);tube(base,.05,.08,.22,'#7fb5a0',x1-.42,.66,-d/2+.42,10);tube(base,.1,.19,.2,'#f4d9a0',x1-.42,.87,-d/2+.42,14);
+  // The cabinet and its mirror, against the living room wall.
+  box(base,.58,2.05,1.15,WOOD,x1-.38,1.03,-.35,1,'boards');box(base,.02,1.7,.5,DARK,x1-.68,1.05,-.62);box(base,.02,1.6,.42,'#bfe0e8',x1-.69,1.05,-.08,1,'smooth');box(base,.015,1.5,.06,'#f4fbff',x1-.705,1.05,-.16,1,'smooth');for(const z of [-.4,-.3])ball(base,.028,'#e0b84a',x1-.71,1.05,z,7);box(base,.66,.1,1.22,DARK,x1-.38,2.1,-.35);
+  // A small desk under a shelf, with a stool, papers and a toy.
+  box(base,.55,.06,.95,WOOD,x0+.42,.72,.7,1,'boards');for(const a of [-1,1])for(const c of [-1,1])box(base,.05,.7,.05,DARK,x0+.42+a*.22,.35,.7+c*.42);tube(base,.2,.2,.08,WOOD,x0+.95,.46,.7,14);for(const a of [-1,1])for(const c of [-1,1])box(base,.05,.44,.05,DARK,x0+.95+a*.11,.22,.7+c*.11);
+  box(base,.3,.015,.38,'#fbf8ef',x0+.42,.76,.55,1,'smooth');for(let i=0;i<3;i++)box(base,.22,.05,.3,['#c8392f','#2e6fb0','#3f8a4c'][i],x0+.4,.77+i*.05,1,1,'smooth');ball(base,.1,'#d8a05a',x0+.45,.86,.3,10);ball(base,.07,'#d8a05a',x0+.45,1.01,.3,10);for(const e of [-1,1])ball(base,.028,'#8a5a32',x0+.45,1.08,.3+e*.05,6);
+  // Clothes on pegs, pictures, the rug and slippers.
+  box(base,.04,.08,1,DARK,x0+.12,1.8,-.9);['#d8432f','#e9b02a','#3f8a4c'].forEach((c,i)=>box(base,.07,.55-i*.07,.24,c,x0+.16,1.5+i*.035,-1.25+i*.33,1,'smooth'));
+  picture(b+.9,2.1,.36,.42,'#e8b8a0');picture(bx,2.3,.55,.32,'#9ab8c8');
+  flat(base,1.3,.8,paint('#7a5aa8',3,'ribs'),bx+.35,.036,.6);for(const e of [-1,1])ball(base,.09,'#e05a7a',bx+.3+e*.11,.07,.55,8).scale.set(.75,.4,1.5);
+  plant(x0+.35,d/2-.45);lantern(b,'#5f7fb8');
 }

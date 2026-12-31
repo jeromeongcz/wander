@@ -42,7 +42,7 @@ export function sanIsidro(){
     {type:'house',x:-5,z:2.6,w:5.4,d:4.4,wall:'#4f8a63',roof:'#7a62a8',inside:'kitchen',story:true},
     // Homes: south of the road, at both sides of town and along the river.
     ...block(-24,16,4,1),...block(4,16,5,1),...block(-24,31,4,2),...block(4,31,5,2),...block(-72,-12,7,2,0,6,9),...block(-72,15,7,1),...block(-72,31,7,2),
-    ...block(36,2,5,1),...block(36,16,7,1),...block(36,31,7,2),...block(-23,-3,3,1,0,6),home(5,2),home(11,1),
+    ...block(36,2,5,1),...block(36,16,7,1),...block(36,31,7,2),home(-23,-3),home(5,2),home(11,1),
     ...block(-58,-68,5,1),...block(-23,-78,4,1,0,7),...block(21,-78,3,1,0,7),...block(50,-66,4,3,-HALF,7,6),...block(-72,-62,2,4,HALF,6,8),
     // Across the river: the remote barangay. Each house faces its lane and has its own yard.
     ...[[-61,-98.5,Math.PI],[-73,-99,Math.PI],[-45,-97,Math.PI],[-62,-110,0],[-74,-113,0],[-46,-113,-HALF],[-64,-121,HALF],[-42,-122,-HALF],[-62,-132,HALF],[-41,-133,-HALF],[-71,-141,.4],[-47,-142,-.4],[-84,-104,.5],[-85,-124,0],[-74,-129,.2],[-33,-126,-HALF]]
@@ -80,7 +80,7 @@ export function sanIsidro(){
     const [w,d]=i.type==='civic'?footprints[i.kind]:i.type==='house'?[i.w+1,i.d+2]:['road','water','plaza','field'].includes(i.type)?[i.w,i.d]:i.type==='tag'?[0,0]:[2,2];
     const room=i.type==='civic'?4:1.2;return [{x:i.x,z:i.z,w:w/2+room,d:d/2+room}];
   });
-  taken.push({x:-5,z:8,w:9,d:9});
+  taken.push({x:-5,z:8,w:9,d:9},{x:-11,z:2.6,w:6,d:4});
   town.items.push(...green(-84,-79,84,48,320,taken),...green(-84,-152,40,-96,190,taken));
   const rivers=town.items.filter(i=>i.type==='water').map(i=>({w:i.w,line:curve(i.points,1)}));
   town.items=town.items.filter(i=>!['tree','palm','banana'].includes(i.type)||!rivers.some(r=>r.line.some(([x,z])=>Math.hypot(x-i.x,z-i.z)<r.w/2+.8)));
