@@ -39,7 +39,7 @@ export function sanIsidro(){
     // Getting around: terminal, bus stop, waiting shed and gas station.
     civic('terminal',20,-13,{label:'TRANSPORT TERMINAL'}),civic('busstop',7,-17,{label:'BUS STOP'}),civic('shed',-13,-15,{label:'TRICYCLE / JEEPNEY'}),civic('gas',52,-12,{label:'GAS STATION'}),
     // The story's own house, with its kitchen.
-    {type:'house',x:-5,z:2.6,w:5.4,d:4.4,wall:'#4f8a63',roof:'#7a62a8',inside:'kitchen',front:'Harap ng berdeng bahay',room:'Berdeng bahay: Kusina'},
+    {type:'house',x:-5,z:2.6,w:5.4,d:4.4,wall:'#4f8a63',roof:'#7a62a8',inside:'kitchen',story:true},
     // Homes: south of the road, at both sides of town and along the river.
     ...block(-24,16,4,1),...block(4,16,5,1),...block(-24,31,4,2),...block(4,31,5,2),...block(-72,-12,7,2,0,6,9),...block(-72,15,7,1),...block(-72,31,7,2),
     ...block(36,2,5,1),...block(36,16,7,1),...block(36,31,7,2),...block(-23,-3,3,1,0,6),home(5,2),home(11,1),

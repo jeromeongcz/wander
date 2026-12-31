@@ -3,6 +3,7 @@
 - A second world that comes with WanderHub, laid out after the person's own map and listed first: river, creek, two bridges, national road, plaza with gazebo and flag, church, market, barangay and municipal halls, cemetery, health center, police, fire station, school and playground, terminal, bus stop, waiting shed, gas station, about 125 houses, and the province side with huts, chapel, farms, rice fields, lookout and mountains. All stories are meant to share it.
 - Brought closer to the map: daylight, a winding river and dirt roads, sidewalks and crossings, more and two-storey homes, plaza lawns, forests, small people, more vehicles, and place names that show from high up.
 - The remote province side was refined: nipa houses on posts with yards and lanes, a chapel, footbridges, carabaos, hens, haystacks, rows of vegetables and corn, people in the paddies, barns and steps up the lookout.
+- In San Isidro the story's house is drawn on its own (story-house.mjs): a green home with capiz windows, a porch and yard, and a furnished kitchen. The characters and the table keep their places, so scene 1 plays as before.
 - Buildings and vehicles are simple solid shapes drawn by the app; only the story's house has an inside. Parts that never move are joined by material so the town draws fast.
 - Checked in the desktop browser and at phone size; speed on a real phone is not checked. Videos still cannot use a world.
 
