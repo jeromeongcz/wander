@@ -110,7 +110,7 @@ export function buildWorld(scene,world,designs={}){
   function house(it,store){
     const {w=4,d=3.4,wall='#c8a86a',roof:top='#7a62a8',inside}=it,outer=designs[it.front],inner=designs[it.room],h=outer||inner?3:it.tall?4.7:2.7,g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
     // The story's house is drawn on its own.
-    if(it.story){const base=new THREE.Group();base.position.y=.18;g.add(base);const {hide,overhead,rooms}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,3);homes.push({group:g,hide,overhead,eave:3.18,rooms});return;}
+    if(it.story){const base=new THREE.Group();base.position.y=.18;g.add(base);const {hide,overhead,rooms}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,3,it.old);homes.push({group:g,hide,overhead,eave:3.18,rooms});return;}
     box(g,w+.3,.18,d+.3,'#8d857a',0,.09,0,2);
     const base=new THREE.Group();base.position.y=.18;g.add(base);
     for(const a of [-1,1])for(const b of [-1,1])box(base,.18,h,.18,'#5a3418',a*w/2,h/2,b*d/2);

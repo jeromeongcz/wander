@@ -10,7 +10,7 @@ import {stageCamera} from './stage-camera.mjs';
 import {isPainted,placeOf} from '../stick/build.mjs';
 import {backdropFor,placeSet} from './place.mjs';
 import {fogFor,particlesFor} from './effects.mjs';
-import {townStick,townCamera,townCutouts,townSet,townStand} from './town.mjs';
+import {dripFor,vehicleOf,townStick,townCamera,townCutouts,townSet,townStand} from './town.mjs';
 import {renderWorld3d} from './render.ts';
 import {cinema3d,cinemaLight,cinemaWorld} from '../stick/cinema-look.mjs';
 
@@ -21,12 +21,12 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   if(!world)throw new Error('drawWorld needs a 3D world.');
   const cinema=stick.style===cinema3d,look=cinema?cinemaWorld(world):world;
   const {stage,town}=stick,planned=cutoutsFor(townStick(stick),seconds,time,h,{aspect:w/h,solidFor:town?()=>null:solidFor,figureFps:stage.gateFigureFps}),{layout,solids}=planned;
-  const cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ):planned.cutouts,actors=town?planned.actors.map(a=>{const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ);return {...a,x,z};}):planned.actors;
-  const framed=stageCamera(stick,actors,seconds,time,w/h,adjust),cam=town?townCamera(town,framed,layout.streetZ):framed;
-  const fog=fogFor(stage.effect),particles=stage.environment==='room'&&['rain','snow','wind','storm','leaves','petals','fireflies'].includes(stage.effect)?null:particlesFor(stage.effect);
+  const cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ):planned.cutouts,actors=town?planned.actors.map(a=>{const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ,a.id);return {...a,x,z};}):planned.actors;
+  const framed=stageCamera(stick,actors,seconds,time,w/h,adjust),cam=town?townCamera(town,framed,layout.streetZ,{stage:stick.stage,actors,seconds,time,vehicle:vehicleOf(stick.stage,cutouts)}):framed;
+  const fog=fogFor(stage.effect),particles=stage.environment==='room'&&['rain','snow','wind','storm','leaves','petals','fireflies'].includes(stage.effect)?null:particlesFor(stage.effect),drip=town?dripFor(town,seconds,layout.streetZ):null;
   const place=!town&&placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
   const key=[town?town.id+' '+town.at.key:'',look.id,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
-  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov,...(town?{far:1600}:{})},particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(cutouts,cam,w,h),
+  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov,...(town?{far:1600}:{})},particles:drip??particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(cutouts,cam,w,h),
     setup:scene=>{
       // The town brings its own sky and light.
       if(town){scene.add(townSet(town,stage.time,layout.streetZ));return;}

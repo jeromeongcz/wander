@@ -80,7 +80,9 @@ export function sanIsidro(){
     const [w,d]=i.type==='civic'?footprints[i.kind]:i.type==='house'?[i.w+1,i.d+2]:['road','water','plaza','field'].includes(i.type)?[i.w,i.d]:i.type==='tag'?[0,0]:[2,2];
     const room=i.type==='civic'?4:1.2;return [{x:i.x,z:i.z,w:w/2+room,d:d/2+room}];
   });
-  taken.push({x:-5,z:8,w:9,d:9},{x:-11,z:2.6,w:6,d:4});
+  taken.push({x:-5,z:8,w:9,d:9},{x:-11,z:2.6,w:6,d:4},{x:-10.5,z:-13.5,w:15,d:10});
+  // The old wooden house some stories visit.
+  town.items.push({type:'house',x:-7,z:-14,w:5.4,d:4.4,wall:'#a8865c',roof:'#7d6450',inside:'kitchen',story:true,old:true});
   town.items.push(...green(-84,-79,84,48,320,taken),...green(-84,-152,40,-96,190,taken));
   const rivers=town.items.filter(i=>i.type==='water').map(i=>({w:i.w,line:curve(i.points,1)}));
   town.items=town.items.filter(i=>!['tree','palm','banana'].includes(i.type)||!rivers.some(r=>r.line.some(([x,z])=>Math.hypot(x-i.x,z-i.z)<r.w/2+.8)));

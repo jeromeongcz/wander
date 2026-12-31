@@ -5,7 +5,7 @@ import {viewOf} from './views.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {depthAt,layout3d,WORLD_SCALE as S} from '../stick3d/layout.mjs';
 import {stageCamera} from '../stick3d/stage-camera.mjs';
-import {townCamera,townStand} from '../stick3d/town.mjs';
+import {townCamera,townStand,townStick} from '../stick3d/town.mjs';
 
 /** Half the width and height of a face, as a part of the figure's size. */
 const RX=.62,RY=.5;
@@ -23,9 +23,9 @@ export function facesOnScreen(stick,seconds,time,w,h,camera){
     return faces.map(face=>faceBox(face,framed,w,h));
   }
   // The same standing places as the cut-outs in world.mjs, seen through the same camera.
-  const {faces}=buildStage(stage,designs,style,time,seconds,speech,16,9,true,'faces'),layout=layout3d(stage,{seconds});
-  const stands=faces.map(f=>{const at=[f.at*S,0,layout.streetZ-depthAt(layout,f.id,time)],[x,,z]=town?townStand(town,at,layout.streetZ):at;return {id:f.id,x,z};});
-  const framed=stageCamera(stick,stands,seconds,time,w/h,camera),cam=town?townCamera(town,framed,layout.streetZ):framed,ahead=unit(minus(cam.target,cam.position)),right=unit(cross(ahead,[0,1,0])),up=cross(right,ahead),half=Math.tan(cam.fov*Math.PI/360);
+  const acted=town?townStick(stick).stage:stage,{faces}=buildStage(acted,designs,style,time,seconds,speech,16,9,true,'faces'),layout=layout3d(acted,{seconds});
+  const stands=faces.map(f=>{const at=[f.at*S,0,layout.streetZ-depthAt(layout,f.id,time)],[x,,z]=town?townStand(town,at,layout.streetZ,f.id):at;return {id:f.id,x,z};});
+  const framed=stageCamera(stick,stands,seconds,time,w/h,camera),cam=town?townCamera(town,framed,layout.streetZ,{stage:acted,actors:stands,seconds,time}):framed,ahead=unit(minus(cam.target,cam.position)),right=unit(cross(ahead,[0,1,0])),up=cross(right,ahead),half=Math.tan(cam.fov*Math.PI/360);
   return faces.flatMap((f,i)=>{
     const {x,z}=stands[i],turn=Math.atan2(cam.position[0]-x,cam.position[2]-z),off=(f.x-f.at)*S;
     const from=minus([x+Math.cos(turn)*off,f.y*S,z-Math.sin(turn)*off],cam.position),far=dot(from,ahead);

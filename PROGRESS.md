@@ -5947,3 +5947,11 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - References no longer lists an environment whose every scene is played in the town, and Automatic does not draw it. A place the town lacks is drawn as before.
 - Checked with tests (tests/town-story.test.mjs) and still pictures of the first story's scene 1 drawn by the app's renderer. Not checked: an exported video, the new pickers on screen, a real phone. The first frame of a town takes about 9 seconds here; later frames are fast.
 - Not done: walking and riding as scene actions, the fly-in through the window in videos, drawings on a saved town's buildings in videos.
+
+## 2026-12-31: Town shots move like a film (feature/3d-world, not merged)
+
+- Reaching a new place, the camera flies there, indoors in through the front window. It snaps in on a face when a feeling lands, closes in on the tap while it is mended (water drips until it is), follows a tricycle that drives, and otherwise creeps closer.
+- People leave and enter rooms by their doorways; somebody who arrives from elsewhere walks in. Whoever the shot seats in a vehicle rides as the passenger, with a driver when it moves. The old wooden house is now its own house in the town.
+- Outdoors, and in a sala or bedroom, whatever of the town stands between the camera and the people is cut away.
+- Checked with tests and still pictures of the first story's shots drawn by the app's renderer (most shots, a few moments each). Not checked: playback, an exported video, a phone.
+- Limits: a parked tricycle seats its passenger on the pillion; people walk straight to a doorway rather than along the town's paths.

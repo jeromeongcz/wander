@@ -5,11 +5,12 @@ export const LIVING=3.5,BEDROOM=3.3;
  * behind the table, between it and the back counter, so the table keeps its place and nothing tall stands in front of it. */
 import * as THREE from 'three';
 
-export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h){
+export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h,old=false){
   const front=new THREE.Group();base.add(front);
   // Where the living room and the bedroom meet, and the house's far end; `all` is its whole width.
   const x1=-w/2-LIVING,x0=x1-BEDROOM,all=w/2-x0,middle=(w/2+x0)/2;
-  const GREEN='#86bd92',DEEP='#2f6b49',TRIM='#f7f1de',WOOD='#8a5a32',DARK='#5a3418',CREAM='#f4e2b4';
+  // An old house is the same plan in weathered wood.
+  const [GREEN,DEEP,TRIM,CREAM,ROOF,WAINSCOT]=old?['#a8865c','#6b4a30','#d8c8a4','#e2cc9e','#7d6450','#8a6844']:['#86bd92','#2f6b49','#f7f1de','#f4e2b4','#a8352c','#5f9a6c'],WOOD='#8a5a32',DARK='#5a3418';
   const group=(to,x,y,z,facing=0)=>{const q=new THREE.Group();q.position.set(x,y,z);q.rotation.y=facing;to.add(q);return q;};
   /** A sliding window of capiz shells in a wooden frame, with a sill; `hood` shades it outside. */
   function capiz(to,x,y,z,ww,wh,facing=0,hood=false){
@@ -17,7 +18,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
     const cols=Math.round(ww/.17),rows=Math.round(wh/.17);
     for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)box(q,ww/cols-.018,wh/rows-.018,.02,lit((i*3+j*5)%4?'#e9e4cf':'#d7e2d4'),-ww/2+(i+.5)*ww/cols,-wh/2+(j+.5)*wh/rows,.045);
     box(q,.07,wh,.08,DARK,0,0,.04);box(q,ww+.3,.09,.2,WOOD,0,-wh/2-.11,.07);
-    if(hood){const top=box(q,ww+.4,.05,.45,'#a8352c',0,wh/2+.2,.2,2,'ribs');top.rotation.x=.4;}
+    if(hood){const top=box(q,ww+.4,.05,.45,ROOF,0,wh/2+.2,.2,2,'ribs');top.rotation.x=.4;}
   }
   /** Flowers in a box or a pot. */
   function blooms(to,x,y,z,wide,color){box(to,wide,.16,.2,'#a4522f',x,y,z);for(let i=0;i<wide*14;i++){const px=x-wide/2+rnd()*wide;ball(to,.07+rnd()*.03,i%3?'#3f8a3a':color,px,y+.13+rnd()*.1,z+rnd()*.14-.07,6);}}
@@ -53,14 +54,14 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f');boards(door+.55,-w/2);doorway(door);
 
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
-  const overhead=roof(group(base,middle,0,0),all,d,h,'#a8352c',GREEN);
+  const overhead=roof(group(base,middle,0,0),all,d,h,ROOF,GREEN);
   for(const s of [-1,1])for(let x=x0-.3;x<=w/2+.3;x+=.22){const t=add(s>0?front:base,new THREE.ConeGeometry(.11,.18,4),paint(TRIM),x,h-.06,s*(d/2+.46));t.rotation.x=Math.PI;t.castShadow=false;if(s<0)overhead.push(t);}
   for(const s of [-1,1])for(let i=0;i<4;i++)overhead.push(box(base,.05,.07,.8-i*.17,TRIM,s<0?x0-.03:w/2+.03,h+.2+i*.17,0));
   overhead.push(tube(base,.11,.11,.9,'#6b6f76',-w/2+.7,h+1,-d/2+.7,10),tube(base,.19,.14,.14,'#4a4e55',-w/2+.7,h+1.5,-d/2+.7,10));
 
   // ---- The porch: a plank deck and steps, and a lean-to roof on posts with a rail.
   box(g,all,.1,1.35,WOOD,middle,.2,d/2+.76,6,'boards');box(g,1.3,.09,.34,WOOD,1.45,.11,d/2+1.6,1,'boards');box(g,1.3,.06,.34,DARK,1.45,.03,d/2+1.9);
-  const porch=box(base,all+.45,.07,1.65,'#a8352c',middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
+  const porch=box(base,all+.45,.07,1.65,ROOF,middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
   for(const x of [x0+.08,x1,-w/2,.6,w/2-.08]){box(front,.12,h-.5,.12,TRIM,x,(h-.5)/2,d/2+1.4);box(front,.2,.14,.2,DEEP,x,.14,d/2+1.4);}
   for(const [a,b] of [[x0+.08,x1],[x1,(x1-w/2)/2+.25],[(x1-w/2)/2+1.45,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
   for(const x of [-1.9,.05]){tube(front,.008,.008,.5,'#3a3a3a',x,h-.75,d/2+1.3,4);tube(front,.14,.09,.18,'#a4522f',x,h-1.08,d/2+1.3,10);for(let i=0;i<9;i++)ball(front,.08,'#4f9a3a',x+rnd()*.3-.15,h-.98-rnd()*.22,d/2+1.3+rnd()*.2-.1,6);}
@@ -76,7 +77,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   const back0=-d/2+.075,hide=[front];
   flat(base,w-.12,d-.08,paint('#b07a48',2,'boards'),0,.02,0);
   flat(base,LIVING-.1,d-.08,paint('#8f5c34',2,'boards'),(x1-w/2)/2,.021,0);flat(base,BEDROOM-.1,d-.08,paint('#a06a3e',2,'boards'),(x0+x1)/2,.022,0);
-  const lining=(wide,x,z,facing)=>{const q=group(base,x,0,z,facing);box(q,wide,h-.02,.02,CREAM,0,h/2,0,1,'smooth');box(q,wide,.95,.04,'#5f9a6c',0,.48,.01,4,'ribs');box(q,wide,.08,.07,WOOD,0,.99,.02);box(q,wide,.12,.06,DARK,0,.06,.02);return q;};
+  const lining=(wide,x,z,facing)=>{const q=group(base,x,0,z,facing);box(q,wide,h-.02,.02,CREAM,0,h/2,0,1,'smooth');box(q,wide,.95,.04,WAINSCOT,0,.48,.01,4,'ribs');box(q,wide,.08,.07,WOOD,0,.99,.02);box(q,wide,.12,.06,DARK,0,.06,.02);return q;};
   lining(w-.14,0,back0,0);lining(BEDROOM-.14,(x0+x1)/2,back0,0);lining(LIVING-.14,(x1-w/2)/2,back0,0);const rw=lining(d-.14,w/2-.075,0,-Math.PI/2);
   // The window over the sink, open to the garden, with checked curtains.
   const wx=.35,wy=1.83,face=back0+.03;
@@ -110,7 +111,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   box(rw,.42,.56,.02,'#f7f1de',-.95,1.75,.045,1,'smooth');box(rw,.42,.16,.025,'#c8392f',-.95,1.95,.048);for(let i=0;i<20;i++)box(rw,.035,.035,.01,'#8a8478',-1.1+(i%5)*.075,1.78-Math.floor(i/5)*.075,.06);
   /** A wall between two rooms, open toward the front, with a curtain drawn aside in the doorway. */
   const between=x=>{
-    for(const [a,b] of [[-d/2,.85],[1.95,d/2]]){box(base,.12,h,b-a,CREAM,x,h/2,(a+b)/2,1,'smooth');box(base,.16,.95,b-a,'#5f9a6c',x,.48,(a+b)/2,3,'ribs');box(base,.18,.08,b-a,WOOD,x,.99,(a+b)/2);}
+    for(const [a,b] of [[-d/2,.85],[1.95,d/2]]){box(base,.12,h,b-a,CREAM,x,h/2,(a+b)/2,1,'smooth');box(base,.16,.95,b-a,WAINSCOT,x,.48,(a+b)/2,3,'ribs');box(base,.18,.08,b-a,WOOD,x,.99,(a+b)/2);}
     box(base,.12,h-2.2,1.1,CREAM,x,(h+2.2)/2,1.4,1,'smooth');for(const z of [.82,1.98])box(base,.18,2.26,.09,WOOD,x,1.13,z);box(base,.18,.09,1.25,WOOD,x,2.24,1.4);
     for(let i=0;i<3;i++)box(base,.04,1.9,.09,i%2?'#f4ece0':'#c8392f',x,1.25,.92+i*.08,1,'smooth');
   };

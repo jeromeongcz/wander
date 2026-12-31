@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {builtInWorlds} from '../app/shared/worlds/world.mjs';
-import {coveredByTown,placesIn,spotFor} from '../app/shared/worlds/spots.mjs';
+import {coveredByTown,placesIn,spotFor,townShot} from '../app/shared/worlds/spots.mjs';
 import {townCamera,townCutouts} from '../app/shared/stick3d/town.mjs';
 import {settingsInput} from '../app/server/creative/schema.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
@@ -43,4 +43,14 @@ test('a story in a town: every shot knows its place, a scene can be moved, appro
   assert.equal((await shot()).town,undefined);
   await f.ok(base+'/artwork-style',{town:''});
   sheet=await f.ok(base);assert.equal(sheet.town,'');assert.equal((await shot()).town,undefined);
+});
+
+test('a town shot knows who walks in, who mends the sink and who rides',()=>{
+  const places=placesIn(builtInWorlds[0].world),a={id:'s1',environment:'Market'},b={id:'s2',environment:'Old wooden house kitchen',narration:'the leaking faucet'},sceneOf=new Map([['1',a],['2',b],['3',a]]);
+  const shots=[{id:'1',title:'Ride',fields:{Objective:'Noel is seen seated in the tricycle; Lia watches.'},stage:{actors:[],objects:[{id:'t',model:'m'}]}},
+    {id:'2',title:'Sink',stage:{actors:[{id:'l',x:3}],actions:[{subject:'n',kind:'fix'}]}},{id:'3',title:'A knock on the door',stage:{actors:[]}}];
+  const town={places},cast=[{id:'l',name:'Lia'},{id:'n',name:'Noel'}],at=i=>townShot(shots,i,sceneOf,town,cast,[{id:'m',name:'Tricycle'}]);
+  assert.deepEqual(at(0).ride,{actor:'n',object:'t'});
+  assert.deepEqual([at(1).at.key,at(1).enter,at(1).arrive,at(1).sink],['old-kitchen',true,['l'],'n']);
+  assert.equal(at(2).at.key,'market');
 });

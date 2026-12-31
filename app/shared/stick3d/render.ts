@@ -39,6 +39,7 @@ function create():State{
   catch{throw new Error('WebGL is unavailable, so the 3D picture cannot be drawn.');}
   renderer.setClearColor(0x000000,0);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
+  renderer.localClippingEnabled=true;
   state={renderer,scene:new THREE.Scene(),key:'',points:null,slots:new Map(),plane:new THREE.PlaneGeometry(1,1)};
   unregister=onRelease(teardown);
   return state;

@@ -5,35 +5,124 @@ import {builtInWorlds} from '../worlds/world.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
 const HAVE={kitchen:/table|chair|stool|plate|chicken|pot\b|stove|sink|fridge|refrigerator|shelf|counter|cabinet|window|rice cooker|lamp/i,living:/sofa|armchair|chair|table|tv\b|television|shelf|fan\b|rug|lamp|window/i,bedroom:/\bbed\b|cabinet|pillow|blanket|desk|stool|lamp|window/i};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);},mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+const roomOf=town=>HAVE[town.at.key.replace('old-','')];
+const DRIVER={fem:false,old:false,child:false,cut:'short',hair:'#2b2233',skin:'#a56a45',build:1,top:'tee',topColor:'#7a7f92',long:false,lower:'trousers',lowerColor:'#474b55',shoe:'#4a4048',pattern:null,glasses:false,mole:false,beard:false,moustache:true};
+/** Where the sink is from a kitchen's spot, and where someone mending it stands. */
+const SINK=[.55,1,-1.33],AT_SINK=[1.05,-.85];
 
-/** The flat room lifts hands over its own table. That suits what belongs on a table; somebody with something brought in stands as on open ground. */
+/**
+ * The shot as it is acted in the town. The flat room lifts hands over its own table: that suits what belongs on a table, while
+ * somebody with something brought in stands as on open ground. Whoever comes in from elsewhere walks in from the door.
+ */
 export function townStick(stick){
-  const have=stick.town?.at.half&&HAVE[stick.town.at.key],names=new Map((stick.designs.models??[]).map(m=>[m.id,m.name??'']));
-  if(!have||!(stick.stage.props??[]).some(p=>!have.test(names.get(p.model)??'')))return stick;
-  return {...stick,stage:{...stick.stage,environment:'village',place:undefined,matchView:undefined}};
+  let {designs}=stick;
+  const {town}=stick;if(!town?.at.half&&!town?.ride)return stick;
+  const have=town.at.half&&roomOf(town),names=new Map((stick.designs.models??[]).map(m=>[m.id,m.name??'']));
+  let stage=stick.stage;
+  if(town.ride){
+    const {actor,object}=town.ride,thing=stage.objects.find(o=>o.id===object),rider={id:actor,x:thing.x,depth:thing.depth,riding:object};
+    // Our character is the passenger. A vehicle that moves has a driver in front.
+    const moves=(stage.actions??[]).some(q=>q.subject===object&&q.kind==='drive'),driver={...rider,id:'driver',color:'#888888',face:1,scale:1};
+    if(moves)designs={...designs,people:{...designs.people,driver:DRIVER}};
+    stage={...stage,actors:[...stage.actors.filter(a=>a.id!==actor),{face:1,scale:1,color:'#888888',...stage.actors.find(a=>a.id===actor),...rider},...(moves?[driver]:[])],objects:stage.objects.map(o=>o===thing?{...o,riders:[{actor,seat:1},...(moves?[{actor:'driver',seat:0}]:[])]}:o),actions:(stage.actions??[]).filter(q=>q.subject!==actor||!['walk','sit'].includes(q.kind))};
+  }
+  if(town.arrive?.length)stage={...stage,actors:stage.actors.map(a=>town.arrive.includes(a.id)?{...a,x:4.5}:a),
+    actions:[...(stage.actions??[]),...stage.actors.filter(a=>town.arrive.includes(a.id)).map(a=>({subject:a.id,kind:'walk',start:0,duration:2.2,targetX:2.2}))]};
+  // In a room, only somebody walking leaves it: whoever is placed off to a side and stays there is drawn in.
+  const {half}=town.at,walks=new Set((stage.actions??[]).filter(q=>q.kind==='walk').map(q=>q.subject));
+  const out=a=>half&&!walks.has(a.id)&&!a.riding&&(a.x>half||a.x<-half);
+  if(stage.actors?.some(out))stage={...stage,actors:stage.actors.map(a=>out(a)?{...a,x:Math.sign(a.x)*half}:a)};
+  if(have&&(stage.props??[]).some(p=>!have.test(names.get(p.model)??'')))stage={...stage,environment:'village',place:undefined,matchView:undefined};
+  return stage===stick.stage?stick:{...stick,stage,designs};
 }
-/** Where someone planned at `[x,y,z]` stands: indoors the stage is drawn in to fit the room. */
-export function townStand(town,position,streetZ){
-  const {half}=town.at,[x,y,z]=position;
-  return half?[clamp(x>0?x:x*.75,-half,half),y,streetZ+clamp((z-streetZ)*.45,-.85,0)]:position;
+/**
+ * Where someone planned at `[x,y,z]` stands. Indoors the stage is drawn in to fit the room, and whoever walks off it
+ * goes to the doorway on that side, never into a wall.
+ */
+export function townStand(town,position,streetZ,id){
+  const {half,doors,key}=town.at,[x,y,z]=position;
+  if(id&&id===town.sink)return [AT_SINK[0],y,streetZ+AT_SINK[1]];
+  if(!half)return position;
+  // While the sink is mended everybody else keeps to the other side of it.
+  const wide=town.sink?Math.min(x*.75,-.5):x>0?x:x*.75,near=[clamp(wide,-half,half),y,streetZ+clamp((z-streetZ)*.45,-.85,0)],door=doors?.[wide>0?1:0],beyond=Math.abs(wide)-half*.8;
+  if(!door||beyond<=0)return near;
+  // Never nearer the camera than where they were, or they would stand in its way.
+  return mix([Math.sign(wide)*half*.8,y,near[2]],[door[0],y,Math.min(near[2],streetZ+door[1])],clamp(beyond/(half*.7),0,1));
 }
 /** The shot's cut-outs, standing in the town. */
 export function townCutouts(town,cutouts,designs,stage,streetZ){
-  const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&HAVE[town.at.key];
+  const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
-  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))))).map(c=>({...c,position:townStand(town,c.position,streetZ)}));
+  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))))).map(c=>({...c,position:townStand(town,c.position,streetZ,c.of??c.id)}));
 }
 /** A camera that would step back through the front wall stays inside it, with a wider lens that shows as much. */
-export function townCamera(town,cam,streetZ){
+function held(town,cam,streetZ){
   const {front}=town.at;if(!front)return cam;
   const max=streetZ+front,[px,py,pz]=cam.position,[tx,ty,tz]=cam.target;
   if(pz<=max||tz>=max)return {...cam,position:[px,Math.min(py,2.7),pz]};
   const k=(max-tz)/(pz-tz),position=[tx+(px-tx)*k,Math.min(ty+(py-ty)*k,2.7),max],fov=Math.min(100,2*Math.atan(Math.tan(cam.fov*Math.PI/360)/k)*180/Math.PI);
   return {...cam,position,fov};
 }
+const FEELING=['cry','surprised','sad','angry','worried','confused'];
+/**
+ * The camera of a shot in the town: the shot's own, kept indoors, and then the tricks that hold a watcher's eye. It follows a
+ * vehicle that drives, closes in on the sink being mended or on a face as a feeling lands, drifts across a still shot, creeps
+ * closer all along, and on reaching a new place flies there, indoors through the front window.
+ * `actors` are where people stand in the town, `vehicle` where something that drives is now.
+ */
+export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0,vehicle}={}){
+  let {position,target,fov}=cam;
+  // In a room the lens stays on the people: the flat picture may have been aimed beside them.
+  if(town.at.half&&actors.length){const xs=actors.map(a=>a.x),shift=clamp(target[0],Math.min(...xs),Math.max(...xs))-target[0];position=[position[0]+shift,position[1],position[2]];target=[target[0]+shift,target[1],target[2]];}
+  const closer=(at,k)=>{position=mix(target,position,k);if(at){const move=at.map((v,i)=>v-target[i]);target=at;position=position.map((v,i)=>v+move[i]);}};
+  if(vehicle){target=[vehicle[0],1.1,vehicle[2]];position=[vehicle[0]-1.6,2.4,vehicle[2]+7];fov=46;}
+  else if(town.sink){const k=ease((time-.4)/1.4);target=mix(target,[SINK[0]+.2,SINK[1]+.15,streetZ+SINK[2]],k);position=mix(position,[SINK[0],2.05,streetZ+1.9],k);fov+=(42-fov)*k;}
+  else{
+    // A still picture swings gently, so the room shows its depth.
+    if(['static','pan'].includes(stage.camera)){const a=.16*(time/seconds-.5),dx=position[0]-target[0],dz=position[2]-target[2];position=[target[0]+dx*Math.cos(a)+dz*Math.sin(a),position[1],target[2]+dz*Math.cos(a)-dx*Math.sin(a)];}
+    closer(null,1-.09*ease(time/seconds));
+    const felt=(stage.actions??[]).filter(q=>FEELING.includes(q.kind)&&actors.some(a=>a.id===q.subject)).sort((p,q)=>FEELING.indexOf(p.kind)-FEELING.indexOf(q.kind))[0];
+    if(felt){
+      // Snaps in on the face, and lets go gently.
+      const from=Math.min(felt.start+.4,Math.max(0,seconds-2)),k=ease((time-from)/.18)*(1-ease((time-from-1.9)/.6)),who=actors.find(a=>a.id===felt.subject);
+      if(k>0){const face=[who.x,1.45,who.z],to=mix(target,face,k),move=to.map((v,i)=>v-target[i]);position=position.map((v,i)=>v+move[i]);target=to;closer(null,1-.3*k);}
+    }
+  }
+  // Held inside the front wall last, after every move toward the people.
+  ({position,target,fov}=held(town,{position,target,fov},streetZ));
+  if(town.enter&&time<2.6){
+    const {window,front}=town.at,end={position,target,fov};
+    if(window){
+      // From above the yard, down to the window, through it, and on to where the shot begins.
+      const [wx,wy]=window,wall=streetZ+front+.25,outside=[wx,wy+.35,wall+3.6],inside=[wx,wy,wall-.5],down=ease(time/1.5),through=ease((time-1.3)/.7),settle=ease((time-1.9)/.7);
+      position=mix(mix(mix([wx+5,9,wall+16],outside,down),inside,through),end.position,settle);
+      target=mix([wx,1.2,streetZ-.5],end.target,settle);fov=46+(end.fov-46)*through;
+    }else{const k=ease(time/2);position=mix([end.position[0]+2,end.position[1]+9,end.position[2]+10],end.position,k);}
+  }
+  return {...cam,position,target,fov};
+}
+/** Water drips from the tap until it has been mended. */
+export function dripFor(town,seconds,streetZ){
+  if(!town.sink)return null;
+  return {key:'drip',count:3,color:'#9fd8ff',size:.07,positions:(t,out)=>{for(let i=0;i<3;i++)out.set(t<seconds*.6?[SINK[0],1.02-((t*1.4+i/3)%1)*.24,streetZ+SINK[2]]:[0,-99,0],i*3);}};
+}
+const RIDES=/tricycle|jeep|bus|van|car\b|motor|bike|bicycle/i;
+/** Where the thing that drives in this shot is now, if one does. */
+export function vehicleOf(stage,cutouts){
+  const i=(stage.objects??[]).findIndex(o=>(stage.actions??[]).some(a=>a.subject===o.id&&a.kind==='drive'));if(i<0)return null;
+  return cutouts.find(c=>c.id===stage.objects[i].id)?.position??null;
+}
 const built=new Map();
+/** Outdoors, whatever of the town would stand in front of the people is cut away: a post, a wall, a tree, a stall. */
+function clearView(group,town,streetZ){
+  // A kitchen keeps its table in front; a sala and a bedroom have theirs cleared too, inside the front wall.
+  const {half,front,key}=town.at,sala=half&&!key.endsWith('kitchen'),wide=sala?3:half?0:3.5,[left,right,low,high,near,far]=group.userData.clear;
+  left.constant=-wide;right.constant=-wide;low.constant=.12;near.constant=sala?streetZ-.9:key==='terminal'?streetZ-3:streetZ-1;far.constant=-(streetZ+(sala?front:16));
+  // A porch keeps its roof.
+  high.constant=sala?-2.4:key.endsWith('porch')?-2.6:-7;
+}
 /** The town around a spot, moved so that the spot is where the stage's middle is. Each town is built once for each time of day. */
 export function townSet(town,time,streetZ){
   const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
@@ -44,8 +133,12 @@ export function townSet(town,time,streetZ){
     group=new THREE.Group();
     // shortcut: a saved town's drawn buildings stay plain in videos; hand their drawings over when somebody films such a town.
     const made=buildWorld(group,{...world,time:hour},{}),low=new THREE.PerspectiveCamera();low.position.set(0,2,0);made.openFor(low,new THREE.Vector3());
+    const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
+    group.userData.clear=planes;
+    group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
     built.set(key,group);
   }
   group.position.set(-town.at.x,-town.at.y,streetZ-town.at.z);
+  clearView(group,town,streetZ);
   return group;
 }
