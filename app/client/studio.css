@@ -3563,8 +3563,6 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .voice-generator-cue small{margin-top:3px;color:var(--muted)}
 .voice-generator-pending{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
 .scene-editor-panel .voice-generator-card>.narrator-card{margin:0;padding:14px;background:var(--surface)}
-
-
 /* Review and Approval batch selection */
 .repair-toolbar-actions,.batch-repair-actions,.scene-batch-action{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .repair-toolbar-actions{justify-content:flex-start}
@@ -3624,8 +3622,6 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .approval-popup{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--fg)}
 .approval-popup h3{margin:0;padding-right:44px}
 .approval-popup .approval-close{position:absolute;top:8px;right:8px;width:44px;min-height:44px;padding:0;font-size:22px}
-
-
 /* One layout for every step bar, on phone and computer: heading, status, then the buttons with the main action last and widest. */
 .plan-bar{
   display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
@@ -3801,5 +3797,5 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .world-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.world-pick{display:grid;grid-template-rows:1fr auto;gap:6px}
 .world-pick .sample-tile{position:relative;border-radius:12px}.world-pick .sample-cover img{transition:transform .25s}.world-pick .sample-tile:hover img{transform:scale(1.06)}
 .world-pick .sample-name{font-size:12.5px;padding:7px}.world-check{position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:11px;font-weight:700}
-.brief-card label.concept-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}.concept-toggle>span{display:grid;gap:3px}.concept-toggle input{flex:none}
+
 .world-spots{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px}.world-spots button{flex:none}

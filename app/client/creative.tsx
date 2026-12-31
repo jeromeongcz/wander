@@ -973,8 +973,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <WorldPicker chosen={config.town} onPick={id=>{patch('town',id);if(!config.world3d)patch('world3d',defaultWorld);}}/>
             {!config.town&&<p className="muted">No world chosen: each scene gets its own setting.</p>}
           </div>
-          <label className="concept-section concept-toggle"><span><strong>Plan the story first</strong><small>Secrets, clues and turns are checked before the script is written. Uses two or three more AI requests.</small></span>
-            <input type="checkbox" role="switch" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/></label>
+          <div className="concept-block">
+            <label className={'chip-toggle'+(config.storyPlan===true?' on':'')}><input type="checkbox" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/> Plan the story first</label>
+            <p className="concept-about">Secrets, clues and turns are checked before the script is written. Uses two or three more AI requests.</p>
+          </div>
         </fieldset>
         </div>
         <div className="brief-column">
