@@ -16,6 +16,14 @@ export function spotsOf(world){
     const p=world.items.find(i=>i.type==='place'&&i.name===name);if(!p)continue;const far=recipeFor(name).w*1.5+5;
     spots[label]=[V(p.x+Math.sin(p.turn??0)*far+3,far*.55,p.z+Math.cos(p.turn??0)*far),V(p.x,2,p.z)];
   }
+  // A town with public buildings is shown from the south, like its map, with a view of each place.
+  const civic=kind=>world.items.find(i=>i.type==='civic'&&i.kind===kind);
+  if(civic('church')){
+    spots['Whole town']=[V(2,96,88),V(0,0,-58)];spots['Top view']=[V(0,230,-52),V(0,0,-58)];
+    for(const [label,kind,back,high] of [['Plaza','gazebo',30,17],['Church','church',24,11],['Market','market',22,11],['School','school',36,22],['Terminal','terminal',24,12],['Cemetery','cemetery',20,13],['River','bridge',30,14],['Province','hut',34,22],['Lookout','lookout',34,18]]){
+      const p=civic(kind);if(p)spots[label]=[V(p.x+4,high,p.z+back),V(p.x,2,p.z)];
+    }
+  }
   if(stalls.length){const x=stalls.reduce((a,s)=>a+s.x,0)/stalls.length,z=Math.max(...stalls.map(s=>s.z));spots.Market=[V(x-.5,3.4,z+8),V(x,1.2,z-1.5)];}
   return spots;
 }
@@ -24,8 +32,8 @@ export function openWorld(element,world,{tick,designs}={}){
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.domElement.style.display='block';element.prepend(renderer.domElement);
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,500),controls=new OrbitControls(camera,renderer.domElement);
-  controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=130;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.3,1200),controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=320;
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
   const built=buildWorld(scene,world,designs),spots=spotsOf(world);

@@ -1,3 +1,9 @@
+## 2026-12-31: Bayan ng San Isidro (on `feature/world-sample`, not merged)
+
+- A second world that comes with WanderHub, laid out after the person's own map and listed first: river, creek, two bridges, national road, plaza with gazebo and flag, church, market, barangay and municipal halls, cemetery, health center, police, fire station, school and playground, terminal, bus stop, waiting shed, gas station, about 125 houses, and the province side with huts, chapel, farms, rice fields, lookout and mountains. All stories are meant to share it.
+- Buildings and vehicles are simple solid shapes drawn by the app; only the story's house has an inside. Parts that never move are joined by material so the town draws fast.
+- Checked in the desktop browser and at phone size; speed on a real phone is not checked. Videos still cannot use a world.
+
 ## 2026-12-31: The town (on `feature/world-sample`, not merged)
 
 - The world that comes with WanderHub is now one town built from the outside drawings saved in Assets (16 buildings and the story's house) and the app's jeepney, tricycle and motorcycle, with streets, a plaza, rice fields and a cemetery. All stories are meant to share it.

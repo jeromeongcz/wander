@@ -1,5 +1,7 @@
 /** Builds the 3D scene of a world. Every building is solid on all sides; an inside is built only where the world asks for one. */
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {civics,footprints} from './civic.mjs';
 import {boundsOf,partsOf,textureOf} from './designs.mjs';
 import {bodyOf,recipeFor,startsAny,vehicles} from './places.mjs';
 
@@ -9,6 +11,9 @@ const skies={night:{top:'#081246',low:'#6f96d4',hills:'#132463',hemi:['#a8c0ff',
 
 /** `designs` are the views of saved places, by name; a building without its design is plain. */
 export function buildWorld(scene,world,designs={}){
+  // How far the world reaches, so the sky, the light and the grass fit it.
+  const span=world.items.reduce((a,i)=>({x1:Math.min(a.x1,i.x),x2:Math.max(a.x2,i.x),z1:Math.min(a.z1,i.z),z2:Math.max(a.z2,i.z)}),{x1:-20,x2:20,z1:-30,z2:12});
+  const middle={x:(span.x1+span.x2)/2,z:(span.z1+span.z2)/2},reach=Math.max(span.x2-span.x1,span.z2-span.z1)/2+12;
   let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
   const maps=new Map(),materials=new Map(),sky=skies[world.time]??skies.night,pick=list=>list[Math.floor(rnd()*list.length)];
   /** A blotchy hand-painted surface; `lines` adds boards or roof ribs. */
@@ -16,8 +21,8 @@ export function buildWorld(scene,world,designs={}){
     const key=[color,repeat,lines].join('|');if(maps.has(key))return maps.get(key);
     const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
     x.fillStyle=color;x.fillRect(0,0,256,256);
-    for(let i=0;i<1100;i++){x.fillStyle=rnd()<.5?'rgba(255,255,255,.06)':'rgba(0,0,0,.07)';x.beginPath();x.ellipse(rnd()*256,rnd()*256,2+rnd()*16,1+rnd()*9,rnd()*3,0,7);x.fill();}
-    if(lines){const across=lines==='boards';for(let i=0;i<256;i+=across?32:22){x.fillStyle='rgba(0,0,0,.24)';x.fillRect(across?0:i,across?i:0,across?256:3,across?3:256);x.fillStyle='rgba(255,255,255,.14)';x.fillRect(across?0:i+4,across?i+4:0,across?256:3,across?2:256);}}
+    for(let i=0;i<(lines==='smooth'?0:1100);i++){x.fillStyle=rnd()<.5?'rgba(255,255,255,.06)':'rgba(0,0,0,.07)';x.beginPath();x.ellipse(rnd()*256,rnd()*256,2+rnd()*16,1+rnd()*9,rnd()*3,0,7);x.fill();}
+    if(lines&&lines!=='smooth'){const across=lines==='boards';for(let i=0;i<256;i+=across?32:22){x.fillStyle='rgba(0,0,0,.24)';x.fillRect(across?0:i,across?i:0,across?256:3,across?3:256);x.fillStyle='rgba(255,255,255,.14)';x.fillRect(across?0:i+4,across?i+4:0,across?256:3,across?2:256);}}
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);maps.set(key,t);return t;
   }
   const paint=(color,repeat=1,lines='')=>{const key=[color,repeat,lines].join('|');if(!materials.has(key))materials.set(key,new THREE.MeshLambertMaterial({map:texture(color,repeat,lines),side:THREE.DoubleSide}));return materials.get(key);};
@@ -190,7 +195,17 @@ export function buildWorld(scene,world,designs={}){
     const g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);const w=it.w??5;
     for(let x=-w/2;x<=w/2;x+=.28)tube(g,.045,.05,.9+rnd()*.08,'#a8823f',x,.45,0,6);for(const y of [.28,.68])box(g,w,.06,.05,'#7a5a2a',0,y,.05);
   }
-  const road=it=>{flat(scene,(it.w??3)+.5,(it.d??10)+.5,paint('#6f6250',8),it.x,.006+it.z*.00001,it.z);flat(scene,it.w??3,it.d??10,paint('#b0a084',6),it.x,.014+it.z*.00001,it.z);};
+  const road=it=>{const [edge,top]=it.dirt?['#8a6a42','#b89060']:['#8d8a80','#77787e'],long=(it.w??3)>(it.d??10);
+    flat(scene,(it.w??3)+.5,(it.d??10)+.5,paint(edge,8),it.x,.006+it.z*.00001,it.z);flat(scene,it.w??3,it.d??10,paint(top,6),it.x,.014+it.z*.00001+(long?.002:0),it.z);
+    // A broken line down the middle of a wide road.
+    if(!it.dirt&&Math.min(it.w??3,it.d??10)>4)for(let a=-(long?it.w:it.d)/2+2;a<(long?it.w:it.d)/2-1;a+=3.2)flat(scene,long?1.4:.14,long?.14:1.4,lit('#e8e4c8'),it.x+(long?a:0),.03,it.z+(long?0:a));};
+  const water=it=>{const w=it.w??20,d=it.d??8,across=w>d;flat(scene,w+(across?0:1.6),d+(across?2.4:0),paint('#9a8a5a',12),it.x,.02,it.z);flat(scene,w,d,paint('#3a7fb0',10),it.x,.045,it.z);
+    for(let i=0;i<w*d/14;i++){const x=it.x+(rnd()-.5)*(w-1),z=it.z+(rnd()-.5)*(d-.6);flat(scene,across?.6+rnd():.2,across?.08:.6+rnd(),lit('#bfe4f4'),x,.055,z);}
+    for(let i=0;i<(across?w:d)/2.4;i++)for(const s of [-1,1]){const a=(rnd()-.5)*(across?w:d),e=(across?d:w)/2+rnd()*.6;const m=add(scene,new THREE.DodecahedronGeometry(.15+rnd()*.45),paint('#8d8a86'),it.x+(across?a:s*e),.1,it.z+(across?s*e:a));m.rotation.set(rnd()*3,rnd()*3,0);}};
+  function tree(it){
+    const s=.75+rnd()*.6;tube(scene,.11*s,.18*s,1.6*s,'#6b4a2a',it.x,.8*s,it.z,6);
+    for(let i=0;i<4;i++)ball(scene,(.65+rnd()*.35)*s,pick(['#3f8a3a','#2f7238','#52963e']),it.x+(rnd()-.5)*1.1*s,(1.9+rnd()*.7)*s,it.z+(rnd()-.5)*1.1*s,7);
+  }
 
   /** A building from its saved drawing: the drawing stands as its front, with solid walls and a roof behind it. */
   function place(it){
@@ -232,13 +247,15 @@ export function buildWorld(scene,world,designs={}){
   }
   /** A rice field: rows of young rice. */
   function field(it){
-    const w=it.w??20,d=it.d??20;flat(scene,w,d,paint('#7d8a3a',Math.round(w/5)),it.x,.02,it.z);
+    const w=it.w??20,d=it.d??20;flat(scene,w,d,paint(it.paddy?'#7fa0a8':it.crop?'#8a6a42':it.grass?'#5f9a3a':'#7d8a3a',Math.max(1,Math.round(w/5))),it.x,.02,it.z);
+    if(it.paddy)for(const s of [-1,1]){box(scene,w,.18,.3,'#7a8a42',it.x,.09,it.z+s*d/2);box(scene,.3,.18,d,'#7a8a42',it.x+s*w/2,.09,it.z);}
+    if(it.grass)return;
     const cols=Math.max(1,Math.floor(w/.8)),count=Math.min(2600,Math.floor(w*d*1.6)),rows=Math.ceil(count/cols),rice=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.5,4),paint('#a8a840'),count),m=new THREE.Object3D();
     for(let i=0;i<count;i++){m.position.set(it.x-w/2+.4+(i%cols)*.8,.25,it.z-d/2+.4+Math.floor(i/cols)*(d-.8)/rows);m.scale.setScalar(.7+rnd()*.6);m.updateMatrix();rice.setMatrixAt(i,m.matrix);}
     scene.add(rice);
   }
   function plaza(it){
-    const w=it.w??8;flat(scene,w,it.d??8,paint('#b8ab90',5),it.x,.03,it.z);box(scene,2,.5,2,'#cfcac0',it.x,.25,it.z);box(scene,.9,1.6,.9,'#cfcac0',it.x,1.3,it.z);ball(scene,.4,'#8a8d92',it.x,2.5,it.z);
+    const w=it.w??8;flat(scene,w,it.d??8,paint('#c8b496',8),it.x,.03,it.z);if(it.bare)return;box(scene,2,.5,2,'#cfcac0',it.x,.25,it.z);box(scene,.9,1.6,.9,'#cfcac0',it.x,1.3,it.z);ball(scene,.4,'#8a8d92',it.x,2.5,it.z);
     for(const s of [-1,1])for(const z of [-1,1]){box(scene,1.4,.1,.5,'#6b3f1f',it.x+s*w*.3,.45,it.z+z*3);box(scene,1.4,.45,.1,'#5a3418',it.x+s*w*.3,.22,it.z+z*3);}
   }
   // Sky, ground, far hills and the things that fill the empty ground.
@@ -247,28 +264,49 @@ export function buildWorld(scene,world,designs={}){
   if(sky.stars)for(let i=0;i<500;i++){s.fillStyle=`rgba(255,255,255,${.3+rnd()*.6})`;s.fillRect(rnd()*1024,rnd()*220,1.5,1.5);}
   for(let i=0;i<26;i++){s.fillStyle=`rgba(255,255,255,${.04+rnd()*.07})`;s.beginPath();s.ellipse(rnd()*1024,90+rnd()*150,40+rnd()*90,5+rnd()*9,0,0,7);s.fill();}
   const dome=new THREE.CanvasTexture(c);dome.colorSpace=THREE.SRGBColorSpace;
-  add(scene,new THREE.SphereGeometry(190,32,16),new THREE.MeshBasicMaterial({map:dome,side:THREE.BackSide,fog:false}),0,0,0).castShadow=false;
-  scene.fog=new THREE.Fog(sky.low,110,290);
-  if(night)add(scene,new THREE.SphereGeometry(2.2,20,14),new THREE.MeshBasicMaterial({color:'#fff6d8',fog:false}),-60,70,-140);
-  flat(scene,400,400,paint('#8a7d5c',90),0,0,0);
-  for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=125+rnd()*25,m=add(scene,new THREE.SphereGeometry(18+rnd()*15,9,5,0,Math.PI*2,0,Math.PI/2),lit(sky.hills),Math.cos(a)*r,-.5,Math.sin(a)*r);m.scale.y=.25+rnd()*.2;m.castShadow=false;}
-  const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road,place,vehicle,field,plaza};
+  add(scene,new THREE.SphereGeometry(Math.max(190,reach*4),32,16),new THREE.MeshBasicMaterial({map:dome,side:THREE.BackSide,fog:false}),0,0,0).castShadow=false;
+  scene.fog=new THREE.Fog(sky.low,reach*2.2,reach*5.5);
+  if(night)add(scene,new THREE.SphereGeometry(2.2,20,14),new THREE.MeshBasicMaterial({color:'#fff6d8',fog:false}),middle.x-reach,reach*1.1,middle.z-reach*2.2);
+  flat(scene,reach*9,reach*9,paint(reach>60?'#6f8a48':'#8a7d5c',Math.round(reach*1.8)),middle.x,0,middle.z);
+  // A big world is ringed by two ridges of wooded mountains, rough and shaded; a small one by plain hills.
+  if(reach>60)for(const [count,far,high,color] of [[34,1.75,13,'#4f7f3a'],[28,2.35,30,'#46705a']])for(let i=0;i<count;i++){
+    const a=i/count*Math.PI*2+rnd()*.12,r=reach*far+rnd()*18,size=reach*(.2+rnd()*.16),g=new THREE.SphereGeometry(size,16,8,0,Math.PI*2,0,Math.PI/2),p=g.attributes.position;
+    for(let v=0;v<p.count;v++){const x=p.getX(v),y=p.getY(v),z=p.getZ(v),k=1+Math.sin(x*.31+i)*.12+Math.sin(z*.27-i)*.12+Math.sin((x+z)*.7)*.05;p.setXYZ(v,x*k,y*k*(high/size)*(.7+(i*7%5)*.15),z*k);}
+    g.computeVertexNormals();add(scene,g,paint(color,9),middle.x+Math.cos(a)*r,-.5,middle.z+Math.sin(a)*r).castShadow=false;
+  }
+  else for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=Math.max(125,reach*2.1)+rnd()*25,m=add(scene,new THREE.SphereGeometry(18+rnd()*15,9,5,0,Math.PI*2,0,Math.PI/2),lit(reach>60?pick(['#3f6a3a','#4a7a44','#355c40']):sky.hills),middle.x+Math.cos(a)*r,-.5,middle.z+Math.sin(a)*r);m.scale.y=.25+rnd()*.2;m.castShadow=false;}
+  const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road,place,vehicle,field,plaza,water,tree};
+  const town=civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,glass,dim});make.civic=town.civic;make.ride=town.ride;
   for(const it of world.items)make[it.type](it);
   // Grass tufts, kept off roads and buildings.
   // Grass stays off roads, buildings and everything else with a floor of its own.
   const taken=world.items.flatMap(it=>{
     if(it.type==='place'){const r=recipeFor(it.name),across=Math.abs(Math.sin(it.turn??0))>.7;return [{x:it.x,z:it.z,w:(across?r.d:r.w)+1,d:(across?r.w:r.d)+1}];}
-    return ['road','house','store','plaza','field'].includes(it.type)?[{x:it.x,z:it.z,w:it.w??4,d:it.d??3.4}]:[];
+    if(it.type==='civic'){const [w,d]=footprints[it.kind]??[4,4];return [{x:it.x,z:it.z,w:it.w??w,d:it.d??d}];}
+    return ['road','house','store','plaza','field','water'].includes(it.type)?[{x:it.x,z:it.z,w:it.w??4,d:it.d??3.4}]:[];
   });
   const clear=(x,z)=>taken.every(t=>Math.abs(x-t.x)>t.w/2+.4||Math.abs(z-t.z)>t.d/2+.4);
   const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.07,.3,4),paint('#4f7a3a'),3000),m=new THREE.Object3D();let n=0;
-  for(let i=0;i<1600&&n<2997;i++){const x=rnd()*84-42,z=rnd()*76-48;if(!clear(x,z))continue;for(let k=0;k<3&&n<3000;k++){m.position.set(x+rnd()*.3-.15,.11,z+rnd()*.3-.15);m.rotation.set(rnd()*.4-.2,0,rnd()*.4-.2);m.scale.setScalar(.6+rnd()*.8);m.updateMatrix();tuft.setMatrixAt(n++,m.matrix);}}
+  for(let i=0;i<2400&&n<2997;i++){const x=span.x1+rnd()*(span.x2-span.x1),z=span.z1+rnd()*(span.z2-span.z1);if(!clear(x,z))continue;for(let k=0;k<3&&n<3000;k++){m.position.set(x+rnd()*.3-.15,.11,z+rnd()*.3-.15);m.rotation.set(rnd()*.4-.2,0,rnd()*.4-.2);m.scale.setScalar(.6+rnd()*.8);m.updateMatrix();tuft.setMatrixAt(n++,m.matrix);}}
   tuft.count=n;tuft.receiveShadow=true;scene.add(tuft);
 
   scene.add(new THREE.HemisphereLight(...sky.hemi));
-  const sun=new THREE.DirectionalLight(...sky.sun);sun.position.set(22,36,26);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
-  Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,far:140});scene.add(sun);
+  const sun=new THREE.DirectionalLight(...sky.sun);sun.position.set(middle.x+reach*.5,reach*.9,middle.z+reach*.6);sun.target.position.set(middle.x,0,middle.z);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
+  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,far:reach*3});scene.add(sun);
 
+  // Everything that never moves or hides is joined by material: a town of thousands of parts then draws in a few passes.
+  {
+    scene.updateMatrixWorld(true);
+    const kept=new Set(homes.flatMap(h=>[...h.hide,...h.overhead])),stays=o=>{for(;o;o=o.parent)if(kept.has(o))return true;return false;},groups=new Map();
+    scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.customDepthMaterial||stays(o))return;const key=o.material.uuid+o.castShadow+o.receiveShadow;(groups.get(key)??groups.set(key,[]).get(key)).push(o);});
+    for(const meshes of groups.values()){
+      if(meshes.length<2)continue;
+      const parts=meshes.map(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();if(!g.attributes.normal)g.computeVertexNormals();if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));g.applyMatrix4(m.matrixWorld);for(const name of Object.keys(g.attributes))if(!['position','normal','uv'].includes(name))g.deleteAttribute(name);g.clearGroups();return g;});
+      const joined=mergeGeometries(parts);for(const g of parts)g.dispose();if(!joined)continue;
+      const one=new THREE.Mesh(joined,meshes[0].material);one.castShadow=meshes[0].castShadow;one.receiveShadow=meshes[0].receiveShadow;
+      for(const m of meshes){m.geometry.dispose();m.removeFromParent();}scene.add(one);
+    }
+  }
   const local=new THREE.Vector3();
   return {
     /** Opens a house the camera looks into, from its front or from above. */

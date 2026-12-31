@@ -9,7 +9,7 @@ type Choices={places:Choice[];vehicles:Choice[]};
 type Item={designs?:Record<string,unknown>;id:string;builtIn:boolean;world:{name:string;time:string;items:{type:string;inside?:string}[]}};
 const about=({items,time}:Item['world'])=>{
   const count=(type:string,word:string)=>{const n=items.filter(i=>i.type===type).length;return n?n+' '+word+(n>1?'s':''):'';};
-  return [count('place','building'),count('vehicle','vehicle'),count('house','house'),count('store','store'),count('stall','market stall'),time].filter(Boolean).join(' · ');
+  return [count('civic','public building'),count('place','building'),count('vehicle','vehicle'),count('ride','vehicle'),count('house','house'),count('store','store'),count('stall','market stall'),time].filter(Boolean).join(' · ');
 };
 
 function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
@@ -54,7 +54,7 @@ export function Worlds(){
   const change=(label:string,path:string,body?:unknown,method?:string)=>void act(label,async()=>{await request(path,body,method);await load();});
   return <section className="panel" aria-label="Story worlds">
     <div className="line"><h2>Story worlds</h2><small>{items?.length??0} saved</small></div>
-    <p className="muted">A world is a whole town in 3D, built from the places saved in Assets. “The town” is the one all stories will share; you can also make your own. Videos cannot use a world yet.</p>
+    <p className="muted">A world is a whole town in 3D, built from the places saved in Assets. “Bayan ng San Isidro” is the one all stories will share; you can also make your own. Videos cannot use a world yet.</p>
     <button type="button" disabled={!!busy} onClick={()=>void act('Reading Assets',async()=>setChoices(await request<Choices>('/worlds/choices')))}>New world</button>
     {busy&&<p role="status">{busy}…</p>}{error&&<p className="message" role="alert">{error}</p>}
     <div className="cards">{items?.map(item=><article className="library-card" key={item.id}>
