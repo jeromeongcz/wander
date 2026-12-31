@@ -77,8 +77,10 @@ export function makeScene(view,home,{onPlay,onStop}){
   function stop(){if(!group.visible)return;quiet();held=null;group.visible=false;caption.textContent='';onStop();}
   function open(){group.visible=true;view.still();onPlay();}
   async function play(){
+    // shortcut: an iPhone on silent still mutes this; audioSession is Safari's way past it, where it exists.
+    if(navigator.audioSession)navigator.audioSession.type='playback';
     sound??=new AudioContext();await sound.resume();
-    buffers??=new Map(await Promise.all(Object.entries(data.files).map(async([id,url])=>[id,await sound.decodeAudioData(await(await fetch(url)).arrayBuffer())])));
+    buffers??=new Map(await Promise.all(Object.entries(data.files).map(async([id,url])=>[id,await sound.decodeAudioData(Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer)])));
     quiet();open();held=null;started=sound.currentTime+.15;
     for(const shot of data.shots)for(const a of shot.audio){
       const node=sound.createBufferSource(),gain=sound.createGain();node.buffer=buffers.get(a.src);gain.gain.value=a.gain??1;node.connect(gain).connect(sound.destination);
