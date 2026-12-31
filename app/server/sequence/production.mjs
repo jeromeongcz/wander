@@ -446,7 +446,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   };
   /** For the page: where each scene is played, chosen or taken from its setting. */
   const townSheet=loaded=>{
-    const town=townOf(loaded);if(!town)return {town:'',townScenes:[],townPlaces:[]};
+    const town=townOf(loaded);if(!town)return {town:loaded.config.town??'',...(loaded.config.town?{townProblem:'The story’s saved town is missing. Choose another world before previewing or exporting.'}:{}),townScenes:[],townPlaces:[]};
     return {town:town.id,townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:spotFor(s.environment,town.places),chosen:town.spots[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{

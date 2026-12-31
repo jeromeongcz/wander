@@ -1,3 +1,11 @@
+## 2026-12-31: Main review fixes — request budgets, usage and saved worlds
+
+- On `fix/main-review-budget-worlds-usage`: story planning, its optional improvement, script writing and viewer reading each consume one request before provider dispatch. The Autopilot estimate includes the extra requests; reaching the agreed budget stops the run without sending another request.
+- Creative jobs persist aggregate reported usage with each response receipt, including partial and failed jobs. Missing token fields remain unknown; individual receipts retain their own reported metadata. An ordinary optional-reader failure still saves the script.
+- A world used by a saved story cannot be deleted. An already-missing saved town blocks preview/export with an explicit error, while Scene Production stays available to choose a replacement.
+- Checked: 37/37 affected integration tests and 56/56 accounting/staged-planning/world tests passed (the groups overlap), plus the existing story-plan, continuity, follow and sweep tests. TypeScript and whitespace checks passed. All provider responses used offline fixtures.
+- Reconciled with the newer production fixes on main (`72378ba`), retaining per-scene viewer checks, full dispatch accounting, world revision fingerprints and dependency checks. The combined branch passed 81/81 affected tests and TypeScript checks. The user authorized commit, push and merge; PR #3 is the review path. No live provider request, dependency install or video export was performed for this change; the missing-town alert was not checked in a browser.
+
 ## 2026-12-31: Remove unused Scene Production 3D look selector
 
 - Removed the unused “3D look” selector and its import from Scene Production. Character art style and the 3D world/town selector remain available; saved rendering settings are unchanged.

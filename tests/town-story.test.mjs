@@ -7,6 +7,8 @@ import {settingsInput} from '../app/server/creative/schema.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 import {narrativePrompt} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
+import {DatabaseSync} from 'node:sqlite';
+import {join} from 'node:path';
 
 const places=placesIn(builtInWorlds[0].world),kitchen=places.find(p=>p.key==='kitchen'),town={id:'built-in-isidro',at:kitchen};
 test('a scene is played where its setting says, or keeps its own setting',()=>{
@@ -66,6 +68,22 @@ test('a town shot knows who walks in, who mends the sink and who rides',()=>{
   assert.deepEqual(at(0).ride,{actor:'n',object:'t'});
   assert.deepEqual([at(1).at.key,at(1).enter,at(1).arrive,at(1).sink],['old-kitchen',true,['l'],'n']);
   assert.equal(at(2).at.key,'market');
+});
+
+test('an in-use town is protected; a missing town blocks rendering but can be replaced',async t=>{
+  const f=await stickProject(t),base=`/projects/${f.id}/sequences`,copy=await f.ok('/worlds',{from:'built-in-isidro'},201);
+  await f.ok(base+'/artwork-style',{world3d:'Soft Studio 3D',town:copy.id,spot:{scene:f.sceneId,place:'market'}});
+  const response=await fetch(f.url+'/api/worlds/'+copy.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  assert.equal(response.status,409);
+  const preview=()=>f.call(base+'/preview',{all:true,fps:30,visualOnly:true});
+  assert.equal((await preview()).body.shots[0].stick.town.at.key,'market');
+  // Simulate an older workspace whose selected town was already removed.
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  try{db.prepare('DELETE FROM story_worlds WHERE id=?').run(copy.id);}finally{db.close();}
+  const missing=await preview();assert.equal(missing.status,409);assert.match(missing.body.error,/world is missing/);
+  const sheet=await f.ok(base);assert.equal(sheet.town,copy.id);assert.match(sheet.townProblem,/missing/);
+  await f.ok(base+'/artwork-style',{town:'built-in-isidro',spot:{scene:f.sceneId,place:'market'}});
+  assert.equal((await preview()).body.shots[0].stick.town.at.key,'market');
 });
 
 test('the writer and the shot planner are told about the town that was chosen',()=>{

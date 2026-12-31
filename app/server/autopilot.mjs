@@ -142,6 +142,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     await wait(ctx,()=>(turn||!media())&&creative.free(ctx.id)&&!asking(ctx),()=>creative.free(ctx.id)?'Waiting for another job to finish':'Waiting for the AI to finish another request');
     let budgetStop;
     const beforeRequest=()=>{
+      ctx.signal.throwIfAborted();
       letGo(ctx);
       if(ctx.requests>=ctx.budget){
         budgetStop=new Final(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);

@@ -209,7 +209,6 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     active.set(job,state);publish();
     state.promise=(async()=>{
       let resultMeta=null,received=null,receiptOrdinal=0;
-      const carefulUsage=[];
       let activeSceneTitle=stageScene?.title;
       const update=(stage)=>{run('UPDATE creative_jobs SET stage=?,updated=? WHERE id=?',stage,now(),job);publish();};
       try{
@@ -237,9 +236,14 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           const raw=typeof answer.result==='string'?answer.result:stringify(answer.result);
           if(typeof raw!=='string')throw error(400,'The provider did not return a recoverable result.');
           const metadata={actualModel:answer.actualModel??null,actualReasoning:answer.actualReasoning??null,usage:answer.usage??null};
-          if(careful)carefulUsage.push(metadata.usage);
           tx(()=>{
             run('INSERT INTO creative_response_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?)',randomUUID(),job,id,++receiptOrdinal,savedInput?.spec??null,savedInput?.fingerprint??null,hash(input),hash(responseSchema),raw,stringify(metadata),now());
+            resultMeta=receiptOrdinal===1?metadata:{
+              actualModel:resultMeta.actualModel===metadata.actualModel?metadata.actualModel:null,
+              actualReasoning:resultMeta.actualReasoning===metadata.actualReasoning?metadata.actualReasoning:null,
+              usage:Object.fromEntries(['input','output','reasoning'].map(k=>[k,Number.isFinite(resultMeta.usage?.[k])&&Number.isFinite(metadata.usage?.[k])?resultMeta.usage[k]+metadata.usage[k]:null])),
+            };
+            run('UPDATE creative_jobs SET result_meta=?,updated=? WHERE id=?',stringify(resultMeta),now(),job);
             // The most recent independent stage response is recoverable if the
             // app stops before validation. Multi-request legacy continuation
             // retains its raw receipts but cannot import a constituent batch
@@ -252,9 +256,8 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
         // completed scene is atomically persisted before the next request.
         // A failed scene retains its exact input revision for no-token recovery.
         if(batchIds&&batchIds.length>1){
-          let expected=c.version,totalUsage=null,model=null,reasoning=null,saved=0,inARow=0,unattempted=0;
+          let expected=c.version,saved=0,inARow=0,unattempted=0;
           const failures=[];
-          const sumUsage=(a,b)=>Object.fromEntries(['input','output','reasoning'].map(k=>[k,Number.isFinite(a?.[k])&&Number.isFinite(b?.[k])?a[k]+b[k]:null]));
           for(const [index,sceneId] of batchIds.entries()){
             controller.signal.throwIfAborted();received=null;
             if(state.enough&&index)break;
@@ -271,10 +274,6 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
             const answer=await request(input,scenePlanningSchema(current.draft,selected,current.config,project.format));
             controller.signal.throwIfAborted();
             received=answer.result;
-            totalUsage=index===0?answer.usage??null:sumUsage(totalUsage,answer.usage);
-            model=index===0?answer.actualModel??null:model===answer.actualModel?model:null;
-            reasoning=index===0?answer.actualReasoning??null:reasoning===answer.actualReasoning?reasoning:null;
-            resultMeta={actualModel:model,actualReasoning:reasoning,usage:totalUsage};
             let proposed;const noted=repairNotes.length;
             try{proposed=compileStage(received,current,selected,project);}
             catch(e){
@@ -329,7 +328,6 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           await request(refused+(careful?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null,storyPlan):prompt),work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
-        resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
         update('Validating result');
         if(sourcesMode){
           const merged=validateSuggestedSources(result.result,c.config);
@@ -399,15 +397,13 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
               const impression=parsePlan(result).scenes?.find(s=>s.scene===count);
               if(impression)reader.push(impression);
             }catch(e){
-              if(controller.signal.aborted)throw e;
+              if(controller.signal.aborted||e.code==='request-budget')throw e;
               if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
               repairNotes.push('The viewer’s reading stopped after '+reader.length+' scenes: '+e.message);
               break;
             }
           }
           storyPlan.reader=reader;
-          resultMeta.usage=carefulUsage.some(Boolean)?Object.fromEntries(['input','output','reasoning'].map(k=>
-            [k,carefulUsage.every(u=>Number.isFinite(u?.[k]))?carefulUsage.reduce((total,u)=>total+u[k],0):null])):null;
         }
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
