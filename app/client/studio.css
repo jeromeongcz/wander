@@ -3791,3 +3791,15 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .sequence-production-panel .narrator-card .audio-cue-actions{gap:6px}
 .sequence-production-panel .narrator-card .audio-cue-actions button{min-height:0;padding:6px 12px;font-size:13px}
 .sequence-production-panel .narrator-card>small{font-size:11.5px}
+.popup.world-full{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}.world-stage{height:calc(100dvh - 210px);min-height:220px;border-radius:10px;overflow:hidden}
+/* The Concept card: a section for the people, one for the world, and the story switch. */
+.concept-section{gap:10px;padding:14px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent 55%)}
+.concept-section>header{display:flex;gap:10px;align-items:flex-start}.concept-section>header>svg{flex:none;width:32px;height:32px;padding:7px;border-radius:10px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.concept-section>header strong{font-size:14px}.concept-section>header p{margin:0;font-size:12px;color:var(--muted)}
+.concept-section .sample-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.concept-section .sample-tile{border-radius:12px}.concept-section .sample-cover{max-height:none}
+.concept-about{margin:0;font-size:12px;line-height:1.55;color:var(--muted)}.concept-about strong{color:var(--fg);margin-right:4px}
+.world-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.world-pick{display:grid;grid-template-rows:1fr auto;gap:6px}
+.world-pick .sample-tile{position:relative;border-radius:12px}.world-pick .sample-cover img{transition:transform .25s}.world-pick .sample-tile:hover img{transform:scale(1.06)}
+.world-pick .sample-name{font-size:12.5px;padding:7px}.world-check{position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:11px;font-weight:700}
+.brief-card label.concept-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}.concept-toggle>span{display:grid;gap:3px}.concept-toggle input{flex:none}
+.world-spots{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px}.world-spots button{flex:none}

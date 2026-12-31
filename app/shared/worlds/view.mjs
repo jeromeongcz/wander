@@ -29,6 +29,14 @@ export function spotsOf(world){
   if(stalls.length){const x=stalls.reduce((a,s)=>a+s.x,0)/stalls.length,z=Math.max(...stalls.map(s=>s.z));spots.Market=[V(x-.5,3.4,z+8),V(x,1.2,z-1.5)];}
   return spots;
 }
+/** One still of the whole town, for its card. */
+export function worldPicture(world,designs){
+  const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,logarithmicDepthBuffer:true});
+  renderer.setSize(480,270,false);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,16/9,.3,1200),built=buildWorld(scene,world,designs),[from,to]=spotsOf(world)['Whole town'];
+  try{camera.position.copy(from);camera.lookAt(to);built.openFor(camera,to);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/jpeg',.85);}
+  finally{built.dispose();renderer.dispose();renderer.forceContextLoss();}
+}
 /** Draws `world` into `element` until dispose(). `tick(t,camera,controls)` lets the caller move what it added to `scene`. */
 export function openWorld(element,world,{tick,designs}={}){
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,logarithmicDepthBuffer:true});

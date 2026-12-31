@@ -1,7 +1,7 @@
 import {StoryPlanView} from './story-plan-view.tsx';
 import type {StoryPlan} from '../shared/story-plan.mjs';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
-import {renderingStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
+import {characterStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
 import { ReviewV2, useProductionReview } from './creative-review-v2.tsx';
 import { TabBlockers } from './creative-blockers.tsx';
@@ -32,12 +32,13 @@ import { EnhancedBrief } from './creative-brief-v2.tsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import {follows} from './follows.ts';
-import {styleThumbnail,worldThumbnail} from './style-thumbnail.ts';
-import {looks as worlds3d} from '../shared/stick3d/looks.mjs';
+import {styleThumbnail} from './style-thumbnail.ts';
+import {WorldPicker} from './worlds.tsx';
+import {defaultWorld} from '../shared/stick3d/looks.mjs';
 import { SampleGrid } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import type { AiAsk } from './ai-confirm.tsx';
-import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Camera, Check, ClipboardCheck, Film, Languages, LockOpen, MapPin, Move, Palette, Quote, Route, Shuffle, Users, Volume2, Wrench, Clapperboard, Lightbulb, PenLine, Settings2, Sparkles, SwatchBook, Clock3, Wand2, OctagonAlert, ListChecks, CheckSquare, X } from 'lucide-react';
+import {AlertTriangle,ArrowLeft,ArrowRight,BookOpen,Camera,Check,ClipboardCheck,Film,Languages,LockOpen,MapPin,Move,Palette,Quote,Route,Shuffle,Users,Volume2,Wrench,Clapperboard,Lightbulb,PenLine,Settings2,Sparkles,SwatchBook,Clock3,Wand2,OctagonAlert,ListChecks,CheckSquare,X,Globe} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { request } from './api.ts';
 import { Progress, JobProgress, workProps, type Work } from './progress.tsx';
@@ -163,8 +164,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const repairRouteLimited=!!aiRepair?.route&&limits.includes(aiRepair.route.provider);
   const [repairShots,setRepairShots]=useState<string[]>([]);
   const [batchRepairMode,setBatchRepairMode]=useState(false);
-  const [towns,setTowns]=useState<{id:string;world:{name:string}}[]>([]);
-  useEffect(()=>{request<{id:string;world:{name:string}}[]>('/worlds').then(setTowns,()=>{});},[]);
   useEffect(()=>{setBatchRepairMode(false);setRepairShots([]);},[project.id]);
   const [stillReview,setStillReview]=useState<{shotId:string;reason:string}|null>(null);
   const [seenVersion,setSeenVersion]=useState(restored?.version??persisted.version);
@@ -962,21 +961,20 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </fieldset>
         <fieldset className="brief-card concept-card" disabled={disabled||locked||stale}>
           <legend><SwatchBook size={15}/> Concept</legend>
-          <div className="concept-block rendering-style-selector">
-            <strong>Artwork style</strong><p>Choose how your video is drawn. Genre and mood come from your idea notes, or the AI chooses them.</p>
-            <SampleGrid label="Artwork style" items={renderingStyles} art={styleThumbnail}
+          <div className="concept-block concept-section rendering-style-selector">
+            <header><Palette size={16} aria-hidden="true"/><div><strong>Character art style</strong><p>How your people are drawn.</p></div></header>
+            <SampleGrid label="Character art style" items={characterStyles} art={styleThumbnail}
               selected={[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
-            <p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>
+            <p className="concept-about"><strong>{visual.renderingStyle}</strong> {renderingStyleByName(visual.renderingStyle)?.description}</p>
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
           </div>
-          <div className="concept-block rendering-style-selector">
-            <strong>3D + 2D Character</strong><p>Choose the 3D world your 2D characters stand in. The character artwork stays as chosen.</p>
-            <SampleGrid label="3D world" items={worlds3d.map(l=>l.name)} art={name=>worldThumbnail(visual.renderingStyle,name)}
-              selected={config.world3d?[config.world3d]:[]} onPick={name=>patch('world3d',name)}/>
-            <p>{config.world3d?<strong>{config.world3d}</strong>:'This project was made without 3D and stays that way until you choose a world.'}</p>
-            <label><input type="checkbox" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/> Plan the story first <small>secrets, clues and turns are planned and checked before the script, and a first viewer’s guesses are shown. Uses two or three more AI requests.</small></label>
-            {!!config.world3d&&<label>Story town<select value={config.town??''} onChange={e=>patch('town',e.target.value)}><option value="">No town: each scene gets its own setting</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select><small className="muted">The whole story happens in this one town. You choose its places in Scene Production.</small></label>}
+          <div className="concept-block concept-section">
+            <header><Globe size={16} aria-hidden="true"/><div><strong>3D Worlds</strong><p>Where your whole story happens. You choose its places in Scene Production.</p></div></header>
+            <WorldPicker chosen={config.town} onPick={id=>{patch('town',id);if(!config.world3d)patch('world3d',defaultWorld);}}/>
+            {!config.town&&<p className="muted">No world chosen: each scene gets its own setting.</p>}
           </div>
+          <label className="concept-section concept-toggle"><span><strong>Plan the story first</strong><small>Secrets, clues and turns are checked before the script is written. Uses two or three more AI requests.</small></span>
+            <input type="checkbox" role="switch" checked={config.storyPlan===true} onChange={e=>patch('storyPlan',e.target.checked)}/></label>
         </fieldset>
         </div>
         <div className="brief-column">

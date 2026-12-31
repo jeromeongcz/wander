@@ -2,7 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {request} from './api.ts';
 import {useAction} from './facebook.tsx';
 import {Popup} from './popup.tsx';
-import {openWorld} from '../shared/worlds/view.mjs';
+import {openWorld,worldPicture} from '../shared/worlds/view.mjs';
+import {Progress} from './progress.tsx';
 
 type Choice={name:string;label:string};
 type Choices={places:Choice[];vehicles:Choice[]};
@@ -14,22 +15,57 @@ const about=({items,time}:Item['world'])=>{
 };
 
 function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
-  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]>([]),[problem,setProblem]=useState('');
+  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]|null>(null),[problem,setProblem]=useState('');
   useEffect(()=>{
-    try{view.current=openWorld(stage.current!,item.world,{designs:item.designs});setSpots(Object.keys(view.current.spots));}
-    catch{setProblem('This computer could not show 3D pictures.');}
-    return()=>{view.current?.dispose();view.current=null;};
+    // Building a town takes a moment; the popup and its bar are on screen first.
+    const build=window.setTimeout(()=>{
+      try{view.current=openWorld(stage.current!,item.world,{designs:item.designs});setSpots(Object.keys(view.current.spots));}
+      catch{setProblem('This computer could not show 3D pictures.');}
+    },60);
+    return()=>{window.clearTimeout(build);view.current?.dispose();view.current=null;};
   },[item]);
-  return <Popup title={item.world.name} className="world-dialog" onClose={onClose}>
+  return <Popup title={item.world.name} className="world-full" onClose={onClose}>
     {problem&&<p className="message" role="alert">{problem}</p>}
-    <div ref={stage} style={{height:'60vh',borderRadius:10,overflow:'hidden'}}/>
-    <div className="inline" style={{flexWrap:'wrap',marginTop:8}}>
+    {!spots&&!problem&&<Progress label="Loading the world"/>}
+    <div ref={stage} className="world-stage"/>
+    <div className="world-spots">
       <button type="button" className="subtle" onClick={()=>view.current?.flyIn()}>Fly in</button>
-      {spots.map(name=><button type="button" className="subtle" key={name} onClick={()=>view.current?.go(name)}>{name}</button>)}
+      {spots?.map(name=><button type="button" className="subtle" key={name} onClick={()=>view.current?.go(name)}>{name}</button>)}
       <button type="button" className="subtle" onClick={()=>view.current?.circle()}>Circle</button>
     </div>
     <small className="muted">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.</small>
   </Popup>;
+}
+
+const designsOf=(id:string)=>request<Record<string,unknown>>('/worlds/'+id+'/designs');
+const pictures=new Map<string,string>();
+/** The 3D worlds a story can be filmed in: a picture to choose each by, and a full-screen look around it. */
+export function WorldPicker({chosen,onPick}:{chosen?:string;onPick:(id:string)=>void}){
+  const [items,setItems]=useState<Item[]|null>(null),[drawn,setDrawn]=useState(0),[open,setOpen]=useState<Item|null>(null),{busy,error,act}=useAction();
+  useEffect(()=>{
+    let live=true;
+    void act('Loading worlds',async()=>{
+      const list=await request<Item[]>('/worlds');if(!live)return;setItems(list);
+      for(const item of list)if(!pictures.has(item.id)){
+        const designs=await designsOf(item.id);await new Promise(done=>setTimeout(done,30));if(!live)return;
+        try{pictures.set(item.id,worldPicture(item.world,designs));}catch{pictures.set(item.id,'');}
+        setDrawn(n=>n+1);
+      }
+    });
+    return()=>{live=false;};
+  },[]);
+  return <>
+    <div className="world-picks" role="group" aria-label="3D world" data-drawn={drawn}>{items?.map(item=><div className="world-pick" key={item.id}>
+      <button type="button" className={'sample-tile'+(chosen===item.id?' on':'')} aria-pressed={chosen===item.id} onClick={()=>onPick(item.id)}>
+        <span className="sample-cover">{pictures.get(item.id)?<img src={pictures.get(item.id)} alt="" width={480} height={270}/>:<small className="muted">{pictures.has(item.id)?'No picture':'Drawing picture…'}</small>}</span>
+        {chosen===item.id&&<span className="world-check" aria-hidden="true">✓ Chosen</span>}
+        <span className="sample-name">{item.world.name}</span>
+      </button>
+      <button type="button" className="subtle" disabled={!!busy&&busy!=='Loading worlds'} aria-label={'Open preview of '+item.world.name} onClick={()=>void act('Opening the world',async()=>setOpen({...item,designs:await designsOf(item.id)}))}>Open preview</button>
+    </div>)}</div>
+    {busy&&<Progress label={busy}/>}{error&&<p className="message" role="alert">{error}</p>}
+    {open&&<Viewer item={open} onClose={()=>setOpen(null)}/>}
+  </>;
 }
 
 /** Picking what stands in a new town. Everything is chosen to begin with. */

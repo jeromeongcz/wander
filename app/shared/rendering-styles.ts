@@ -31,6 +31,8 @@ const pictureStyles=[
 ] as const;
 export type RenderingStyle=typeof renderingStyleRegistry[number]["name"];
 export const renderingStyles=renderingStyleRegistry.map(style=>style.name);
+/** The styles offered for a video's people: the ones that turn and walk in a 3D world. The 2D two still draw older projects. */
+export const characterStyles=renderingStyles.filter(name=>name.endsWith(' 3D'));
 export const renderingStyleByName=(name:string)=>[...renderingStyleRegistry,...pictureStyles].find(style=>style.name===name);
 // Wording about anatomy or subjects invites a person into places and objects, so it does not apply to them.
 const aboutPeople=/anatomy|face|skin|portrait|subject|character|figure|pose/i;

@@ -13,6 +13,7 @@ import {CaptionsPanel,withCaptions} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {characterStyles} from '../../shared/rendering-styles.ts';
 import {looks as worlds} from '../../shared/stick3d/looks.mjs';
 import {ProductionChecklist} from './production-checklist.tsx';
 import {ShotApproval} from './shot-approval.tsx';
@@ -103,9 +104,9 @@ export function StickProduction({production,references}:{production:Production;r
         <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating shots','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
       </header>
       <div className="stage-fields" role="group" aria-label="How it is drawn">
-        <label>Artwork style<select value={sheet.renderingStyle??renderingStyles[0]} disabled={!!work||!online} onChange={e=>void act('Changing the artwork style','/artwork-style',{renderingStyle:e.target.value})}>{renderingStyles.map(name=><option key={name}>{name}</option>)}</select></label>
-        <label>3D world<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value})}>{!sheet.world3d&&<option value="" disabled>Not chosen (no 3D)</option>}{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
-        <label>Story town<select value={sheet.town??''} disabled={!!work||!online||!sheet.world3d} onChange={e=>void act('Changing the story town','/artwork-style',{town:e.target.value})}><option value="">No town</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select></label>
+        <label>Character art style<select value={sheet.renderingStyle??renderingStyles[0]} disabled={!!work||!online} onChange={e=>void act('Changing the artwork style','/artwork-style',{renderingStyle:e.target.value})}>{renderingStyles.filter(name=>characterStyles.includes(name)||name===(sheet.renderingStyle??renderingStyles[0])).map(name=><option key={name}>{name}</option>)}</select></label>
+        <label>3D look<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value})}>{!sheet.world3d&&<option value="" disabled>Not chosen (no 3D)</option>}{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
+        <label>3D world<select value={sheet.town??''} disabled={!!work||!online||!sheet.world3d} onChange={e=>void act('Changing the story town','/artwork-style',{town:e.target.value})}><option value="">None: each scene gets its own setting</option>{towns.map(t=><option key={t.id} value={t.id}>{t.world.name}</option>)}</select></label>
       </div>
       {!!sheet.town&&<details className="town-places" open><summary>Where each scene happens</summary><div className="stage-fields">{sheet.townScenes?.map(s=><label key={s.id}>{s.title}<select value={s.chosen} disabled={!!work||!online} onChange={e=>void act('Moving the scene','/artwork-style',{spot:{scene:s.id,place:e.target.value}})}><option value="">{'Automatic: '+(sheet.townPlaces?.find(p=>p.key===s.auto)?.label??'keep its own setting')}</option>{sheet.townPlaces?.map(p=><option key={p.key} value={p.key}>{p.label}</option>)}<option value="own">Keep its own setting</option></select></label>)}</div></details>}
       <small className="muted">Changing these redraws every shot. Nothing is planned or recorded again, and your approvals are kept.</small>
