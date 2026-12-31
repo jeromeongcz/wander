@@ -1,3 +1,4 @@
+import type {StoryPlan} from './story-plan.mjs';
 import type {Designs} from './stick/draw.ts';
 import type {MotionPlanning} from './motion-planning.ts';
 import type {RenderingStyle,GenerationPreferences} from './image-generation-v2.ts';
@@ -12,7 +13,7 @@ export type CreativeConfig={genre:string[];style:string;duration:number;/** The 
 export type Profile={name:string;description:string;identity?:Identity};
 export type Shot={title:string;seconds:number;beat:string;narration:string;dialogue:{speaker:string;line:string}[];
   characters:string[];environment:string;shot:string;art:string;motion:string;transition:string;audio:string;sourceIds:string[];production?:PlanScene};
-export type StagedPlanning={approvedScript:string|null;planned:Record<string,string>};
+export type StagedPlanning={approvedScript:string|null;planned:Record<string,string>;storyPlan?:StoryPlan;storyPlanStale?:boolean};
 export type StagingStatus={scriptApproved:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[];complete:boolean};
 export type Draft={stagedPlanning?:StagedPlanning;stickDesigns?:Designs&{approved:Record<string,string>};schemaVersion?:2;script?:DirectionFields;props?:Prop[];artDirection?:VisualSpec;continuity?:string;title:string;logline:string;storyArc:string;characters:Profile[];environments:Profile[];scenes:Shot[]};
 export type Creative={designing?:{running:string[];queued:string[]};/** Only config, approval and version are filled in: the project is not the open one. */summary?:boolean;/** The story in short, sent with a summary. */synopsis?:{logline:string;storyArc:string}|null;/** The saved plan could not be read; nothing here reflects it. */unreadable?:boolean;lastTiming?:{title:string;detail:string;created:number}|null;staging?:StagingStatus|null;config:CreativeConfig;draft:Draft|null;approved:number|null;version:number;approvedVersion?:number|null;history?:PlanHistory[];previousApproved?:Draft|null;existingSceneAssets?:Record<string,boolean>};

@@ -73,7 +73,7 @@ test('a video is posted once with its text, footer and subtitles, and a second t
   assert.ok((await s.ok('check/'+s.f.id)).stops.includes('Render the video first.'));await s.ready();
   await s.ok('defaults',{footer:'Follow for more stories',hashtags:'#LolaStories'});
   const plan=await s.ok('check/'+s.f.id);assert.deepEqual(plan.stops,[]);assert.equal(plan.kind,'video');assert.match(plan.notReel,/9:16/);assert.ok(!('server' in plan));
-  assert.match(plan.text,/^Someone is at the door\.\n\nFollow for more stories\n\nMade with AI\n\n#.*#LolaStories$/s);
+  assert.match(plan.text,/^Someone is at the door\.\n\nFollow for more stories\n\nSounds: .+CC BY 4\.0.+\n\nMade with AI\n\n#.*#LolaStories$/s);
   await failed(s.api('post',{projectId:s.f.id,basis:'old',confirm:true}),409,/changed/);assert.equal(s.fb.writes('/videos').length,0);
   assert.equal((await s.post()).status,200);const done=await s.settled();
   assert.deepEqual([done.state,done.link],['posted','https://www.facebook.com/videos/'+s.fb.videos[0].id+'/']);
@@ -99,9 +99,10 @@ test('an upload that breaks continues where it stopped; a refusal posts nothing'
 });
 test('when the last answer is lost nothing is sent again, and the post is found on the Page',async t=>{
   const s=await studio(t);await s.ready();
-  s.fb.state.fail['POST 100/videos']={once:true,lose:form=>s.fb.videos.push({id:'5555',page:'100',title:form.title,description:form.description,published:true,created_time:new Date().toISOString(),length:8})};
+  s.fb.state.fail['POST 100/videos']={once:true,lose:form=>s.fb.videos.push({id:'5555',page:'100',title:form.title,description:form.description,published:true,created_time:new Date().toISOString(),length:4})};
   assert.equal((await s.post()).status,200);const lost=await s.settled();assert.equal(lost.state,'check');assert.equal(s.fb.writes('/videos').length,1);
-  await failed(s.post(),409,/already sent/);const found=await s.ok('posts/'+lost.id+'/look',{});assert.equal(found.state,'posted');assert.equal(s.fb.writes('/videos').length,1);
+  s.onPage('5556',{title:lost.title,description:'Another story',length:4,created_time:new Date().toISOString()});
+  await failed(s.post(),409,/already sent/);const found=await s.ok('posts/'+lost.id+'/look',{});assert.equal(found.state,'posted');assert.match(found.link,/5555/);assert.equal(s.fb.writes('/videos').length,1);
   s.fb.state.fail['POST 100/videos']={once:true,code:2,message:'Service temporarily unavailable'};await s.post(undefined,{again:true});const gone=await s.settled();
   assert.equal((await s.ok('posts/'+gone.id+'/look',{})).state,'check');assert.equal((await s.ok('posts/'+gone.id+'/not-posted',{})).state,'failed');
 });

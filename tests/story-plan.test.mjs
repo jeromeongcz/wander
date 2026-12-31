@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planProblems} from '../app/shared/story-plan.mjs';
-import {writeStoryPlan} from '../app/server/creative/story-plan.mjs';
-import {breath,narrativePrompt} from '../app/server/creative/staged.mjs';
+import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
+import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 
 const scenes=Array.from({length:10},(_,i)=>({scene:i+1,happens:'x',feeling:'y',tension:i===7?5:2,silence:''}));
@@ -26,4 +26,61 @@ test('a planned story asks for room to breathe instead of filling every second',
 
 test('a reaction leaves silence around the words, only when there is time',()=>{
   assert.equal(breath('react',8,5),1.5);assert.equal(breath('react',4,12),0);assert.equal(breath('confront',8,5),0);assert.equal(breath(undefined,8,5),0);
+});
+
+test('the outline rejects repeated scene numbers and duplicate clues',()=>{
+  const outline={...good,scenes:scenes.map(s=>({...s,scene:1})),secrets:good.secrets.map(s=>({...s,clues:[s.clues[0],s.clues[0]]}))};
+  assert.match(planProblems(outline).join(' '),/consecutively.+two clues/);
+});
+test('a reader cannot see future scenes, and edited words invalidate the stored reading',()=>{
+  const first={title:'Start',beat:'She doubts him.',narration:'A noise.',dialogue:[],characters:[],environment:'Home'};
+  const next={...first,title:'Reveal',narration:'A secret never in the first scene.'};
+  const script={scenes:[first,next],stagedPlanning:{storyPlan:{...good,reader:[]}}};
+  assert.doesNotMatch(readerPrompt(script,1),/secret never/);
+  assert.match(readerPrompt(script,2),/secret never/);
+  assert.ok(retainStaging(script,{scenes:[{...first,seconds:20},next]}).stagedPlanning.storyPlan);
+  const changed=retainStaging(script,{scenes:[{...first,narration:'The neighbor.'},next]});
+  assert.equal(changed.stagedPlanning.storyPlan,undefined);
+  assert.equal(changed.stagedPlanning.storyPlanStale,true);
+});
+
+test('careful script generation counts each provider call and saved reuse keeps its viewer reading',async t=>{
+  const {app,until}=await import('./helpers/app-fixtures.mjs');
+  const {stickAdapter}=await import('./helpers/stick-project.mjs');
+  const fixture=stickAdapter({scenes:2,seconds:8}),requests=[];
+  const generate=async(...args)=>{
+    const [,prompt,schema]=args;
+    requests.push(prompt);
+    const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:2,reasoning:null}});
+    if(schema.properties.secrets)return reply({
+      shape:'quiet story',question:'Where is Mira going?',people:[],secrets:[],
+      scenes:[1,2].map(scene=>({scene,happens:'Mira walks.',feeling:'Calm',tension:1,silence:''})),
+    });
+    if(schema.properties.scenes?.items?.properties?.suspects){
+      const excerpt=JSON.parse(prompt.slice(prompt.indexOf('Scenes: ')+8));
+      return reply({scenes:[{scene:excerpt.length,suspects:'She is going home.',bored:''}]});
+    }
+    return fixture.generate(...args);
+  };
+  const f=await app(t,{creativeAdapters:{Codex:{...fixture,generate}}});
+  assert.equal((await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}})).status,200);
+  const project=await f.post('/projects',{title:'Mira',kind:'Original short story',format:'16:9',premise:'Mira walks home.',config:{...configDefault,duration:16,sceneCount:2,storyPlan:true,details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
+  assert.equal(project.status,201);
+  const id=project.body.id,path='/projects/'+id+'/creative/generate',doc=async()=>(await f.state()).creative[id];
+  const start=await f.post(path,{version:(await doc()).version,stage:'script',includeExisting:false});
+  assert.equal(start.status,202);
+  const result=await until(async()=>{
+    const job=(await f.state()).jobs.find(j=>j.id===start.body.id);
+    return job&&['completed','failed'].includes(job.state)?job:null;
+  });
+  assert.equal(result.state,'completed',result.detail);
+  const saved=(await doc()).draft.stagedPlanning.storyPlan;
+  assert.deepEqual(saved.reader.map(r=>r.scene),[1,2]);
+  assert.equal(requests.length,4);
+  assert.doesNotMatch(requests[2],/"scene":2/);
+  const reused=await f.post(path,{version:(await doc()).version,stage:'script',reuseSaved:true,includeExisting:false});
+  assert.equal(reused.status,202,JSON.stringify(reused.body));
+  assert.equal(reused.body.cached,true);
+  assert.deepEqual((await doc()).draft.stagedPlanning.storyPlan,saved);
+  assert.equal(requests.length,4);
 });

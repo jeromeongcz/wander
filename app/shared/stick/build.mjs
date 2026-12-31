@@ -177,7 +177,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:stage.focus,refocus:stage.refocus,book:isBook(style),environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(id=>id&&!(calls.get(id)?.side<0))};
   scene.lines=linesOf({...scene,cues});
-  let things=countedThings(resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked)));
+  let things=countedThings(resolveProps((stage.props??[]).map(p=>({...p,asked:p.instance??p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked)));
   // A phone seen from behind, or with a dark screen, is a design of its own from here on. So is the one phone somebody holds out of several.
   for(const [i,p] of things.props.entries()){
     const model=things.models.find(m=>m.id===p.model),who=p.holder??actions.find(a=>a.kind==='pickup'&&a.object===p.asked)?.subject,seen=withPeople(phoneSide(who?onePhone(model,designs.cast?.indexOf(who)):model,p.side),{...p,model:p.asked},stage,designs,style,t,seconds,cues);if(seen===model)continue;

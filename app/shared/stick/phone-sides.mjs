@@ -37,7 +37,7 @@ export function onePhone(model,n=0){
 export const onScreen=['talk','wave','nod','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud'];
 /** Who is seen on a video call: `them` on the large picture and `me`, who has the phone, on the small one. Without a caller it is somebody of the story who is not in the shot. */
 export function onVideo(prop,actors=[],cast=[],actions=[]){
-  const here=actors.map(a=>a.id),holder=prop.holder??actions.find(a=>a.kind==='pickup'&&a.object===prop.model)?.subject,asked=prop.caller!==holder&&[...cast,...here].includes(prop.caller)?prop.caller:undefined;
+  const here=actors.map(a=>a.id),holder=prop.holder??actions.find(a=>a.kind==='pickup'&&a.object===(prop.instance??prop.model))?.subject,asked=prop.caller!==holder&&[...cast,...here].includes(prop.caller)?prop.caller:undefined;
   const them=asked??cast.find(id=>id&&!here.includes(id))??here.find(id=>id!==holder),me=holder??[...here,...cast].find(id=>id&&id!==them);
   return {...(them?{them}:{}),...(me&&me!==them?{me}:{})};
 }

@@ -8,7 +8,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 import {err,regenerate,isSequencePlan,hash} from './common.mjs';
 
 /** What is approved, what must be approved again, and the composition that is exported. */
-export function createApprovals({store,outputRate,creative,has,imagegen,libraryRevisionMap,motionEffects,approvalCache,load,compile,coveredByClip,publish,invalidate,masterSoundFor,lock}){
+export function createApprovals({store,outputRate,creative,has,imagegen,townRevision,libraryRevisionMap,motionEffects,approvalCache,load,compile,coveredByClip,publish,invalidate,masterSoundFor,lock}){
   const {get,all,run,tx}=store;
   // Which table the app draws is its own drawing, so shots approved before places had their own stay approved.
   const noTable=stick=>stick?.designs?.table?{...stick,designs:{...stick.designs,table:undefined},...(stick.previous?{previous:noTable(stick.previous)}:{})}:stick;
@@ -17,7 +17,7 @@ export function createApprovals({store,outputRate,creative,has,imagegen,libraryR
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     if(!creativeState.approved||!has(id,creativeState)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
     const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
-    const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id),all('SELECT shot_id,candidate_id,sha256,start_seconds,end_seconds,trim_start FROM shot_interval_sources WHERE project_id=? ORDER BY shot_id,start_seconds',id),motionEffects.rows(id)]);
+    const refs=hash([townRevision(creativeState),[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id),all('SELECT shot_id,candidate_id,sha256,start_seconds,end_seconds,trim_start FROM shot_interval_sources WHERE project_id=? ORDER BY shot_id,start_seconds',id),motionEffects.rows(id)]);
     const cached=approvalCache.get(id);
     if(cached?.version===creativeState.version&&cached.refs===refs&&cached.fps===fps)return cached.value;
     const loaded=load(id,{fps}),prior=new Map(all('SELECT * FROM sequence_shot_approvals WHERE project_id=?',id).map(x=>[x.shot_id,x]));
@@ -266,7 +266,15 @@ export function createApprovals({store,outputRate,creative,has,imagegen,libraryR
     return {result,lost};
   }
   const again=lost=>`${lost.length} shot${lost.length===1?' needs':'s need'} approval again: ${lost[0].reason??'the new look needs a review.'}`;
-  function restyle(id,body){const {result,lost}=keepLook(id,()=>creative.setArtwork(id,body));return {message:lost.length?'Artwork changed. '+again(lost):result.message};}
+  function restyle(id,body){
+    if(body?.town!==undefined||body?.spot||body?.world3d!==undefined){
+      let result;
+      const lost=keepApproved(id,()=>{result=creative.setArtwork(id,body);});
+      return {message:lost?'World staging changed. Review the affected shots and composition again.':result.message};
+    }
+    const {result,lost}=keepLook(id,()=>creative.setArtwork(id,body));
+    return {message:lost.length?'Artwork changed. '+again(lost):result.message};
+  }
   /** The words are corrected or drawn in another way; the picture and the sound are the same. */
   const recaption=change=>(id,body)=>{
     if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
