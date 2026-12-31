@@ -249,6 +249,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       :stagePending||newVideo?'Approve the script in Script Writing first.'
       // With no saved script these steps have nothing to show.
       :!persisted.draft?'Generate a creative plan, or save a script in Script Writing, first.':undefined
+    // There is nothing to time until the shots exist.
+    :id==='timing'&&!locked&&!timingCorrection&&staging?.scenes.some(x=>!x.planned)?(stagePending?'Approve the script first. Speech & Timing opens after approval, or when a scene or shot needs timing corrections.':'Plan the shots of every scene first, in Scene & Shot Planning.')
     :id==='timing'&&stagePending&&!timingCorrection?'Approve the script first. Speech & Timing opens after approval, or when a scene or shot needs timing corrections.'
     :undefined);
   const tabBlocked=(id:Tab)=>!!navigationBlock(id);
