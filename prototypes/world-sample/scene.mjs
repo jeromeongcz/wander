@@ -7,6 +7,9 @@ import data from './scene.json';
 // Where the stage's middle (between the people) sits in the kitchen, from the house's middle. The table stands in front of them.
 const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);};
+// Quick close-ups, as seconds into each of the four shots: [from, to, how much of the distance is left]. They snap in on a feeling or a line.
+const PUNCHES=[[[5.4,8,.78]],[[.6,2.4,.76]],[[.5,1.7,.72],[2.6,5,.8]],[[2.4,3.6,.74],[7.2,8.5,.74]]];
+const SWING=.32,DIVE=3;
 const total=data.shots.reduce((a,s)=>a+s.seconds,0);
 
 export function makeScene(view,home,{onPlay,onStop}){
@@ -47,16 +50,32 @@ export function makeScene(view,home,{onPlay,onStop}){
     const k=time/shot.seconds,look=(p,y=1.15)=>new THREE.Vector3(p.x,y,p.z),from=(p,x,y,z)=>new THREE.Vector3(p.x+x,y,p.z+z),wide=camera.aspect<.8?1.15:1;
     let at,to;
     if(i===0){
-      const enter=ease(time/2.6),mid={x:home.x+MID,z:home.z-.4};
+      // From high over the whole town, down to the street, then in through the open front of the house.
+      const fall=ease(time/(DIVE*.55)),rush=ease((time-DIVE*.45)/(DIVE*.55)),mid={x:home.x+MID,z:home.z-.4};
       to=look(mid,1.1).lerp(look(first),ease((time-3.5)/4.5));
-      at=new THREE.Vector3(home.x+7,11,home.z+14).lerp(from(mid,.8,2.2,5.6*wide),enter).lerp(from(first,.5,1.8,3.9*wide),ease((time-3.5)/4.5));
-    }else if(i===1){to=look(first,1.25);at=from(first,-.35+.2*k,1.55,(3.3-.8*ease(k))*wide);}
+      to=new THREE.Vector3(-1,0,-6).lerp(to,fall);
+      at=new THREE.Vector3(16,30,22).lerp(new THREE.Vector3(home.x+1.5,2.6,home.z+12),fall).lerp(from(mid,.8,2.2,5.6*wide),rush).lerp(from(first,.5,1.8,3.9*wide),ease((time-3.5)/4.5));
+    }else if(i===1){to=look(first,1.45);at=from(first,-.35+.2*k,1.55,(3.3-.8*ease(k))*wide);}
     else if(i===2){to=look(first,1.15);at=from(first,1-1.3*ease(k),1.7,3.5*wide);}
-    else{const turn=ease((time-4)/2.2),p={x:first.x+(second.x-first.x)*turn,z:first.z+(second.z-first.z)*turn},both={x:(first.x+second.x)/2,z:(first.z+second.z)/2},open=ease((time-7)/1.5),
-      on={x:p.x+(both.x-p.x)*open,z:p.z+(both.z-p.z)*open};const half=Math.abs(first.x-second.x)/2+.65,fits=half/(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
-      to=look(on,1.15);at=from(on,.3,1.7,3.3*wide+(Math.max(4.9,fits)-3.3*wide)*open);}
+    else{const turn=ease((time-4)/2.2),p={x:first.x+(second.x-first.x)*turn,z:first.z+(second.z-first.z)*turn},both={x:(first.x+second.x)/2,z:(first.z+second.z)/2},back=ease((time-6.9)/.25),open=ease((time-8.8)/1.1),who={x:p.x+(first.x-p.x)*back,z:p.z+(first.z-p.z)*back},
+      on={x:who.x+(both.x-who.x)*open,z:who.z+(both.z-who.z)*open};const half=Math.abs(first.x-second.x)/2+.65,fits=half/(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+      to=look(on,1.15+.25*back*(1-open));at=from(on,.3,1.7,3.3*wide+(Math.max(4.9,fits)-3.3*wide)*open);}
+    // A close-up arrives in a blink and lets go gently.
+    for(const [a,b,near] of PUNCHES[i]??[])at.lerp(to,(1-near)*ease((time-a)/.12)*(1-ease((time-b)/.5)));
+    // Each new shot swings in from the side, and settles.
+    if(i){const left=(1-ease(time/SWING))*(i%2?1:-1);at.x+=left*1.1;to.x+=left*1.5;}
     camera.position.copy(at);target.copy(to);
   }
+  /** The blur of a fast move, a warm flash as a feeling lands, and black at the two ends. */
+  const veil=document.createElement('div');veil.id='veil';document.body.append(veil);
+  const picture=()=>view.scene&&document.querySelector('#stage canvas');
+  function effects(i,time,t){
+    const swing=i?1-ease(time/SWING):0,rush=i===0?Math.max(0,1-Math.abs(time-DIVE*.7)/.5):0,blur=swing*9+rush*3;
+    picture().style.filter=blur>.2?`blur(${blur.toFixed(1)}px)`:'';
+    const dark=Math.max(1-ease(t/.6),ease((t-total+.8)/.8)),warm=i===1?Math.max(0,1-Math.abs(time-.72)/.22)*.45:0;
+    veil.style.background=dark>warm?'#000':'#ffd9a0';veil.style.opacity=Math.max(dark,warm).toFixed(2);
+  }
+  function clear(){picture().style.filter='';veil.style.opacity=0;}
   /** The words being said, a few at a time as they are spoken. */
   function words(shot,time){
     const cue=shot.cues.find(c=>time>=c.start-.05&&time<c.end+.25);if(!cue)return '';
@@ -68,13 +87,13 @@ export function makeScene(view,home,{onPlay,onStop}){
     const shot=data.shots[i],time=clamp(t-(shot.start-data.shots[0].start),0,shot.seconds);
     // Twice, so the camera of this frame is known when the drawings turn to it.
     aim(i,time,shot,pose(shot,time,camera),camera,target);
-    caption.textContent=words(shot,time);
+    caption.textContent=words(shot,time);effects(i,time,t);
     camera.lookAt(target);
   }
 
   let sound=null,buffers=null,started=0,held=null,sources=[];
   const quiet=()=>{for(const s of sources)try{s.stop();}catch{/* already over */}sources=[];};
-  function stop(){if(!group.visible)return;quiet();held=null;group.visible=false;caption.textContent='';onStop();}
+  function stop(){if(!group.visible)return;quiet();held=null;group.visible=false;caption.textContent='';clear();onStop();}
   function open(){group.visible=true;view.still();onPlay();}
   async function play(){
     // shortcut: an iPhone on silent still mutes this; audioSession is Safari's way past it, where it exists.
