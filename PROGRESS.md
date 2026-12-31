@@ -1,3 +1,8 @@
+## 2026-12-31: Show San Isidro house names in the preview
+
+- The Worlds look-around preview now draws labels above up to 12 nearby houses when the camera is close enough. A Show/Hide house names button controls them. The whole-town overview keeps the existing street and landmark labels readable. The Find house selector still moves to a specific address.
+- House labels are enabled only for the interactive preview, not story rendering or saved world pictures. Live visual and phone checks remain open. No provider request or merge.
+
 ## 2026-12-31: San Isidro street and house names (feature/san-isidro-addresses)
 
 - Named the 19 roads with distinct gemstone street names. Assigned each of the 199 ordinary houses to its nearest road and numbered it within that road; the green story house and old house keep descriptive names. Names are saved as validated world data, including in copies.

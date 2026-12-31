@@ -13,7 +13,7 @@ const skies={day:{top:'#3a86da',low:'#d4ecfa',hills:'#6f94b4',hemi:['#ffffff','#
   morning:{top:'#79b4e8',low:'#e8f2f6',hills:'#7f9ab8',hemi:['#ffffff','#8a7658',1.9],sun:['#fff4dc',2.4],stars:false,glow:0}};
 
 /** `designs` are the views of saved places, by name; a building without its design is plain. */
-export function buildWorld(scene,world,designs={}){
+export function buildWorld(scene,world,designs={},options={}){
   // How far the world reaches, so the sky, the light and the grass fit it.
   const span=world.items.reduce((a,i)=>({x1:Math.min(a.x1,i.x),x2:Math.max(a.x2,i.x),z1:Math.min(a.z1,i.z),z2:Math.max(a.z2,i.z)}),{x1:-20,x2:20,z1:-30,z2:12});
   const middle={x:(span.x1+span.x2)/2,z:(span.z1+span.z2)/2},reach=Math.max(span.x2-span.x1,span.z2-span.z1)/2+12;
@@ -398,20 +398,30 @@ export function buildWorld(scene,world,designs={}){
   const under=set=>o=>{for(;o;o=o.parent)if(set.has(o))return true;return false;};
   for(const r of rides)join(r.group,o=>{for(;o&&o!==r.group;o=o.parent)if(o.userData.apart)return true;return false;});
   join(scene,under(new Set([...homes.flatMap(h=>[...h.hide,...h.overhead]),...rides.map(r=>r.group)])));
-  const tags=world.items.filter(i=>i.type==='tag'||i.type==='road'&&i.label).map(it=>{
+  const makeTag=it=>{
     const c=document.createElement('canvas');c.width=512;c.height=80;const x=c.getContext('2d');x.font='700 38px system-ui,sans-serif';
     const w=Math.min(500,x.measureText(it.label).width+36);x.fillStyle='rgba(255,253,246,.94)';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.roundRect((512-w)/2,10,w,60,14);x.fill();x.stroke();
     x.fillStyle='#2a1c14';x.textAlign='center';x.textBaseline='middle';x.fillText(it.label,256,42,480);
     const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;drawn.push(map);
-    const tag=new THREE.Sprite(new THREE.SpriteMaterial({map,depthTest:false,fog:false,sizeAttenuation:false}));tag.scale.set(.16,.025,1);tag.position.set(it.x,9,it.z);tag.renderOrder=5;scene.add(tag);return tag;
-  });
+    const tag=new THREE.Sprite(new THREE.SpriteMaterial({map,depthTest:false,fog:false,sizeAttenuation:false}));tag.scale.set(.16,.025,1);tag.position.set(it.x,it.type==='house'?7:9,it.z);tag.renderOrder=5;scene.add(tag);return tag;
+  };
+  const tags=world.items.filter(i=>i.type==='tag'||i.type==='road'&&i.label).map(makeTag);
+  // House names belong to the interactive Worlds preview, never to rendered story frames.
+  const houseTags=options.houseNames?world.items.filter(i=>i.type==='house'&&i.label).map(it=>({item:it,tag:makeTag(it)})):[];
+  let showHouseNames=true;
   const local=new THREE.Vector3();
   return {
     rides,
+    setHouseNames(show){showHouseNames=!!show;},
     /** Opens the front of a house the camera looks into. Its roof always stays on. */
     openFor(camera,target){
       // Names show only from high up, where the town is being read like a map.
       for(const tag of tags)tag.visible=camera.position.y>40;
+      if(houseTags.length){
+        const close=showHouseNames&&camera.position.y<50?houseTags.map(entry=>({...entry,d:Math.hypot(entry.item.x-camera.position.x,entry.item.z-camera.position.z)})).filter(entry=>entry.d<35).sort((a,b)=>a.d-b.d).slice(0,12):[];
+        const visible=new Set(close.map(entry=>entry.tag));
+        for(const entry of houseTags)entry.tag.visible=visible.has(entry.tag);
+      }
       for(const home of homes){
         if(!home.hide.length)continue;
         home.group.worldToLocal(local.copy(camera.position));
@@ -423,6 +433,7 @@ export function buildWorld(scene,world,designs={}){
     },
     dispose(){
       scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
+      for(const tag of [...tags,...houseTags.map(entry=>entry.tag)])tag.material.dispose();
       for(const x of drawn)x.dispose();
       for(const mat of materials.values())mat.dispose();for(const t of maps.values())t.dispose();dome.dispose();
     },

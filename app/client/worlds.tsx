@@ -18,7 +18,7 @@ const about=({items,time}:Item['world'])=>{
 };
 
 function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
-  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]|null>(null),[problem,setProblem]=useState(''),[selectedHouse,setSelectedHouse]=useState('');
+  const stage=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof openWorld>|null>(null),[spots,setSpots]=useState<string[]|null>(null),[problem,setProblem]=useState(''),[selectedHouse,setSelectedHouse]=useState(''),[showHouseNames,setShowHouseNames]=useState(true);
   const houses=item.world.items.filter(i=>i.type==='house'&&'label' in i&&typeof i.label==='string');
   useEffect(()=>{
     // Building a town takes a moment; the popup and its bar are on screen first.
@@ -33,12 +33,13 @@ function Viewer({item,onClose}:{item:Item;onClose:()=>void}){
     {!spots&&!problem&&<Progress label="Loading the world"/>}
     <div ref={stage} className="world-stage"/>
     <div className="world-spots">
+      {houses.length>0&&<button type="button" className="subtle" aria-pressed={showHouseNames} onClick={()=>setShowHouseNames(show=>{view.current?.setHouseNames(!show);return !show;})}>{showHouseNames?'Hide house names':'Show house names'}</button>}
       {houses.length>0&&<label>Find house <select value={selectedHouse} onChange={e=>{setSelectedHouse(e.target.value);const house=houses[Number(e.target.value)];if(house)view.current?.focusHouse(house);}}><option value="">Choose a house</option>{houses.map((house,i)=><option key={i} value={i}>{String(house.label)}</option>)}</select></label>}
       <button type="button" className="subtle" onClick={()=>view.current?.flyIn()}>Fly in</button>
       {spots?.map(name=><button type="button" className="subtle" key={name} onClick={()=>view.current?.go(name)}>{name}</button>)}
       <button type="button" className="subtle" onClick={()=>view.current?.circle()}>Circle</button>
     </div>
-    <small className="muted">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.</small>
+    <small className="muted">Zoom in to see nearby house names (up to 12 at once). Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.</small>
   </Popup>;
 }
 
