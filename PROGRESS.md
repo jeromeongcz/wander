@@ -1,3 +1,10 @@
+## 2026-12-31: The town (on `feature/world-sample`, not merged)
+
+- The world that comes with WanderHub is now one town built from the outside drawings saved in Assets (16 buildings and the story's house) and the app's jeepney, tricycle and motorcycle, with streets, a plaza, rice fields and a cemetery. All stories are meant to share it.
+- Assets, Worlds has "New world": name, time of day, and which buildings and vehicles. The app lays them out.
+- A building is its drawing standing before plain walls and a roof; vehicles are flat drawings set a car's width apart. Only the story's house has an inside.
+- Videos still cannot use a world. Speed on a phone is not checked.
+
 ## 2026-12-31: Story worlds, first step (on `feature/world-sample`, not merged)
 
 - A world is data (`app/shared/worlds/`): streets, houses, a store, a market, trees and poles, built in 3D. A house gets an inside only when the world asks for one.

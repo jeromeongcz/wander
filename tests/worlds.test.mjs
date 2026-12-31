@@ -6,7 +6,7 @@ import {createWorlds} from '../app/server/worlds/library.mjs';
 
 test('a world keeps only known things in known places',()=>{
   const w=cleanWorld({name:' A ',time:'noon',items:[{type:'house',x:999,z:'2',wall:'red',inside:'kitchen',run:'x'},{type:'script',x:0,z:0}]});
-  assert.deepEqual(w,{name:'A',time:'night',items:[{type:'house',x:40,z:0,wall:'#c8a86a',inside:'kitchen'}]});
+  assert.deepEqual(w,{name:'A',time:'night',items:[{type:'house',x:60,z:0,wall:'#c8a86a',inside:'kitchen'}]});
 });
 test('a built-in world is copied, and only the copy can be renamed or deleted',()=>{
   const db=new DatabaseSync(':memory:'),q=sql=>db.prepare(sql);
@@ -17,4 +17,15 @@ test('a built-in world is copied, and only the copy can be renamed or deleted',(
   assert.equal(worlds.rename(copy.id,'Our street').world.name,'Our street');
   assert.throws(()=>worlds.rename(copy.id,' '),/name/);
   worlds.remove(copy.id);assert.equal(worlds.list().length,1);
+});
+test('a new town holds only the chosen buildings and vehicles that exist',()=>{
+  const db=new DatabaseSync(':memory:'),q=sql=>db.prepare(sql);
+  db.exec("CREATE TABLE stick_library (kind TEXT, name TEXT, data TEXT, created INTEGER); INSERT INTO stick_library VALUES ('location','Harap ng simbahan','{\"views\":[{\"items\":[{\"name\":\"Front of the church\"},{\"name\":\"Sky\"}]}]}',1), ('location','Kusina','{}',1)");
+  const worlds=createWorlds({store:{exec:s=>db.exec(s),run:(s,...a)=>q(s).run(...a),get:(s,...a)=>q(s).get(...a),all:(s,...a)=>q(s).all(...a)}});
+  assert.deepEqual(worlds.choices().places,[{name:'Harap ng simbahan',label:'Church'}]);
+  const made=worlds.create({name:'Mine',time:'morning',places:['Harap ng simbahan','Kusina'],vehicles:['jeepney','rocket']});
+  assert.deepEqual(made.world.items.filter(i=>i.type==='place').map(i=>i.name),['Harap ng simbahan']);
+  assert.deepEqual([...new Set(made.world.items.filter(i=>i.type==='vehicle').map(i=>i.kind))],['jeepney']);
+  assert.deepEqual(worlds.designs(made.id)['Harap ng simbahan'].items,[{name:'Front of the church'}]);
+  assert.throws(()=>worlds.create({name:' '}),/name/);
 });

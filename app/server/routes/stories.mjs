@@ -5,12 +5,15 @@ import { next, uuid, Fault, jsonBody, reply } from '../http.mjs';
 
 /** Story Discovery, Story DNA and the saved drawings. Answers the request, or returns `next` when the address is not one of these. */
 export async function storyRoutes({req,res,url,p,method},{discovery,replies,storyDna,outside,stickLibrary,library,worlds}){
+  if(method==='GET'&&p==='/api/worlds/choices')return reply(res,200,worlds.choices());
+  const drawings=new RegExp(`^/api/worlds/(built-in-[a-z]+|${uuid})/designs$`).exec(p);
+  if(method==='GET'&&drawings)return reply(res,200,worlds.designs(drawings[1]));
   const world=new RegExp(`^/api/worlds(?:/(built-in-[a-z]+|${uuid}))?$`).exec(p);
   if(world){
     const [,id]=world;
     if(method==='GET'&&!id)return reply(res,200,worlds.list());
     if(method==='DELETE'&&id)return reply(res,200,worlds.remove(id));
-    if(method==='POST'){const body=await jsonBody(req,4000);return id?reply(res,200,worlds.rename(id,body.name)):reply(res,201,worlds.copy(body.from));}
+    if(method==='POST'){const body=await jsonBody(req,8000);return id?reply(res,200,worlds.rename(id,body.name)):reply(res,201,body.from?worlds.copy(body.from):worlds.create(body));}
   }
   // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
   const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply|/restore)?)?$`).exec(p);

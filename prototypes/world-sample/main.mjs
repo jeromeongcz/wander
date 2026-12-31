@@ -4,11 +4,13 @@ import {builtInWorlds} from '../../app/shared/worlds/world.mjs';
 import {CUT} from '../../app/shared/stick3d/world.mjs';
 import {WORLD_SCALE} from '../../app/shared/stick3d/layout.mjs';
 import story from './story.json';
-import designs from './designs.json';
+import packed from './designs.gz';
 import {makeScene} from './scene.mjs';
 import {makePerson} from '../../app/shared/worlds/person.mjs';
 import {figureTextures} from './figures.mjs';
 
+// The town's drawings are packed to keep the page small; they are unpacked here, without fetching.
+const designs=JSON.parse(await new Response(new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let follow=false,view,people=[],solid=null,scene=null;
 // The chair on the camera's side of the table stood in front of the actors, so the sample films without it.
 const room=designs['Berdeng bahay: Kusina'];room.items=room.items.filter(i=>!i.name.startsWith('Chair on the right'));

@@ -2,14 +2,20 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {buildWorld} from './build.mjs';
+import {recipeFor} from './places.mjs';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),ease=p=>p*p*(3-2*p);
 /** Viewpoints taken from what the world holds. */
 export function spotsOf(world){
   const home=world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),stalls=world.items.filter(i=>i.type==='stall');
-  const spots={'Whole town':[V(20,18,23),V(-1,0,-6)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(-1,38,1),V(-1,0,-6)]};
+  const spots={'Whole town':[V(44,46,48),V(0,0,-10)],'Street':[V(3.5,2.6,13),V(-2,1.4,1)],'Top view':[V(0,100,2),V(0,0,-6)]};
   if(home)spots[home.inside?'Kitchen':'House']=[V(home.x+.3,2.5,home.z+6.8),V(home.x,1.4,home.z)];
   if(home?.front)spots['House front']=[V(home.x-1.5,2.4,home.z+11.4),V(home.x,1.8,home.z+5.4)];
+  // A look at each part of town that has something in it, from far and high enough to see over the buildings across the street.
+  for(const [label,name] of [['Church','Harap ng simbahan'],['School','Harap ng paaralan'],['Hospital','Hospital: Exterior'],['Terminal','City terminal'],['Village','Harap ng bahay kubo'],['Cemetery','Harap ng sementeryo']]){
+    const p=world.items.find(i=>i.type==='place'&&i.name===name);if(!p)continue;const far=recipeFor(name).w*1.5+5;
+    spots[label]=[V(p.x+Math.sin(p.turn??0)*far+3,far*.55,p.z+Math.cos(p.turn??0)*far),V(p.x,2,p.z)];
+  }
   if(stalls.length){const x=stalls.reduce((a,s)=>a+s.x,0)/stalls.length,z=Math.max(...stalls.map(s=>s.z));spots.Market=[V(x-.5,3.4,z+8),V(x,1.2,z-1.5)];}
   return spots;
 }
@@ -18,8 +24,8 @@ export function openWorld(element,world,{tick,designs}={}){
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.domElement.style.display='block';element.prepend(renderer.domElement);
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,250),controls=new OrbitControls(camera,renderer.domElement);
-  controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=60;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,500),controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.04;controls.maxDistance=130;
   const fit=()=>{const w=element.clientWidth||1,h=element.clientHeight||1;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=camera.aspect<.8?62:42;camera.updateProjectionMatrix();};
   const watcher=new ResizeObserver(fit);watcher.observe(element);fit();
   const built=buildWorld(scene,world,designs),spots=spotsOf(world);

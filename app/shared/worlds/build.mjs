@@ -1,6 +1,7 @@
 /** Builds the 3D scene of a world. Every building is solid on all sides; an inside is built only where the world asks for one. */
 import * as THREE from 'three';
 import {boundsOf,partsOf,textureOf} from './designs.mjs';
+import {bodyOf,recipeFor,startsAny,vehicles} from './places.mjs';
 
 const skies={night:{top:'#081246',low:'#6f96d4',hills:'#132463',hemi:['#a8c0ff','#5a4632',1.25],sun:['#c8d6ff',1.6],stars:true,glow:1},
   afternoon:{top:'#4a86d0',low:'#f6c58a',hills:'#6a7aa8',hemi:['#fff0d8','#8a6a48',1.7],sun:['#ffdcaa',2.2],stars:false,glow:0},
@@ -29,7 +30,9 @@ export function buildWorld(scene,world,designs={}){
   const rope=(to,points,color,r=.012)=>add(to,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),24,r,4),lit(color),0,0,0);
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const night=sky.glow>0,glass=night?lit('#ffd27a'):paint('#7fa8c8'),dim=night?lit('#2c3c74'):paint('#6f93b4');
-  const lamp=(to,x,y,z,power,range)=>{if(!night)return;const l=new THREE.PointLight('#ffbc66',power,range,1.6);l.position.set(x,y,z);to.add(l);};
+  // Only so many real lights: each one costs on a phone.
+  let lit_=0;
+  const lamp=(to,x,y,z,power,range)=>{if(!night||lit_++>=12)return;const l=new THREE.PointLight('#ffbc66',power,range,1.6);l.position.set(x,y,z);to.add(l);};
 
   function window_(to,x,y,z,material,facing=0){
     const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=facing;to.add(g);
@@ -189,28 +192,82 @@ export function buildWorld(scene,world,designs={}){
   }
   const road=it=>{flat(scene,(it.w??3)+.5,(it.d??10)+.5,paint('#6f6250',8),it.x,.006+it.z*.00001,it.z);flat(scene,it.w??3,it.d??10,paint('#b0a084',6),it.x,.014+it.z*.00001,it.z);};
 
+  /** A building from its saved drawing: the drawing stands as its front, with solid walls and a roof behind it. */
+  function place(it){
+    const r=recipeFor(it.name),view=designs[it.name],body=bodyOf(view,r);
+    if(!body.length){house({...it,type:'house',w:r.w,d:r.d,wall:r.wall??'#c8a86a',roof:r.top??'#8f4638'});return;}
+    const g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
+    let [x1,y1,x2,y2]=boundsOf(body);if(r.clip){x1=Math.max(x1,r.clip[0]);x2=Math.min(x2,r.clip[1]);}
+    // A drawing cut off by its own frame at the top is cut there too, not stretched into a tower.
+    if(r.top2)y2=Math.min(y2,r.top2);
+    const k=r.w/(x2-x1),H=(y2-y1)*k,d=r.d,mid=(x1+x2)/2;
+    if(!r.open){
+      const h=Math.max(2.4,H*r.tall),wall=r.wall;
+      box(g,r.w*.94,h,d,wall,0,h/2,0,1.5,'boards');box(g,r.w+.2,.2,d+.3,'#8d857a',0,.1,0,2);
+      if(r.roof==='pitched')roof(g,r.w*.94,d,h,r.top,wall);else box(g,r.w,.18,d+.3,r.top,0,h+.09,0,2,'ribs');
+      for(const s of [-1,1])for(const z of [-.25,.2])window_(g,s*(r.w*.47+.04),1.5,z*d,rnd()<.5?glass:dim,s*Math.PI/2);
+      window_(g,0,1.5,-d/2-.04,dim,Math.PI);
+    }
+    else flat(g,r.w+1,d+2,paint('#a9a39a',4),0,.025,0);
+    picture(g,textureOf(body,[x1,y1,x2,y2]),r.w,H,0,H/2+.05,d/2+(r.roof==='pitched'?.5:.08));
+    const stand=(items,z)=>{
+      if(!items.length)return;const [a,b1,c,e]=boundsOf(items),fit=Math.min(1,r.w*1.25/((c-a)*k)),high=(e-b1)*k*fit;
+      picture(g,textureOf(items),(c-a)*k*fit,high,((a+c)/2-mid)*k*fit,Math.max(high/2,((b1+e)/2-y1)*k),z);
+    };
+    for(const [words,out] of r.front)stand(view.items.filter(i=>startsAny(i,words)),d/2+out);
+    // A cemetery has its tombs in the yard behind the gate.
+    if(r.yard)for(let row=0;row<3;row++)for(let n=0;n<7;n++){const x=-r.w/2+1+n*(r.w-2)/6+rnd()*.3,z=d/2-1.6-row*2.1;box(g,.7,.55,1.2,'#cfcac0',x,.28,z);box(g,.1,.55,.1,'#e8e4da',x,.95,z-.55);box(g,.36,.1,.1,'#e8e4da',x,1.05,z-.55);}
+  }
+  /** A vehicle as the app draws it: its two sides a car's width apart, with the front and back between them. */
+  function vehicle(it){
+    const v=vehicles[it.kind],g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
+    const [x1,y1,x2,y2]=boundsOf([v.art]),k=v.length/(x2-x1),H=(y2-y1)*k,side=(art,z,facing)=>picture(g,textureOf([art],[x1,y1,x2,y2],null,'#1f1412'),v.length,H,0,H/2,z,facing);
+    side(v.art,v.width/2,0);
+    if(!v.width)return;
+    side(v.art.sides?.left??v.art,-v.width/2,v.art.sides?.left?Math.PI:0);
+    for(const [name,s] of [['front',1],['back',-1]]){
+      const art=v.art.sides?.[name];if(!art)continue;const [a,b1,c,e]=boundsOf([art]);
+      picture(g,textureOf([art],[a,b1,c,e],null,'#1f1412'),v.width,(e-b1)*k,s*v.length*.46,(e-b1)*k/2,0,s*Math.PI/2);
+    }
+  }
+  /** A rice field: rows of young rice. */
+  function field(it){
+    const w=it.w??20,d=it.d??20;flat(scene,w,d,paint('#7d8a3a',Math.round(w/5)),it.x,.02,it.z);
+    const cols=Math.max(1,Math.floor(w/.8)),count=Math.min(2600,Math.floor(w*d*1.6)),rows=Math.ceil(count/cols),rice=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.5,4),paint('#a8a840'),count),m=new THREE.Object3D();
+    for(let i=0;i<count;i++){m.position.set(it.x-w/2+.4+(i%cols)*.8,.25,it.z-d/2+.4+Math.floor(i/cols)*(d-.8)/rows);m.scale.setScalar(.7+rnd()*.6);m.updateMatrix();rice.setMatrixAt(i,m.matrix);}
+    scene.add(rice);
+  }
+  function plaza(it){
+    const w=it.w??8;flat(scene,w,it.d??8,paint('#b8ab90',5),it.x,.03,it.z);box(scene,2,.5,2,'#cfcac0',it.x,.25,it.z);box(scene,.9,1.6,.9,'#cfcac0',it.x,1.3,it.z);ball(scene,.4,'#8a8d92',it.x,2.5,it.z);
+    for(const s of [-1,1])for(const z of [-1,1]){box(scene,1.4,.1,.5,'#6b3f1f',it.x+s*w*.3,.45,it.z+z*3);box(scene,1.4,.45,.1,'#5a3418',it.x+s*w*.3,.22,it.z+z*3);}
+  }
   // Sky, ground, far hills and the things that fill the empty ground.
   const c=document.createElement('canvas');c.width=1024;c.height=512;const s=c.getContext('2d'),grad=s.createLinearGradient(0,0,0,300);
   grad.addColorStop(0,sky.top);grad.addColorStop(1,sky.low);s.fillStyle=grad;s.fillRect(0,0,1024,512);
   if(sky.stars)for(let i=0;i<500;i++){s.fillStyle=`rgba(255,255,255,${.3+rnd()*.6})`;s.fillRect(rnd()*1024,rnd()*220,1.5,1.5);}
   for(let i=0;i<26;i++){s.fillStyle=`rgba(255,255,255,${.04+rnd()*.07})`;s.beginPath();s.ellipse(rnd()*1024,90+rnd()*150,40+rnd()*90,5+rnd()*9,0,0,7);s.fill();}
   const dome=new THREE.CanvasTexture(c);dome.colorSpace=THREE.SRGBColorSpace;
-  add(scene,new THREE.SphereGeometry(95,32,16),new THREE.MeshBasicMaterial({map:dome,side:THREE.BackSide,fog:false}),0,0,0).castShadow=false;
-  scene.fog=new THREE.Fog(sky.low,42,110);
-  if(night)add(scene,new THREE.SphereGeometry(2.2,20,14),new THREE.MeshBasicMaterial({color:'#fff6d8',fog:false}),-30,34,-70);
-  flat(scene,180,180,paint('#8a7d5c',40),0,0,0);
-  for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=62+rnd()*14,m=add(scene,new THREE.SphereGeometry(9+rnd()*8,9,5,0,Math.PI*2,0,Math.PI/2),lit(sky.hills),Math.cos(a)*r,-.5,Math.sin(a)*r);m.scale.y=.45+rnd()*.3;m.castShadow=false;}
-  const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road};
+  add(scene,new THREE.SphereGeometry(190,32,16),new THREE.MeshBasicMaterial({map:dome,side:THREE.BackSide,fog:false}),0,0,0).castShadow=false;
+  scene.fog=new THREE.Fog(sky.low,110,290);
+  if(night)add(scene,new THREE.SphereGeometry(2.2,20,14),new THREE.MeshBasicMaterial({color:'#fff6d8',fog:false}),-60,70,-140);
+  flat(scene,400,400,paint('#8a7d5c',90),0,0,0);
+  for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=125+rnd()*25,m=add(scene,new THREE.SphereGeometry(18+rnd()*15,9,5,0,Math.PI*2,0,Math.PI/2),lit(sky.hills),Math.cos(a)*r,-.5,Math.sin(a)*r);m.scale.y=.25+rnd()*.2;m.castShadow=false;}
+  const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road,place,vehicle,field,plaza};
   for(const it of world.items)make[it.type](it);
   // Grass tufts, kept off roads and buildings.
-  const clear=(x,z)=>world.items.every(it=>{const r=it.type==='road';return r||it.type==='house'||it.type==='store'?Math.abs(x-it.x)>(it.w??4)/2+.4||Math.abs(z-it.z)>(it.d??3.4)/2+.4:true;});
-  const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.07,.3,4),paint('#4f7a3a'),1400),m=new THREE.Object3D();let n=0;
-  for(let i=0;i<700&&n<1397;i++){const x=rnd()*44-22,z=rnd()*44-30;if(!clear(x,z))continue;for(let k=0;k<3&&n<1400;k++){m.position.set(x+rnd()*.3-.15,.11,z+rnd()*.3-.15);m.rotation.set(rnd()*.4-.2,0,rnd()*.4-.2);m.scale.setScalar(.6+rnd()*.8);m.updateMatrix();tuft.setMatrixAt(n++,m.matrix);}}
+  // Grass stays off roads, buildings and everything else with a floor of its own.
+  const taken=world.items.flatMap(it=>{
+    if(it.type==='place'){const r=recipeFor(it.name),across=Math.abs(Math.sin(it.turn??0))>.7;return [{x:it.x,z:it.z,w:(across?r.d:r.w)+1,d:(across?r.w:r.d)+1}];}
+    return ['road','house','store','plaza','field'].includes(it.type)?[{x:it.x,z:it.z,w:it.w??4,d:it.d??3.4}]:[];
+  });
+  const clear=(x,z)=>taken.every(t=>Math.abs(x-t.x)>t.w/2+.4||Math.abs(z-t.z)>t.d/2+.4);
+  const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.07,.3,4),paint('#4f7a3a'),3000),m=new THREE.Object3D();let n=0;
+  for(let i=0;i<1600&&n<2997;i++){const x=rnd()*84-42,z=rnd()*76-48;if(!clear(x,z))continue;for(let k=0;k<3&&n<3000;k++){m.position.set(x+rnd()*.3-.15,.11,z+rnd()*.3-.15);m.rotation.set(rnd()*.4-.2,0,rnd()*.4-.2);m.scale.setScalar(.6+rnd()*.8);m.updateMatrix();tuft.setMatrixAt(n++,m.matrix);}}
   tuft.count=n;tuft.receiveShadow=true;scene.add(tuft);
 
   scene.add(new THREE.HemisphereLight(...sky.hemi));
-  const sun=new THREE.DirectionalLight(...sky.sun);sun.position.set(10,16,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
-  Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:70});scene.add(sun);
+  const sun=new THREE.DirectionalLight(...sky.sun);sun.position.set(22,36,26);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
+  Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,far:140});scene.add(sun);
 
   const local=new THREE.Vector3();
   return {
