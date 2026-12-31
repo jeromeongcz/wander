@@ -84,5 +84,20 @@ export function sanIsidro(){
   town.items.push(...green(-84,-79,84,48,320,taken),...green(-84,-152,40,-96,190,taken));
   const rivers=town.items.filter(i=>i.type==='water').map(i=>({w:i.w,line:curve(i.points,1)}));
   town.items=town.items.filter(i=>!['tree','palm','banana'].includes(i.type)||!rivers.some(r=>r.line.some(([x,z])=>Math.hypot(x-i.x,z-i.z)<r.w/2+.8)));
+  const roads=town.items.filter(i=>i.type==='road'&&!i.points&&!i.dirt),homes=town.items.filter(i=>i.type==='house'&&!i.story);
+  for(const h of homes){
+    let best=null;
+    for(const [turn,dx,dz] of [[0,0,1],[Math.PI,0,-1],[HALF,1,0],[-HALF,-1,0]]){
+      for(let far=h.d/2+.5;far<13;far+=.5){
+        const x=h.x+dx*far,z=h.z+dz*far;
+        if(homes.some(o=>o!==h&&Math.abs(o.x-x)<2.4&&Math.abs(o.z-z)<2.4))break;
+        if(roads.some(r=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2)){if(!best||far<best.far)best={far,turn};break;}
+      }
+    }
+    if(best){h.turn=best.turn;h.walk=Math.round((best.far-h.d/2)*10)/10;}
+  }
+  // Traffic: what stands on a street is driving along it, with bicycles and more besides.
+  town.items.push(...[['bicycle',-52,-20.8],['bicycle',2,-23.2],['motorcycle',-66,-23.5],['bicycle',44.8,-40],['bicycle',-20,9.8],['motorcycle',30,24.8],['tricycle',-40,24.8],['jeepney',-29,4],['bicycle',-7,-14]].map(([kind,x,z])=>({type:'ride',kind,x,z,turn:0})));
+  for(const v of town.items)if(v.type==='ride'&&roads.some(r=>Math.max(r.w,r.d)>25&&Math.abs(v.x-r.x)<r.w/2&&Math.abs(v.z-r.z)<r.d/2))v.go=true;
   return town;
 }

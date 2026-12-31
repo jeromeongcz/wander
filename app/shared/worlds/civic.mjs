@@ -95,8 +95,6 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
     },
     crossing(g){for(let z=-2.6;z<=2.6;z+=1)flat(g,3,.55,paint('#f2f0e8',1,'smooth'),0,.042,z);},
     goal(g){for(const z of [-1.8,1.8])tube(g,.07,.07,2,'#f4f4f4',0,1,z);box(g,.12,.12,3.7,'#f4f4f4',0,2,0);},
-    folk(g,it){const shirt=['#d8432f','#2e6fb0','#f2ead8','#e9b02a','#3f8a4c'];for(let i=0;i<4;i++){const x=Math.cos(i*2.4)*(.5+i*.25),z=Math.sin(i*2.4)*(.5+i*.25);
-      for(const s of [-.1,.1])tube(g,.07,.07,.55,'#33405a',x+s,.28,z,6);tube(g,.17,.24,.65,shirt[(i+Math.abs(it.x|0))%5],x,.85,z,8);ball(g,.2,'#c8906a',x,1.37,z,10);ball(g,.21,'#2a1c14',x,1.44,z-.04,10);}},
     flag(g){box(g,1.4,.5,1.4,'#cfcac0',0,.25,0);flag(g,0,0);},
     playground(g){
       flat(g,9,7,paint('#d8c08a',3),0,.035,0);
@@ -142,7 +140,6 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
     },
     haystack(g){tube(g,.05,.05,2.6,'#6b4a2a',0,1.3,0,6);tube(g,.55,1.3,1.3,'#d8b85a',0,.65,0,12);ball(g,.7,'#cfae50',0,1.45,0,10);},
     scarecrow(g){tube(g,.05,.05,1.9,'#6b4a2a',0,.95,0,6);box(g,1.3,.07,.07,'#6b4a2a',0,1.45,0);box(g,.6,.7,.3,'#b8402f',0,1.25,0);ball(g,.22,'#d8b85a',0,1.82,0,9);tube(g,0,.42,.3,'#c8a050',0,2.05,0,10);},
-    farmer(g){for(const s of [-.14,.14])tube(g,.07,.07,.5,'#4a4440',s,.25,0,6);const back=tube(g,.18,.22,.7,'#5a7a9a',0,.72,.18,8);back.rotation.x=.9;ball(g,.17,'#b07850',0,.95,.5,9);tube(g,0,.42,.22,'#d8b85a',0,1.14,.5,12);},
     well(g){tube(g,.7,.75,.8,'#a8a498',0,.4,0,14);tube(g,.55,.55,.05,'#2f5f7a',0,.82,0,14);for(const s of [-1,1])tube(g,.07,.07,1.8,'#6b4a2a',s*.7,.9,0,6);gable(g,1.6,1.1,1.8,.5,'#a8622f');box(g,.3,.3,.3,'#8a6a3a',0,1.2,0,1,'boards');},
     chickens(g){for(let i=0;i<4;i++){const x=Math.cos(i*2.4)*(.4+i*.3),z=Math.sin(i*2.4)*(.4+i*.3),body=['#f2ead8','#8a4a24','#c8742a','#2a2420'][i];ball(g,.17,body,x,.24,z,8);ball(g,.09,body,x+.16,.38,z,7);box(g,.05,.07,.02,'#d8302a',x+.17,.48,z);tube(g,0,.08,.22,body,x-.17,.33,z,5).rotation.z=1;}},
     footbridge(g){box(g,4.6,.14,1.6,'#8a6a3a',0,.42,0,2,'boards');for(const s of [-1,1]){box(g,4.6,.08,.08,'#7a5230',0,1.2,s*.75);for(let x=-2.1;x<=2.1;x+=1.4)tube(g,.06,.06,1.2,'#7a5230',x,.65,s*.75,6);}},
@@ -174,11 +171,16 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
     else if(it.kind==='van')car(3.8,1.7,1.6,'#e8e8ec','#d8d8dc','#4a6a80');
     else if(it.kind==='firetruck'){car(4.6,1.9,2,'#c8302a','#a82820');tube(g,.08,.08,3.6,'#e8e8e8',-.3,2.7,0).rotation.z=Math.PI/2;}
     else if(it.kind==='jeepney'){car(4.4,1.8,1.8,'#c8302a','#f0d9a8');box(g,1.1,.7,1.5,'#d8d8dc',2.7,.85,0);box(g,4.4,.14,1.86,'#e8b020',0,1.05,0);for(const s of [-1,1])wheel(2.7,s*.8);}
-    else{
+    else if(it.kind==='bicycle'){
+      for(const x of [-.55,.55])add(g,new THREE.TorusGeometry(.33,.035,8,20),paint('#1c1a1e'),x,.36,0);
+      for(const [x,y,l,a] of [[-.28,.52,.62,-1.05],[0,.62,.6,1.57],[.14,.5,.6,.75],[.46,.66,.62,.32],[-.3,.62,.5,.6]]){const bar=tube(g,.024,.024,l,'#2e6fb0',x,y,0,6);bar.rotation.z=a;}
+      box(g,.24,.07,.12,'#1c1a1e',-.28,.86,0);box(g,.06,.05,.5,'#333333',.38,1,0);
+    }else{
       const trike=it.kind==='tricycle';
       box(g,1.1,.35,.3,'#c8302a',0,.6,trike?-.35:0);wheel(.65,trike?-.35:0,.3);wheel(-.65,trike?-.35:0,.3);tube(g,.03,.03,.7,'#333333',.55,.95,trike?-.35:0).rotation.z=-.35;box(g,.06,.06,.6,'#333333',.66,1.28,trike?-.35:0);box(g,.55,.14,.28,'#1c1a1e',-.25,.85,trike?-.35:0);
       if(trike){box(g,1.5,.6,.8,'#e8b020',-.1,.65,.4);box(g,1.5,.1,.95,'#2a62b0',-.1,1.75,.35);for(const x of [-.8,.6])for(const z of [0,.75])tube(g,.035,.035,.8,'#4a4f5a',x,1.33,z);wheel(-.2,.85,.3);}
     }
+    return g;
   }
   return {civic:it=>{const g=group(it);make[it.kind]?.(g,it);},ride};
 }

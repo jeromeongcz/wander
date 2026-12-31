@@ -32,15 +32,15 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   for(const x of [(x0+x1)/2,(x1-w/2)/2])capiz(back,middle-x,1.85,.09,1.3,.95,0,true);
   capiz(back,0,1.85,.09,1.6,1,0,true);for(const side of [left,right])capiz(side,.2,1.8,.09,1.3,.95,0,true);
   // The front wall: a capiz window with flowers under it, and a two-leaf door with a fan light.
-  box(front,w,h,.12,GREEN,0,h/2,d/2,2,'boards');box(front,w+.02,.95,.16,DEEP,0,.48,d/2,3,'ribs');box(front,w+.06,.09,.2,TRIM,0,.99,d/2);box(front,w+.06,.1,.2,TRIM,0,h-.06,d/2);
+  /** A stretch of front wall, from one place to another along the house. */
+  const boards=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
+  /** A doorway with its frame, its two leaves swung back against the wall outside. */
+  const doorway=(x,z=d/2)=>{box(front,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(front,1.16,.1,.2,TRIM,x,h-.06,z);box(front,1.28,.12,.2,TRIM,x,2.22,z);for(const s of [-1,1]){box(front,.1,2.2,.2,TRIM,x+s*.59,1.1,z);box(front,.5,2.1,.06,WOOD,x+s*.9,1.07,z+.12,1,'boards');for(const y of [.55,1.5])box(front,.32,.62,.02,DARK,x+s*.9,y,z+.16);ball(front,.035,'#e0b84a',x+s*.72,1.05,z+.18,8);}};
+  boards(-w/2,.9);boards(2,w/2);doorway(1.45);
   capiz(front,-.95,1.8,d/2+.09,1.9,1,0,true);blooms(front,-.95,1.1,d/2+.2,1.9,'#e05a7a');
-  box(front,1.3,2.3,.08,TRIM,1.45,1.15,d/2+.06);for(const s of [-1,1]){box(front,.55,1.95,.08,WOOD,1.45+s*.29,.98,d/2+.1,1,'boards');for(const y of [.55,1.4])box(front,.36,.6,.03,DARK,1.45+s*.29,y,d/2+.15);ball(front,.035,'#e0b84a',1.45+s*.07,1.05,d/2+.17,8);}
-  add(front,new THREE.CircleGeometry(.56,18,0,Math.PI),lit('#e9e4cf'),1.45,1.98,d/2+.11).scale.y=.45;for(const a of [-.7,0,.7])box(front,.03,.28,.02,DARK,1.45+Math.sin(a)*.14,2.11,d/2+.125).rotation.z=-a;
 
   // The bedroom's window and the living room's door and window.
-  const wing=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
-  const bed=wing(x0,x1),sala=wing(x1,-w/2);capiz(bed,0,1.8,.09,1.6,1,0,true);blooms(bed,0,1.1,.2,1.6,'#e9b02a');capiz(sala,-.7,1.8,.09,1.3,1,0,true);
-  box(sala,1.02,2.15,.08,TRIM,.85,1.07,.08);box(sala,.86,2,.09,WOOD,.85,1,.11,1,'boards');for(const y of [.55,1.45])box(sala,.56,.6,.03,DARK,.85,y,.165);ball(sala,.035,'#e0b84a',.55,1.05,.19,8);
+  const bed=boards(x0,x1),door=(x1-w/2)/2+.85,sala=boards(x1,door-.55);boards(door+.55,-w/2);doorway(door);capiz(bed,0,1.8,.09,1.6,1,0,true);blooms(bed,0,1.1,.2,1.6,'#e9b02a');capiz(sala,0,1.8,.09,1.3,1,0,true);
 
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
   const overhead=roof(group(base,middle,0,0),all,d,h,'#a8352c',GREEN);
@@ -52,7 +52,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   box(g,all,.1,1.35,WOOD,middle,.2,d/2+.76,6,'boards');box(g,1.3,.09,.34,WOOD,1.45,.11,d/2+1.6,1,'boards');box(g,1.3,.06,.34,DARK,1.45,.03,d/2+1.9);
   const porch=box(front,all+.45,.07,1.65,'#a8352c',middle,h-.3,d/2+.8,6,'ribs');porch.rotation.x=.2;
   for(const x of [x0+.08,x1,-w/2,.6,w/2-.08]){box(front,.12,h-.5,.12,TRIM,x,(h-.5)/2,d/2+1.4);box(front,.2,.14,.2,DEEP,x,.14,d/2+1.4);}
-  for(const [a,b] of [[x0+.08,x1],[x1,-w/2],[-w/2,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
+  for(const [a,b] of [[x0+.08,x1],[x1,(x1-w/2)/2+.25],[(x1-w/2)/2+1.45,.6]]){box(front,b-a,.08,.09,TRIM,(a+b)/2,.72,d/2+1.4);for(let x=a+.2;x<b;x+=.2)box(front,.05,.56,.05,TRIM,x,.42,d/2+1.4);}
   for(const x of [-1.9,.05]){tube(front,.008,.008,.5,'#3a3a3a',x,h-.75,d/2+1.3,4);tube(front,.14,.09,.18,'#a4522f',x,h-1.08,d/2+1.3,10);for(let i=0;i<9;i++)ball(front,.08,'#4f9a3a',x+rnd()*.3-.15,h-.98-rnd()*.22,d/2+1.3+rnd()*.2-.1,6);}
   box(front,1.4,.09,.42,WOOD,-1.3,.52,d/2+.34,1,'boards');box(front,1.4,.4,.07,WOOD,-1.3,.86,d/2+.16,1,'boards');for(const s of [-1,1])box(front,.08,.34,.38,DARK,-1.3+s*.62,.34,d/2+.34);
 

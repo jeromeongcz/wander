@@ -6,6 +6,9 @@
 - In San Isidro the story's house is drawn on its own (story-house.mjs): a green home with capiz windows, a porch and yard, and a furnished kitchen. The characters and the table keep their places, so scene 1 plays as before.
 - Trees, palms, bananas, bushes and the forest are redrawn with leaf textures and fuller shapes. Roads have asphalt, sidewalks, curbs, lane lines and manholes; dirt roads have wheel tracks and pebbles. Whole-town view fell from about 47 to 38 frames a second on this computer.
 - The story's house now has four rooms: bedroom, living room, and the dining table with the kitchen, under one roof with a porch along the front. One neighbouring home made way for it. The "Living room", "Bedroom" and "Whole house" views show them.
+- Walking follows rules (`worlds/walk.mjs`): never through walls, furniture or water; in by the doorways, up the porch and lookout steps, across rivers on bridges, keeping to streets when that is about as short.
+- In the phone sample you can walk (joystick, keys or tap) and ride any parked or passing vehicle; traffic drives itself on the straight streets and waits for whoever is in the way. 105 of the 199 other homes now face a street with a paved walk to the door. Riding is not in the app's Worlds view or in videos yet.
+- The solid 3D figures are gone at the user's request (the 3D Lia, the townspeople, the drivers): people are the story's drawn characters. A rider shows only on a bicycle, motorcycle or tricycle; passing traffic shows nobody.
 - Buildings and vehicles are simple solid shapes drawn by the app; only the story's house has an inside. Parts that never move are joined by material so the town draws fast.
 - Checked in the desktop browser and at phone size; speed on a real phone is not checked. Videos still cannot use a world.
 

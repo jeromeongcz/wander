@@ -63,7 +63,7 @@ export function buildWorld(scene,world,designs={}){
     return parts;
   }
   function pot(to,x,z){tube(to,.16,.11,.28,'#a4522f',x,.14,z);for(let i=0;i<5;i++)ball(to,.1,pick(['#3f8a4c','#2f6e43','#d8567a']),x+rnd()*.2-.1,.34+rnd()*.14,z+rnd()*.2-.1,8);}
-  const homes=[],drawn=[];
+  const homes=[],drawn=[],rides=[];
   /** A wall or a flat part showing a drawing. */
   function picture(to,texture,w,h,x,y,z,facing=0){
     drawn.push(texture);const m=new THREE.MeshLambertMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide});drawn.push(m);
@@ -127,6 +127,8 @@ export function buildWorld(scene,world,designs={}){
       // A porch roof over the front.
       const porch=box(base,w+.2,.08,1.3,top,0,2.28,d/2+.62,2,'ribs');porch.rotation.x=.22;
       for(const s of [-1,1])tube(base,.06,.07,2.15,'#5a3418',s*(w/2-.05),1.05,d/2+1.15);
+      // A paved walk from the step to the street.
+      if(it.walk>1)flat(g,1.1,it.walk,paint('#c9c2b2',2),-w/4,.03,d/2+it.walk/2);
       box(g,1.2,.1,.5,'#8d857a',-w/4,.05,d/2+.42);pot(g,w/2-.3,d/2+.55);pot(g,-w/2+.2,d/2+.55);
     }else{
       box(base,w,h,.14,wall,0,h/2,-d/2,1.5,'boards');for(const s of [-1,1])box(base,.14,h,d,wall,s*w/2,h/2,0,1.5,'boards');
@@ -350,7 +352,7 @@ export function buildWorld(scene,world,designs={}){
   }
   else for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=Math.max(125,reach*2.1)+rnd()*25,m=add(scene,new THREE.SphereGeometry(18+rnd()*15,9,5,0,Math.PI*2,0,Math.PI/2),lit(reach>60?pick(['#3f6a3a','#4a7a44','#355c40']):sky.hills),middle.x+Math.cos(a)*r,-.5,middle.z+Math.sin(a)*r);m.scale.y=.25+rnd()*.2;m.castShadow=false;}
   const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road,place,vehicle,field,plaza,water,tree,tag:()=>{}};
-  const town=civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,glass,dim});make.civic=town.civic;make.ride=town.ride;
+  const town=civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,glass,dim});make.civic=town.civic;make.ride=it=>{rides.push({kind:it.kind,x:it.x,z:it.z,turn:it.turn??0,go:!!it.go,group:town.ride(it)});};
   for(const it of world.items)make[it.type](it);
   // Forest all around a big town, one shape drawn many times.
   if(reach>60){
@@ -381,18 +383,21 @@ export function buildWorld(scene,world,designs={}){
   Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,far:reach*3});scene.add(sun);
 
   // Everything that never moves or hides is joined by material: a town of thousands of parts then draws in a few passes.
-  {
-    scene.updateMatrixWorld(true);
-    const kept=new Set(homes.flatMap(h=>[...h.hide,...h.overhead])),stays=o=>{for(;o;o=o.parent)if(kept.has(o))return true;return false;},groups=new Map();
-    scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.customDepthMaterial||stays(o))return;const key=o.material.uuid+o.castShadow+o.receiveShadow;(groups.get(key)??groups.set(key,[]).get(key)).push(o);});
+  // A vehicle's parts are joined among themselves, so that it can still drive off.
+  const join=(root,stays)=>{
+    root.updateMatrixWorld(true);const into=root.matrixWorld.clone().invert(),groups=new Map();
+    root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.customDepthMaterial||stays(o))return;const key=o.material.uuid+o.castShadow+o.receiveShadow;(groups.get(key)??groups.set(key,[]).get(key)).push(o);});
     for(const meshes of groups.values()){
       if(meshes.length<2)continue;
-      const parts=meshes.map(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();if(!g.attributes.normal)g.computeVertexNormals();if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));g.applyMatrix4(m.matrixWorld);for(const name of Object.keys(g.attributes))if(!['position','normal','uv'].includes(name))g.deleteAttribute(name);g.clearGroups();return g;});
+      const parts=meshes.map(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();if(!g.attributes.normal)g.computeVertexNormals();if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));g.applyMatrix4(into.clone().multiply(m.matrixWorld));for(const name of Object.keys(g.attributes))if(!['position','normal','uv'].includes(name))g.deleteAttribute(name);g.clearGroups();return g;});
       const joined=mergeGeometries(parts);for(const g of parts)g.dispose();if(!joined)continue;
       const one=new THREE.Mesh(joined,meshes[0].material);one.castShadow=meshes[0].castShadow;one.receiveShadow=meshes[0].receiveShadow;
-      for(const m of meshes){m.geometry.dispose();m.removeFromParent();}scene.add(one);
+      for(const m of meshes){m.geometry.dispose();m.removeFromParent();}root.add(one);
     }
-  }
+  };
+  const under=set=>o=>{for(;o;o=o.parent)if(set.has(o))return true;return false;};
+  for(const r of rides)join(r.group,o=>{for(;o&&o!==r.group;o=o.parent)if(o.userData.apart)return true;return false;});
+  join(scene,under(new Set([...homes.flatMap(h=>[...h.hide,...h.overhead]),...rides.map(r=>r.group)])));
   const tags=world.items.filter(i=>i.type==='tag').map(it=>{
     const c=document.createElement('canvas');c.width=512;c.height=80;const x=c.getContext('2d');x.font='700 38px system-ui,sans-serif';
     const w=Math.min(500,x.measureText(it.label).width+36);x.fillStyle='rgba(255,253,246,.94)';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.roundRect((512-w)/2,10,w,60,14);x.fill();x.stroke();
@@ -402,6 +407,7 @@ export function buildWorld(scene,world,designs={}){
   });
   const local=new THREE.Vector3();
   return {
+    rides,
     /** Opens a house the camera looks into, from its front or from above. */
     openFor(camera,target){
       // Names show only from high up, where the town is being read like a map.

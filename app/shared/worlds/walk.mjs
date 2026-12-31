@@ -1,0 +1,122 @@
+/** Where people and vehicles can go in a world: never through walls, furniture or water; through doors, up steps, over bridges. */
+import {curve,footprints} from './footprints.mjs';
+
+const CELL=.3,BEDROOM=3.3,LIVING=3.5;
+/** A rectangle given by its middle and size in a thing's own frame, as a box in the world. */
+function box(it,x,z,w,d){
+  const c=Math.cos(it.turn??0),s=Math.sin(it.turn??0),cx=it.x+x*c+z*s,cz=it.z-x*s+z*c,hw=(Math.abs(c)*w+Math.abs(s)*d)/2,hd=(Math.abs(s)*w+Math.abs(c)*d)/2;
+  return [cx-hw,cz-hd,cx+hw,cz+hd];
+}
+/** The story house: walls with their doorways, and the furniture in its four rooms. */
+function storyHouse(it){
+  const w=it.w??5.4,d=it.d??4.4,x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b)=>out.push(box(it,x,z,a,b));
+  const wall=(from,to,z)=>add((from+to)/2,z,to-from,.14);
+  wall(x0,w/2,-d/2);
+  // The front, open at the kitchen door and the living room door.
+  const sala=(x1-w/2)/2+.85;wall(x0,sala-.55,d/2);wall(sala+.55,.9,d/2);wall(2,w/2,d/2);
+  for(const x of [x0,w/2])add(x,0,.14,d);
+  for(const x of [-w/2,x1])for(const [a,b] of [[-d/2,.82],[1.98,d/2]])add(x,(a+b)/2,.16,b-a);
+  // Table, counter and fridge; sofa, low table, television and shelf; bed, cabinet and desk.
+  add(-1.44,.17,1.9,.9);add(0,-d/2+.42,5.2,.68);add(2.22,-d/2+.45,.76,.64);
+  const s=(x1-w/2)/2,b=(x0+x1)/2;
+  add(s-.1,-d/2+.6,1.9,.72);add(x1+.55,.25,.72,.85);add(s,.15,1,.55);add(-w/2-.34,-.55,.52,1.1);
+  add(b-.35,-d/2+1.3,1.8,2.3);add(x1-.38,-.35,.66,1.22);add(x0+.42,.7,.6,.95);
+  // The porch rail, open before both doors.
+  wall(x0,x1,d/2+1.4);wall(x1,sala-.6,d/2+1.4);wall(sala+.6,.6,d/2+1.4);
+  return out;
+}
+/** What stands solid for one thing in the world. */
+function solidsOf(it){
+  const all=(...rows)=>rows.map(r=>box(it,...r));
+  if(it.story)return storyHouse(it);
+  if(it.type==='house'||it.type==='store')return all([0,0,it.w??4,it.d??3.4]);
+  if(it.type==='place')return all([0,0,it.w??8,it.d??6]);
+  if(it.type==='stall')return all([0,0,2,1.2]);
+  if(['tree','palm','banana','lamp','pole','drum','rock'].includes(it.type))return all([0,0,.4,.4]);
+  if(it.type==='fence')return all([0,0,it.w??5,.12]);
+  if(it.type!=='civic')return [];
+  const w=it.w,d=it.d;
+  switch(it.kind){
+    case 'church':return all([0,0,8,12],[5.7,4.4,3,3]);
+    case 'market':return all([0,-4.6,13,.2],...[0,1,2,3,4].map(i=>[-5+i*2.5,3.4,1.9,1]));
+    case 'hall':return all([0,0,w??12,d??8]);
+    case 'school':return all([0,-8,18,5],[-8,4,5,16]);
+    case 'clinic':return all([0,0,8,6]);
+    case 'police':return all([0,0,5.4,4.4]);
+    case 'fire':return all([0,0,8,7]);
+    case 'chapel':return all([0,0,4.8,6.2]);
+    case 'gazebo':return [];
+    case 'gas':return all([0,-5,4,2.6],[-2.4,0,.6,.4],[0,0,.6,.4],[2.4,0,.6,.4]);
+    case 'terminal':return all([-8,-4,3,2],...[0,1,2,3,4].flatMap(i=>[[-9+i*4.5,-5,.3,.3],[-9+i*4.5,0,.3,.3]]));
+    case 'cemetery':{const W=w??18,D=d??12;return all([-W/2,0,.3,D],[W/2,0,.3,D],[0,-D/2,W,.3],[-(W/4+.7),D/2,W/2-1.4,.3],[W/4+.7,D/2,W/2-1.4,.3],[0,-.3,W-2.6,D-2.8]);}
+    case 'barn':return all([0,-2,6,.3],[-3,0,.3,4]);
+    case 'bridge':return all([-(it.w??5)/2,0,.25,it.d??19],[(it.w??5)/2,0,.25,it.d??19]);
+    // The lookout hill is climbed only by its steps, on the side that faces the town.
+    case 'lookout':return all([-5,0,8,17],[5,0,8,17],[0,-5.2,2.2,7],[0,9.3,0,0]);
+    case 'hut':return all([0,-.1,3.6,2.8]);
+    default:{const [a,b]=footprints[it.kind]??[1,1];return ['crossing','folk','farmer','chickens','playground','footbridge','goal','shed','busstop','flag'].includes(it.kind)?[]:all([0,0,Math.min(a,2),Math.min(b,2)]);}
+  }
+}
+const SIZES={bus:[6.6,2.1],firetruck:[4.6,1.9],jeepney:[5.4,1.9],van:[3.8,1.7],tricycle:[1.8,1.6],motorcycle:[1.6,.5],bicycle:[1.5,.4]};
+export const rideSize=kind=>SIZES[kind]??[2,1];
+
+export function walkMap(world){
+  const items=world.items,xs=items.map(i=>i.x),zs=items.map(i=>i.z),X=Math.min(-20,...xs)-8,Z=Math.min(-30,...zs)-8,cols=Math.ceil((Math.max(20,...xs)+8-X)/CELL),rows=Math.ceil((Math.max(12,...zs)+8-Z)/CELL);
+  const water=items.filter(i=>i.type==='water'&&i.points).map(i=>({w:i.w,line:curve(i.points,.5)}));
+  const decks=items.filter(i=>i.kind==='bridge'||i.kind==='footbridge').map(i=>i.kind==='bridge'?{box:box(i,0,0,(i.w??5)-.3,(i.d??19)+5),y:.74}:{box:box(i,0,0,4.6,1.5),y:.5});
+  const inside=([a,b,c,d],x,z,r=0)=>x>a-r&&x<c+r&&z>b-r&&z<d+r;
+  /** A grid of where a body `r` wide cannot be. */
+  const grid=r=>{
+    const g=new Uint8Array(cols*rows),each=([a,b,c,d],fn)=>{for(let j=Math.max(0,Math.ceil((b-Z)/CELL));j<rows&&Z+j*CELL<=d;j++)for(let i=Math.max(0,Math.ceil((a-X)/CELL));i<cols&&X+i*CELL<=c;i++)fn(j*cols+i,X+i*CELL,Z+j*CELL);};
+    for(const river of water)for(const [x,z] of river.line){const h=river.w/2+r;each([x-h,z-h,x+h,z+h],(k,px,pz)=>{if(Math.hypot(px-x,pz-z)<h)g[k]=1;});}
+    for(const deck of decks)each(deck.box,(k,x,z)=>{if(inside(deck.box,x,z,-r*.5))g[k]=0;});
+    for(const it of items)for(const [a,b,c,d] of solidsOf(it))if(c>a||d>b)each([a-r,b-r,c+r,d+r],k=>{g[k]=1;});
+    return g;
+  };
+  const feet=grid(.22),wheels=grid(.85);
+  // Sidewalks and roads are the pleasant way to go, so routes keep to them.
+  const paved=new Uint8Array(cols*rows);
+  for(const i of items)if(i.type==='road'&&!i.points){const [a,b,c,d]=box({x:i.x,z:i.z},0,0,i.w??3,i.d??10);for(let j=Math.max(0,Math.ceil((b-Z)/CELL));j<rows&&Z+j*CELL<=d;j++)for(let k=Math.max(0,Math.ceil((a-X)/CELL));k<cols&&X+k*CELL<=c;k++)paved[j*cols+k]=1;}
+  const cell=(x,z)=>{const i=Math.round((x-X)/CELL),j=Math.round((z-Z)/CELL);return i<0||j<0||i>=cols||j>=rows?-1:j*cols+i;};
+  const at=k=>[X+(k%cols)*CELL,Z+Math.floor(k/cols)*CELL];
+  const blocked=(x,z,vehicle=false)=>{const k=cell(x,z);return k<0||!!(vehicle?wheels:feet)[k];};
+  const home=items.find(i=>i.story),lookout=items.find(i=>i.kind==='lookout');
+  /** How high the floor, porch, bridge or step is here. */
+  function height(x,z){
+    for(const deck of decks)if(inside(deck.box,x,z)){const [a,b,c,d]=deck.box,end=(c-a>d-b)?Math.min(x-a,c-x):Math.min(z-b,d-z);return deck.y*Math.max(0,Math.min(1,end/(deck.y>.6?2.5:.6)));}
+    if(home){const dx=x-home.x,dz=z-home.z,w=home.w??5.4,d=home.d??4.4;if(dx>-w/2-LIVING-BEDROOM&&dx<w/2){if(Math.abs(dz)<d/2)return .2;if(dz>=d/2&&dz<d/2+1.45)return .25;if(dz>=d/2+1.45&&dz<d/2+2.1&&Math.abs(dx-1.45)<.7)return dz<d/2+1.78?.16:.07;}}
+    if(lookout&&Math.abs(x-lookout.x)<1.9){const dz=z-lookout.z;if(dz>-1.9&&dz<9)return dz<2.2?5.2:Math.max(0,5.4*Math.sqrt(Math.max(0,1-(dz/9)**2))-.1);}
+    return 0;
+  }
+  /** The open place closest to a spot. */
+  function nearest(x,z,vehicle=false){
+    if(!blocked(x,z,vehicle))return [x,z];
+    for(let r=CELL;r<8;r+=CELL)for(let a=0;a<24;a++){const px=x+Math.cos(a*Math.PI/12)*r,pz=z+Math.sin(a*Math.PI/12)*r;if(!blocked(px,pz,vehicle))return [px,pz];}
+    return null;
+  }
+  const clear=(p,q)=>{const n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/(CELL/8));for(let i=1;i<=n;i++)if(blocked(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n))return false;return true;};
+  /** The way on foot from one spot to another, as corners to walk between; null when there is none. */
+  function path(from,to){
+    const a=nearest(...from),b=nearest(...to);if(!a||!b)return null;
+    const start=cell(...a),goal=cell(...b),cost=new Float32Array(cols*rows).fill(Infinity),back=new Int32Array(cols*rows),done=new Uint8Array(cols*rows),heap=[[0,start]];cost[start]=0;
+    const [gx,gz]=at(goal),push=e=>{let i=heap.push(e)-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=e[0])break;heap[i]=heap[p];i=p;}heap[i]=e;};
+    const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=last[0])break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;};
+    while(heap.length){
+      const [,k]=pop();if(k===goal)break;
+      if(done[k])continue;done[k]=1;
+      const i=k%cols,j=Math.floor(k/cols);
+      for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
+        if(!di&&!dj||i+di<0||i+di>=cols||j+dj<0||j+dj>=rows)continue;
+        const n=k+dj*cols+di;if(done[n]||feet[n]||di&&dj&&(feet[k+di]||feet[k+dj*cols]))continue;
+        const total=cost[k]+(di&&dj?1.414:1)*(paved[n]?.75:1);
+        if(total<cost[n]){cost[n]=total;back[n]=k;const [x,z]=at(n);push([total+Math.hypot(x-gx,z-gz)/CELL*.8,n]);}
+      }
+    }
+    if(start!==goal&&cost[goal]===Infinity)return null;
+    const cells=[];for(let k=goal;k!==start;k=back[k])cells.push(at(k));cells.push(a);cells.reverse();
+    // Straighten: skip corners that can be walked past in one line, but keep the choice of pavement.
+    const out=[cells[0]];for(let i=0;i<cells.length-1;){let j=Math.min(cells.length-1,i+12);while(j>i+1&&!clear(cells[i],cells[j]))j--;out.push(cells[j]);i=j;}
+    return out;
+  }
+  return {blocked,height,nearest,path};
+}

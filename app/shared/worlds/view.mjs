@@ -52,7 +52,7 @@ export function openWorld(element,world,{tick,designs}={}){
     controls.update();built.openFor(camera,controls.target);renderer.render(scene,camera);requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  return {scene,camera,controls,spots,go,
+  return {scene,camera,controls,spots,go,rides:built.rides,canvas:renderer.domElement,
     flyIn(){camera.position.set(16,15,23);controls.target.set(-2,1,0);go(first,2.2);},
     circle(){move=null;circle=controls.target.clone();},
     still(){move=circle=null;},
