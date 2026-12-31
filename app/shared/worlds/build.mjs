@@ -53,11 +53,11 @@ export function buildWorld(scene,world,designs={}){
     const mesh=add(to,new THREE.PlaneGeometry(w,h),m,x,y,z);mesh.rotation.y=facing;mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:texture,alphaTest:.5});drawn.push(mesh.customDepthMaterial);return mesh;
   }
   /** The house drawn in Assets: its wall on the front, its roof on the roof, its porch standing before it, plain matching walls elsewhere. */
-  function drawnFront(g,view,w,d,h,hide){
+  function drawnFront(g,view,w,d,h,hide,overhead){
     const walls=partsOf(view,'House'),top=partsOf(view,'Rusty iron roof','Roof');if(!walls.length)return false;
     const [x1,,x2]=boundsOf(walls),foot=boundsOf(walls)[1],k=w/(x2-x1),eave=5.05,front=new THREE.Group();g.add(front);hide.push(front);
     picture(front,textureOf(walls,[x1,foot,x2,eave],'#e8d9a8'),w,h,0,h/2,d/2+.09);
-    if(top.length){const half=d/2+.45,rise=1.25,slope=Math.hypot(half,rise),m=picture(g,textureOf(top,boundsOf(top),'#8c4a2c'),w+.72,slope,0,h+rise/2+.09,half/2);m.rotation.set(Math.atan2(rise,half)-Math.PI/2,0,0);hide.push(m);}
+    if(top.length){const half=d/2+.45,rise=1.25,slope=Math.hypot(half,rise),m=picture(g,textureOf(top,boundsOf(top),'#8c4a2c'),w+.72,slope,0,h+rise/2+.09,half/2);m.rotation.set(Math.atan2(rise,half)-Math.PI/2,0,0);overhead.push(m);}
     for(const [words,z] of [[['Porch with steps'],.95],[['Wooden bench'],.45],[['Porch roof'],1.05],[['Flowers','Bushes','Clay pots'],1.35]]){
       const items=partsOf(view,...words);if(!items.length)continue;const [a,b1,c,e]=boundsOf(items),mid=(x1+x2)/2;
       picture(front,textureOf(items),(c-a)*k,(e-b1)*k,((a+c)/2-mid)*k,((b1+e)/2-foot)*k,d/2+z);
@@ -95,7 +95,7 @@ export function buildWorld(scene,world,designs={}){
     box(g,w+.3,.18,d+.3,'#8d857a',0,.09,0,2);
     const base=new THREE.Group();base.position.y=.18;g.add(base);
     for(const a of [-1,1])for(const b of [-1,1])box(base,.18,h,.18,'#5a3418',a*w/2,h/2,b*d/2);
-    let hide=[];
+    let hide=[],overhead=[];
     if(!inside){
       box(base,w,h,d,wall,0,h/2,0,1.5,'boards');
       if(store){box(base,w*.7,1.1,.1,'#2a1d12',0,1.45,d/2+.02);box(base,w*.76,.12,.45,'#7a4a24',0,.9,d/2+.18);
@@ -115,12 +115,15 @@ export function buildWorld(scene,world,designs={}){
       box(front,w/2-1,h,.14,wall,-w/4-.5,h/2,d/2,1,'boards');box(front,w/2-.2,.9,.14,wall,w/4+.1,.45,d/2);box(front,w/2-.2,.75,.14,wall,w/4+.1,h-.375,d/2);
       box(front,.5,1.1,.14,wall,w/2-.25,1.45,d/2);window_(front,w/4-.1,1.45,d/2,glass);box(front,1.2,.65,.14,wall,-.4,h-.325,d/2);
       }
-      const parts=roof(base,w,d,h,outer?'#8c4a2c':top,wall);hide=[front,...parts];
-      if(outer)drawnFront(base,outer,w,d,h,hide);
+      overhead=roof(base,w,d,h,outer?'#8c4a2c':top,wall);hide=[front];
+      // The ceiling and its beams, seen from inside; they go with the roof when the camera looks down into the room.
+      const ceiling=flat(base,w-.1,d-.02,lit('#7a5638'),0,h-.04,0);ceiling.rotation.x=Math.PI/2;ceiling.castShadow=false;overhead.push(ceiling);
+      for(let z=-d/2+.5;z<d/2;z+=.9){const beam=box(base,w-.1,.1,.12,'#4a2d18',0,h-.1,z);beam.castShadow=false;overhead.push(beam);}
+      if(outer)drawnFront(base,outer,w,d,h,hide,overhead);
       flat(base,w-.1,d-.1,paint(inner?'#a9a39a':'#8a5a32',3,inner?'':'boards'),0,.02,0);if(!drawnRoom(base,inner,w,d,h))kitchen(base,w,d);
       box(g,1.4,.1,.5,'#8d857a',-.4,.05,d/2+.42);pot(g,w/2-.3,d/2+.5);
     }
-    homes.push({group:g,hide});
+    homes.push({group:g,hide,overhead,eave:h+.18});
   }
   function kitchen(g,w,d){
     const rug=add(g,new THREE.CircleGeometry(1.3,28),paint('#9a4a3a',2),0,.03,.15);rug.rotation.x=-Math.PI/2;
@@ -218,6 +221,8 @@ export function buildWorld(scene,world,designs={}){
         home.group.worldToLocal(local.copy(camera.position));
         const open=target.distanceTo(home.group.position)<4&&(local.z>2.2||local.y>4);
         for(const part of home.hide)part.visible=!open;
+        // Somebody inside, or looking in from below the eaves, still sees a roof.
+        for(const part of home.overhead)part.visible=!(open&&local.y>home.eave);
       }
     },
     dispose(){

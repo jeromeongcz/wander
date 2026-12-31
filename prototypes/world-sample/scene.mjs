@@ -5,7 +5,7 @@ import {cutoutsFor} from '../../app/shared/stick3d/world.mjs';
 import data from './scene.json';
 
 // Where the stage's middle (between the people) sits in the kitchen, from the house's middle. The table stands in front of them.
-const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05;
+const MID=-.2,BEHIND=-.45,ACROSS=.75,DEEP=.45,TABLE=.17,SIZE=1.05,FLOOR=.2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);};
 // Quick close-ups, as seconds into each of the four shots: [from, to, how much of the distance is left]. They snap in on a feeling or a line.
 const PUNCHES=[[[5.4,8,.78]],[[.6,2.4,.76]],[[.5,1.7,.72],[2.6,5,.8]],[[2.4,3.6,.74],[7.2,8.5,.74]]];
@@ -39,7 +39,7 @@ export function makeScene(view,home,{onPlay,onStop}){
         const g=p.canvas.getContext('2d');g.clearRect(0,0,p.canvas.width,p.canvas.height);paintNodes(g,p.canvas.width,p.canvas.height,{x:0,y:centerY,zoom:zoom*2},typeof nodes==='function'?nodes():nodes);p.texture.needsUpdate=true;p.key=key;
       }
       p.mesh.visible=true;p.mesh.scale.set(c.width*SIZE,c.height*SIZE,1);
-      p.mesh.position.set(spot.x,(c.height/2-c.foot)*SIZE+.03,spot.z);p.mesh.rotation.y=Math.atan2(camera.position.x-spot.x,camera.position.z-spot.z)*.6;
+      p.mesh.position.set(spot.x,(c.height/2-c.foot)*SIZE+FLOOR,spot.z);p.mesh.rotation.y=Math.atan2(camera.position.x-spot.x,camera.position.z-spot.z)*.6;
     }
     for(const [id,p] of planes)if(!used.has(id))p.mesh.visible=false;
     return people;
