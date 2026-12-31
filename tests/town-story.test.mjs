@@ -72,3 +72,9 @@ test('the camera does what the shot is for',()=>{
   assert.ok(at('discover',5,{props:[{holder:'a'}]}).target[1]<1.1);
   assert.ok(at('react',3).position[2]<at(undefined,3).position[2]);
 });
+
+test('whoever sweeps is shown down to the floor',()=>{
+  const cam={position:[0,1.6,6],target:[0,1.6,2],fov:40};
+  const shown=townCamera({at:{key:'market'}},cam,2.4,{stage:{actions:[{subject:'a',kind:'sweep'}]},actors:[{id:'a',x:2,z:2}],seconds:5,time:3});
+  assert.deepEqual([shown.target,shown.position[2]],[[2,.95,2],7.6]);
+});

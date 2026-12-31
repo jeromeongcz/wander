@@ -53,7 +53,7 @@ function follow(scene,t){
  return {shot:close?'close':'tight',focus:listener?listener.id:cut.id,from:cut.from,span:long};
 }
 // Too low in the picture for a close shot of a face, which would cut off the hands and the thing.
-const handwork=['pickup','putdown','give','open','write','stir','wipe','fix','tap'];
+const handwork=['pickup','putdown','give','open','write','stir','wipe','sweep','fix','tap'];
 const closeUp=(scene,own,shot)=>shot==='close'&&(own?[own]:scene.actions).some(a=>handwork.includes(a.kind)&&[a.subject,a.with].includes(own?own.subject:scene.focus??scene.actors[0]?.id))?'tight':shot;
 /** Everybody in one picture: what a pull back ends on, and where the focus goes from one to another. */
 const everybody=scene=>({focus:undefined,shot:scene.shot==='wide'||!scene.shot?scene.shot:'medium'});

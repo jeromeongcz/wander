@@ -186,7 +186,7 @@ export function armsOn(stage,sitters,id,t,cues){
 /** What goes to the skeleton. */
 export const poseOf=(s,h,arms)=>({side:s.side,...(s.open?{open:true}:{}),...(arms?{arms}:{}),...(s.side&&s.table?{flat:true}:{}),d:s.d,hip:s.hip,feet:s.feet,lean:h.lean*s.d,left:h.left??s.rest(-1),right:h.right??s.rest(1),fixed:{left:!!h.left,right:!!h.right},grip:h.grip,...(h.tilt?{tilt:h.tilt}:{})});
 
-const words={pickup:'pick up',putdown:'put down',drink:'drink from',reach:'reach for',give:'pass on',eat:'eat',open:'open',wipe:'wipe',stir:'stir',fix:'fix',tap:'tap',write:'write on',wear:'put on'};
+const words={pickup:'pick up',putdown:'put down',drink:'drink from',reach:'reach for',give:'pass on',eat:'eat',open:'open',wipe:'wipe',sweep:'sweep with',stir:'stir',fix:'fix',tap:'tap',write:'write on',wear:'put on'};
 /** Everything about sitting and handling that cannot be drawn as planned, in plain words. */
 export function sayProblems(problems,name=id=>id){
   return [...new Set(problems.map(({kind,id,name:thing,waiting,action,other,speaks,kept})=>{

@@ -5,9 +5,9 @@ import {bite,gripOf,phase} from './grips.mjs';
 import {standard} from './rig.mjs';
 
 /** These may also be done on a part of the drawn place, such as a door or a table, and then name no thing. */
-export const workKinds=['eat','drink','stir','wipe','fix','tap','wear','reach'];
+export const workKinds=['eat','drink','stir','wipe','sweep','fix','tap','wear','reach'];
 export const handKinds=['pickup','putdown','open','write',...workKinds];
-const tools={write:'pen',stir:'spoon',wipe:'cloth'};
+const tools={write:'pen',stir:'spoon',wipe:'cloth',sweep:'broom'};
 /** `lying` are the props where they rest, in the shot's own order, who holds them at first, and the edge of the table in front. Sets who holds what in `holders`: null once it is put down.
  * `rests` gets how much of a held thing is still where it lies (1) instead of in the hand (0), so nothing jumps from one to the other. */
 export function handle(poses,actions,t,lying,models,holders,rests={}){
@@ -27,8 +27,8 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     if(kind==='wear'&&model){if(!held&&p>=.3){holders[object]=action.subject;rests[object]=1-ease((p-.3)/.1);}pose.wears={...pose.wears,[object]:ease((p-.45)/.25)};}
     if(t>=action.start+action.duration)continue;
     const body=pose.body??standard,tall=['eat','drink'].includes(kind)?body.shoulder/standard.shoulder:1;
-    let x=pose.x+ahead*(kind==='tap'?.95:.6)*size,y=ground+(kind==='tap'?2:kind==='wipe'?1.3:1.62)*size*tall,half=.2*size;
-    if(!held&&!model&&kind!=='tap'&&lying.counter)y=lying.counter+.12;
+    let x=pose.x+ahead*(kind==='tap'?.95:.6)*size,y=ground+(kind==='tap'?2:kind==='wipe'?1.3:kind==='sweep'?1.25:1.62)*size*tall,half=.2*size;
+    if(!held&&!model&&kind!=='tap'&&kind!=='sweep'&&lying.counter)y=lying.counter+.12;
     // The table of the room itself: the cloth goes over the part of its top that this arm reaches.
     const top=kind==='wipe'&&!model&&pose.actor.wipes;
     if(top){const to=Math.sign((top.lo+top.hi)/2-pose.x)||1;y=ground+top.y;x=clamp(pose.x+to*1.1*size,top.lo+.1*size,top.hi-.1*size);
@@ -64,6 +64,7 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     else if(kind==='wear')Object.assign(reach,{both:true,side:undefined,spread:Math.min(.45,half/size),head:{k:ease((p-.35)/.25),y:.35*(pose.headSize??1),spread:.85*(pose.headSize??1)}});
     else if(kind==='stir'){const r=Math.min(.24*size,half*.5);x+=r*Math.cos(t*5);y+=.18*size+r*.4*Math.sin(t*5);}
     else if(kind==='wipe')x+=near*(top?half:.5*size)*Math.sin(t*4.5);
+    else if(kind==='sweep'){Object.assign(reach,{both:true,side:undefined,spread:.08});x+=near*.28*Math.sin(t*3.5);}
     else if(kind==='fix')Object.assign(reach,{both:true,side:undefined,spread:Math.min(.24,half/size*.6)+.05*Math.sin(t*6)}),y+=.06*size*Math.sin(t*9);
     else if(kind==='tap'){const beat=Math.max(0,Math.sin(t*9));if(held){reach.side*=-1;reach.onHand=true;}else if(model)y+=.22*size*beat;else x-=ahead*.22*size*beat;}
     // Bent knees and a bent back bring the hands down to what lies low: as far as the arms of this body need it.

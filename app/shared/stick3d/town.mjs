@@ -79,6 +79,8 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
   const closer=(at,k)=>{position=mix(target,position,k);if(at){const move=at.map((v,i)=>v-target[i]);target=at;position=position.map((v,i)=>v+move[i]);}};
   if(vehicle){target=[vehicle[0],1.1,vehicle[2]];position=[vehicle[0]-1.6,2.4,vehicle[2]+7];fov=46;}
   else if(town.sink){const k=ease((time-.4)/1.4);target=mix(target,[SINK[0]+.2,SINK[1]+.15,streetZ+SINK[2]],k);position=mix(position,[SINK[0],2.05,streetZ+1.9],k);fov+=(42-fov)*k;}
+  // Whoever sweeps is shown from head to floor, or the broom is out of the picture.
+  else if(actors.some(p=>(stage.actions??[]).some(q=>q.kind==='sweep'&&q.subject===p.id))){const who=actors.find(p=>stage.actions.some(q=>q.kind==='sweep'&&q.subject===p.id));target=[who.x,.95,who.z];position=[who.x,1.7,who.z+5.6];fov=40;}
   else if(stage.intent!=='hold'){
     const why=stage.intent,progress=ease(time/seconds);
     // A new place is taken in from further back, a confrontation from below the eyes.

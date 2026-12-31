@@ -347,6 +347,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const tool=nib&&(pose.bite?jsx(Oval,{x:hx,y:hy+.1*size,rx:.13*size,ry:.11*size,c:pose.bite,z:1.95})
       :pose.tool==='pen'?jsx(Capsule,{a:[hx,hy-.08],b:[hx+.13*size,hy+.3],width:.07,c:'#2f5fa8',z:1.8})
       :pose.tool==='spoon'?[jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.13*size,c:'#1a1723',z:1.75}),jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.075*size,c:'#c08a50',z:1.751})]
+      // The handle runs from the hands down to the straw on the floor, a step ahead.
+      :pose.tool==='broom'?[jsx(Capsule,{a:[hx-face*.1*size,hy+.2*size],b:[hx+face*.45*size,lift+.24*size],width:.11*size,c:'#1a1723',z:1.75}),jsx(Capsule,{a:[hx-face*.1*size,hy+.2*size],b:[hx+face*.45*size,lift+.24*size],width:.06*size,c:'#a9763f',z:1.751}),
+        ...[-2,-1,0,1,2].map(i=>jsx(Capsule,{a:[hx+face*.45*size,lift+.24*size],b:[hx+face*(.45+i*.08)*size,lift+.03],width:.07*size,c:i%2?'#c9a24a':'#d8b660',z:1.752}))]
       :jsx(Oval,{x:hx,y:hy-.05*size,rx:.34*size,ry:.13*size,c:'#f3ead6',z:1.6}));
     // Somebody in a bed of the place itself is drawn alone: `matched.mjs` lays them in it and covers them.
     const bed=pose.actor.bed&&!pose.actor.ownBed&&treated(environmentLook,jsx(Bed,{x:pose.x,size,side:face,z:1.25}));

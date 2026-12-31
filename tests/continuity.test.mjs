@@ -24,3 +24,11 @@ test('Check shots reports the story plan and the slips between shots',()=>{
   const lines=planFindings(sheet,[{id:'s',title:'S'}]).map(f=>f.line);
   assert.ok(lines.includes('continuity')&&lines.includes('story'));
 });
+
+test('a thing on the table neither vanishes nor appears by itself',()=>{
+  const plate={props:[{model:'plate'}]};
+  assert.match(said(shot('1',plate),shot('2',{}))[0],/plate was lying there in the shot before and is gone/);
+  assert.match(said(shot('1',{}),shot('2',plate))[0],/plate is lying there, but was not/);
+  assert.deepEqual(said(shot('1',plate),shot('2',plate)),[]);
+  assert.deepEqual(said(shot('1',{props:[{model:'plate',holder:'lia'}],actions:[{subject:'lia',kind:'putdown',object:'plate',start:0}]}),shot('2',plate)),[]);
+});

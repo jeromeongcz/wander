@@ -5969,3 +5969,4 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 - Quality: the story plan's problems show in Check shots.
 - Not done from the plan: a separate approval of the story plan before the script; separate dialogue and narration passes; computed World State that refuses a shot; walking on town paths; camera intent outside a town; delivery per line, place ambience and music on beats.
 - Not checked: any real AI request, the new screens in the app, playback, export.
+- Added 2026-12-31: Check shots flags a thing that vanishes from, or appears on, a table between shots; a sweep action draws a broom, and the town camera shows the sweeper down to the floor. Checked with still pictures only.

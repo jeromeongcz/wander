@@ -1,7 +1,7 @@
 import {sleepingBaby} from './art/storybook.mjs';
 
 /** A baby in the arms of a grown-up. The plan has no word for it: it sets somebody very small beside a grown-up, who would then stand there like a schoolchild. Here the baby becomes a bundle that grown-up holds in both arms. */
-const BABY=.5,BESIDE=1.3,still=['idle','blink','look','smile','tired','cry','sad'],busy=['lie','kneel','walk','run','jump','fly','drive','sail','path','wave','point','give','hug','holdhands','push','pickup','putdown','open','write','eat','drink','stir','wipe','fix','tap','wear','reach','custom'];
+const BABY=.5,BESIDE=1.3,still=['idle','blink','look','smile','tired','cry','sad'],busy=['lie','kneel','walk','run','jump','fly','drive','sail','path','wave','point','give','hug','holdhands','push','pickup','putdown','open','write','eat','drink','stir','wipe','sweep','fix','tap','wear','reach','custom'];
 /** How much room the baby takes, for the arms around it: it is drawn by `art`. */
 const room=[{type:'ellipse',color:'#b9d0ea',points:[0,.42,.66,.42],width:.02,glow:false}];
 const known={plain:new WeakMap(),lit:new WeakMap()};
