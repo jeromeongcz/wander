@@ -1,3 +1,7 @@
+## 2026-12-31: Named 3D action destinations — documentation
+
+- Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.
+
 ## 2026-12-31: Midday lighting in 3D towns
 
 - Mapped the shot editor's midday time to the 3D town's day palette; sunset continues to use afternoon. Unknown times now use day rather than night. Removed the separate sunset remapping in the town adapter so the renderer owns the mapping.
