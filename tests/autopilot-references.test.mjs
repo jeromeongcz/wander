@@ -20,9 +20,10 @@ async function stopped(t){
   assert.equal((await plan()).references,true);await go();
   const run=await until(async()=>{const r=await mine();return r?.state!=='running'&&r;},'it did not stop');
   assert.deepEqual([run.state,run.choosing],['paused',true],run.detail);assert.match(run.detail,/The AI draws every one you leave empty/);
-  assert.equal(asked.length,1,'only the story was asked for');assert.equal((await plan()).references,false,'it stops there once');
-  const draft=(await doc()).draft,place='place-'+draft.environments[0].identity.id;assert.deepEqual(draft.stickDesigns.picks[place],{saved:''});
-  const planned=async()=>{await go();const d=await until(async()=>{const d=await doc();return d.staging.scenes.every(s=>s.planned)&&d;},'the shots were not planned');await call(`/projects/${id}/autopilot/cancel`,{});return d.draft;};
+  assert.equal((await plan()).references,false,'it stops there once');
+  const {draft,staging,approved}=await doc();assert.ok(staging.scenes.every(s=>s.planned)&&approved,'the shots are planned and Video Production is open');
+  const place='place-'+draft.environments[0].identity.id;assert.deepEqual(draft.stickDesigns.picks[place],{saved:''});
+  const planned=async()=>{await go();await until(async()=>{const r=await mine();return r.state!=='running'||!['shots','references'].includes(r.step);},'it did not get past References');const d=await doc();await call(`/projects/${id}/autopilot/cancel`,{});return d.draft;};
   return {call,id,doc,mine,place,planned};
 }
 test('a reference the person chose is used as it is',{timeout:60_000},async t=>{

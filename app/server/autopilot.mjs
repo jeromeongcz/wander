@@ -205,7 +205,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function shots(ctx){
     if(read(ctx.id).approved)return;
-    if(read(ctx.id).staging.scenes.every(s=>!s.planned))await references(ctx,true);
+    // Somebody who wants to choose does so once Video Production is open, so no place is drawn ahead of them.
+    if(!ctx.choose&&read(ctx.id).staging.scenes.every(s=>!s.planned))await references(ctx,true);
     let out={detail:''};
     for(let tries=0;tries<2;tries++){
       const missing=read(ctx.id).staging.scenes.filter(s=>!s.planned).map(s=>s.id);if(!missing.length)break;

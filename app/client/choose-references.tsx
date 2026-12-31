@@ -8,7 +8,7 @@ import type {Job,Project} from '../shared/model.ts';
 import type {Creative,Provider,Routes} from '../shared/creative.ts';
 
 type Loaded={projects:Project[];jobs:Job[];creative:Record<string,Creative>;aiRoutes:Routes;aiLimits:Provider[]};
-/** The references of a project whose run stopped for them, before the plan is approved. `turn` changes when its work does. */
+/** The references of a project whose run stopped for them. `turn` changes when its work does. */
 export default function ChooseReferences({projectId,title,online,turn,refresh,onClose}:{projectId:string;title:string;online:boolean;turn:string;refresh:()=>void;onClose:()=>void}){
   const [data,setData]=useState<Loaded>(),[error,setError]=useState('');
   const load=useCallback(()=>request<Loaded>('/state?project='+encodeURIComponent(projectId)).then(next=>{setData(next);setError('');},()=>setError('The references could not be loaded. Close this and try again.')),[projectId]);
