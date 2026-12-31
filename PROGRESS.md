@@ -1,3 +1,10 @@
+## 2026-12-31: San Isidro street and house names (feature/san-isidro-addresses)
+
+- Named the 19 roads with distinct gemstone street names. Assigned each of the 199 ordinary houses to its nearest road and numbered it within that road; the green story house and old house keep descriptive names. Names are saved as validated world data, including in copies.
+- The whole-town map shows street names with the existing landmark labels. Assets → Worlds → Look around offers Find house, which moves the camera to a named house. The list displays the selected name.
+- Focused address and world tests passed (5/5), TypeScript and whitespace checks passed. The initial address assignment uses the road centerline and may not match a preferred postal address where two roads meet. Live browser display, mobile layout and video output were not checked.
+- This is the naming and finding phase. Editing an individual house in the app is separate work. No provider request or merge.
+
 ## 2026-12-31: Main review fixes — request budgets, usage and saved worlds
 
 - On `fix/main-review-budget-worlds-usage`: story planning, its optional improvement, script writing and viewer reading each consume one request before provider dispatch. The Autopilot estimate includes the extra requests; reaching the agreed budget stops the run without sending another request.

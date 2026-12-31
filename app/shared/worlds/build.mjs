@@ -398,7 +398,7 @@ export function buildWorld(scene,world,designs={}){
   const under=set=>o=>{for(;o;o=o.parent)if(set.has(o))return true;return false;};
   for(const r of rides)join(r.group,o=>{for(;o&&o!==r.group;o=o.parent)if(o.userData.apart)return true;return false;});
   join(scene,under(new Set([...homes.flatMap(h=>[...h.hide,...h.overhead]),...rides.map(r=>r.group)])));
-  const tags=world.items.filter(i=>i.type==='tag').map(it=>{
+  const tags=world.items.filter(i=>i.type==='tag'||i.type==='road'&&i.label).map(it=>{
     const c=document.createElement('canvas');c.width=512;c.height=80;const x=c.getContext('2d');x.font='700 38px system-ui,sans-serif';
     const w=Math.min(500,x.measureText(it.label).width+36);x.fillStyle='rgba(255,253,246,.94)';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.roundRect((512-w)/2,10,w,60,14);x.fill();x.stroke();
     x.fillStyle='#2a1c14';x.textAlign='center';x.textBaseline='middle';x.fillText(it.label,256,42,480);

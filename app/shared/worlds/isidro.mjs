@@ -1,6 +1,7 @@
 /** Bayan ng San Isidro, laid out after the person's own map: north is -z. The story's house stands among the homes south of the national road. */
 const HALF=Math.PI/2;
 import {curve,footprints} from './footprints.mjs';
+import {nameSanIsidro} from './addresses.mjs';
 const at=(type,list,shared)=>list.map(([x,z,more])=>({type,x,z,...shared,...more}));
 const civic=(kind,x,z,more)=>({type:'civic',kind,x,z,...more});
 // Pale walls under mostly red roofs, as on the map.
@@ -101,5 +102,5 @@ export function sanIsidro(){
   // Traffic: what stands on a street is driving along it, with bicycles and more besides.
   town.items.push(...[['bicycle',-52,-20.8],['bicycle',2,-23.2],['motorcycle',-66,-23.5],['bicycle',44.8,-40],['bicycle',-20,9.8],['motorcycle',30,24.8],['tricycle',-40,24.8],['jeepney',-29,4],['bicycle',-7,-14]].map(([kind,x,z])=>({type:'ride',kind,x,z,turn:0})));
   for(const v of town.items)if(v.type==='ride'&&roads.some(r=>Math.max(r.w,r.d)>25&&Math.abs(v.x-r.x)<r.w/2&&Math.abs(v.z-r.z)<r.d/2))v.go=true;
-  return town;
+  return nameSanIsidro(town);
 }

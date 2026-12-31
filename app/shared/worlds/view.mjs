@@ -76,6 +76,7 @@ export function openWorld(element,world,{tick,designs}={}){
   }
   requestAnimationFrame(frame);
   return {scene,camera,controls,spots,go,rides:built.rides,canvas:renderer.domElement,
+    focusHouse(house){circle=null;move={from:[camera.position.clone(),controls.target.clone()],to:[V(house.x+5,7,house.z+9),V(house.x,1,house.z)],start:performance.now(),seconds:1.4};},
     flyIn(){camera.position.set(16,15,23);controls.target.set(-2,1,0);go(first,2.2);},
     circle(){move=null;circle=controls.target.clone();},
     still(){move=circle=null;},
