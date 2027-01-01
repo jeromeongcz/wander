@@ -6,3 +6,4 @@ export function continuityLedger(draft:Draft):{
   problems:{sceneId:string;shotId:string;instance:string;text:string}[];
   transitions:{sceneId:string;fromSceneId:string;fromShotId:string;shotId:string;instance:string;from:string|null;to:string|null;explained:boolean}[];
 };
+export function dependentScenesAfterPropChange(before:Draft,after:Draft):string[];
