@@ -112,6 +112,20 @@ test('Continue retries a failed production step without repeating completed audi
   assert.equal(exported.seen.music,3);
   assert.equal(exported.seen.renders,1);
 });
+test('a later prop edit must pass continuity again before the manual render',async t=>{
+  const first=await project(t,{choice:{stopBeforeExport:true}});
+  assert.equal(first.run.state,'completed');
+  const shot=first.draft.scenes[0].production.shots[0];
+  shot.stage={props:[{model:'cup',instance:'cup-1'},{model:'cup',instance:'cup-1'}]};
+  const blocked=await first.go({exportOnly:true});
+  assert.equal(blocked.run.state,'stopped');
+  assert.match(blocked.run.detail,/same object instance cup-1/);
+  assert.equal(blocked.seen.renders,0);
+  shot.stage.props.pop();
+  const fixed=await first.go({exportOnly:true});
+  assert.equal(fixed.run.state,'completed',fixed.run.detail);
+  assert.equal(fixed.seen.renders,1);
+});
 test('a shot whose action is wrong is changed at once, one that is only unclear before Check video passes',async t=>{
   const look=check=>seen=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:!seen.asked.length,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
   const wrong=await project(t,{look:look('action')});assert.equal(wrong.run.state,'completed',wrong.run.detail);assert.equal(wrong.seen.asked.length,1);assert.match(wrong.seen.asked[0].target.instruction,/Make Mira walk/);
