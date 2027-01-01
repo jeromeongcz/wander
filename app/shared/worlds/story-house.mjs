@@ -1,5 +1,5 @@
 /** How far the living room and then the bedroom reach to the left of the kitchen. */
-import {LIVING,BEDROOM} from './room-layout.mjs';
+import {LIVING,BEDROOM,DINING_X,KITCHEN_CHAIR_X} from './room-layout.mjs';
 export {LIVING,BEDROOM};
 
 /** The story's own house, a green wooden home with capiz windows and a porch: bedroom, living room, and dining table with the kitchen. The characters stand
@@ -38,10 +38,11 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   const boards=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
   /** A framed doorway with independently hinged leaves. */
   const doorway=(x,name,z=d/2)=>{
-    box(front,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(front,1.16,.1,.2,TRIM,x,h-.06,z);box(front,1.28,.12,.2,TRIM,x,2.22,z);
+    const frame=group(front,0,0,0);if(houseId){frame.userData.apart=true;frame.userData.worldPeek=houseId+'/'+name+'/smart/door-peek';}
+    box(frame,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(frame,1.16,.1,.2,TRIM,x,h-.06,z);box(frame,1.28,.12,.2,TRIM,x,2.22,z);
     for(const s of [-1,1]){
-      box(front,.1,2.2,.2,TRIM,x+s*.59,1.1,z);
-      const hinge=group(front,x+s*.55,0,z+.04);
+      box(frame,.1,2.2,.2,TRIM,x+s*.59,1.1,z);
+      const hinge=group(frame,x+s*.55,0,z+.04);
       if(houseId){hinge.userData.apart=true;hinge.userData.worldDoor=houseId+'/door/'+name;hinge.userData.side=s;}
       else hinge.rotation.y=s*1.45;
       box(hinge,.5,2.1,.06,WOOD,-s*.25,1.07,0,1,'boards');
@@ -50,20 +51,21 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
     }
   };
   /** A stretch of front wall with an open window in it, so that the camera can look and fly through. */
-  const windowed=(from,to,x,ww,flowers)=>{
+  const windowed=(from,to,x,ww,flowers,room)=>{
+    const frame=group(front,0,0,0);if(houseId){frame.userData.apart=true;frame.userData.worldPeek=houseId+"/"+room+"/smart/window";}
     const z=d/2,a=x-ww/2,b=x+ww/2,low=1.25,high=2.4;boards(from,a);boards(b,to);
-    box(front,ww,low,.12,GREEN,x,low/2,z,1,'boards');box(front,ww,.95,.16,DEEP,x,.48,z,2,'ribs');box(front,ww,.09,.2,TRIM,x,.99,z);
-    box(front,ww,h-high,.12,GREEN,x,(h+high)/2,z,1,'boards');box(front,ww,.1,.2,TRIM,x,h-.06,z);
-    box(front,ww+.24,.09,.26,WOOD,x,low-.02,z+.02);box(front,ww+.24,.09,.2,DARK,x,high+.02,z);
-    for(const s of [-1,1]){box(front,.08,high-low,.2,DARK,x+s*(ww/2+.03),(low+high)/2,z);
+    box(frame,ww,low,.12,GREEN,x,low/2,z,1,'boards');box(frame,ww,.95,.16,DEEP,x,.48,z,2,'ribs');box(frame,ww,.09,.2,TRIM,x,.99,z);
+    box(frame,ww,h-high,.12,GREEN,x,(h+high)/2,z,1,'boards');box(frame,ww,.1,.2,TRIM,x,h-.06,z);
+    box(frame,ww+.24,.09,.26,WOOD,x,low-.02,z+.02);box(frame,ww+.24,.09,.2,DARK,x,high+.02,z);
+    for(const s of [-1,1]){box(frame,.08,high-low,.2,DARK,x+s*(ww/2+.03),(low+high)/2,z);
       // Its capiz shutters, slid open to either side outside.
-      const q=group(front,x+s*(ww/2+.26),(low+high)/2,z+.1);box(q,.42,high-low,.05,DARK,0,0,0);for(let i=0;i<2;i++)for(let j=0;j<6;j++)box(q,.16,.16,.02,lit((i+j)%3?'#e9e4cf':'#d7e2d4'),-.09+i*.18,-.45+j*.18,.035);}
+      const q=group(frame,x+s*(ww/2+.26),(low+high)/2,z+.1);box(q,.42,high-low,.05,DARK,0,0,0);for(let i=0;i<2;i++)for(let j=0;j<6;j++)box(q,.16,.16,.02,lit((i+j)%3?'#e9e4cf':'#d7e2d4'),-.09+i*.18,-.45+j*.18,.035);}
     blooms(front,x,1.08,z+.2,ww,flowers);
   };
-  windowed(-w/2,.9,-.9,1.8,'#e05a7a');boards(2,w/2);doorway(1.45,'kitchen');
+  windowed(-w/2,.9,-.9,1.8,'#e05a7a','kitchen');boards(2,w/2);doorway(1.45,'kitchen');
 
   // The bedroom's window and the living room's door and window.
-  const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f');boards(door+.55,-w/2);doorway(door,'living');
+  const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a','bedroom');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f','living');boards(door+.55,-w/2);doorway(door,'living');
 
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
   const overhead=roof(group(base,middle,0,0),all,d,h,ROOF,GREEN);
@@ -104,6 +106,16 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   for(let i=0;i<5;i++){box(base,.56,.62,.03,'#b07c4c',-1.22+i*.66,.4,cz+.31,1,'boards');ball(base,.03,'#e0b84a',-1.02+i*.66,.55,cz+.34,7);}
   for(let i=0;i<26;i++)for(let j=0;j<2;j++)box(base,.12,.12,.02,(i+j)%2?'#f2ead8':'#7fb5a0',-1.5+i*.128,.97+j*.128,face+.012,1,'smooth');
   box(base,.66,.03,.4,'#aab4bd',wx,.915,cz,1,'smooth');box(base,.54,.02,.3,'#6f7a84',wx,.93,cz,1,'smooth');tube(base,.025,.025,.3,'#c8d0d8',wx,1.06,cz-.22,8);tube(base,.022,.022,.2,'#c8d0d8',wx,1.2,cz-.14,8).rotation.x=Math.PI/2;
+  // A real dish and a small drying rack, shared with the wash action.
+  if(houseId){
+    const rack=group(base,-.25,.91,-1.7);
+    box(rack,.42,.025,.32,'#aab4bd',0,0,0);
+    for(const x of [-.17,-.08,.08,.17])box(rack,.018,.17,.28,'#c8d0d8',x,.08,0);
+    const dish=group(base,wx,.96,cz+.08);dish.userData.apart=true;dish.userData.worldSmartDish=houseId+'/kitchen/smart/sink';
+    dish.userData.home=dish.position.clone();
+    tube(dish,.15,.11,.025,'#f4f0e4',0,0,0,20);
+    const rim=add(dish,new THREE.TorusGeometry(.14,.008,6,20),paint('#2e6fb0'),0,.016,0);rim.rotation.x=Math.PI/2;
+  }
   box(base,.5,.035,.34,'#c89a5a',-.62,.925,cz+.04,1,'boards');for(const [x,z,c,r] of [[-.72,.05,'#d8432f',.07],[-.6,-.04,'#e9822a',.06],[-.5,.07,'#5a9a3a',.08],[-.66,.12,'#7a3a7a',.07]])ball(base,r,c,x,.99,cz+z,9);
   tube(base,.19,.17,.27,'#e8e4da',1.35,1.04,cz,16);ball(base,.175,'#d8d4ca',1.35,1.17,cz,14).scale.y=.45;box(base,.09,.05,.02,'#d8432f',1.35,1.02,cz+.19);
   // The stove, with the pot on it and pans and ladles on a rail above.
@@ -142,7 +154,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
     if(chosen('bedroom','woven-rug'))flat(base,.95,.7,paint('#c8a25e',4,'ribs'),x0+1.2,.035,d/2-.65);
   }
   // The table, set for four on a cloth, with rice and the dish in the middle.
-  const tx=-1.44,tz=.17,tw=1.88;
+  const tx=DINING_X,tz=.17,tw=1.88;
   box(base,tw,.09,.9,WOOD,tx,.805,tz,1,'boards');for(const a of [-1,1])for(const b of [-1,1])box(base,.1,.78,.1,DARK,tx+a*(tw/2-.1),.39,tz+b*.35);
   box(base,tw+.04,.014,.7,'#f7f1de',tx,.857,tz,1,'smooth');for(const s of [-1,1]){box(base,tw+.05,.016,.05,'#c8392f',tx,.858,tz+s*.3,1,'smooth');box(base,.012,.16,.7,'#f7f1de',tx+s*(tw/2+.025),.78,tz,1,'smooth');}
   for(let i=0;i<4;i++){const x=tx-tw*.36+i*tw*.24;const plate=new THREE.Group();base.add(plate);plate.position.set(x,.864,tz+.12);
@@ -150,7 +162,7 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
     tube(plate,.17,.12,.03,'#f4f0e4',0,.021,0,22);const rim=add(plate,new THREE.TorusGeometry(.155,.009,6,22),paint('#2e6fb0'),0,.037,0);rim.rotation.x=Math.PI/2;box(base,.022,.008,.2,'#c8d0d8',x+.19,.868,tz+.12,1,'smooth');tube(base,.045,.038,.13,'#bfe0e8',x+.13,.93,tz-.08,10);}
   tube(base,.17,.11,.1,'#e8e0d0',tx-.25,.915,tz-.2,18);ball(base,.14,'#fbf8ef',tx-.25,.96,tz-.2,14).scale.y=.55;tube(base,.2,.13,.09,'#a4522f',tx+.3,.91,tz-.2,18);for(let i=0;i<6;i++)ball(base,.055,['#b86a2a','#d8862a','#5a9a3a'][i%3],tx+.3+Math.cos(i)*.09,.97,tz-.2+Math.sin(i)*.09,8);
   // One chair at the end, out of the way of the people.
-  {const q=furnitureGroup(base,-1.95,1.25,Math.PI/2,houseId,'kitchen/chair',group);box(q,.45,.07,.45,'#7a4a24',0,.5,0);box(q,.07,.55,.45,'#7a4a24',-.23,1.02,0);for(const [a,b] of [[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]])box(q,.06,a<0?.95:.5,.06,DARK,a,a<0?.47:.25,b);}
+  {const q=furnitureGroup(base,KITCHEN_CHAIR_X,1.25,Math.PI/2,houseId,'kitchen/chair',group);box(q,.45,.07,.45,'#7a4a24',0,.5,0);box(q,.07,.55,.45,'#7a4a24',-.23,1.02,0);for(const [a,b] of [[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]])box(q,.06,a<0?.95:.5,.06,DARK,a,a<0?.47:.25,b);}
   // A woven mat, and the lamp with its shade.
   flat(base,2.2,1.3,paint('#c8a25e',4,'ribs'),.5,.028,.55);flat(base,2.02,1.12,paint('#d9b974',4,'ribs'),.5,.031,.55);
   tube(base,.008,.008,.35,'#222222',-.9,h-.2,.3,4);tube(base,.08,.22,.14,'#2f6b49',-.9,h-.38,.3,18);ball(base,.09,lit('#fff0c0'),-.9,h-.47,.3);lamp(base,-.9,h-.6,.3,7,7);
