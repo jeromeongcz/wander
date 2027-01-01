@@ -1,3 +1,8 @@
+## 2027-01-02: Derived prop continuity checks
+
+- Added a continuity ledger derived from the saved creative shots. It records stable scene, shot, character, object and explicit prop instance IDs. Autopilot blocks duplicate prop instance IDs in one shot and rechecks that before a user-started export. Between adjacent shots in a scene it records holder changes and surfaces those without a visible pickup, putdown or give action as review notes. An intentional cut is allowed.
+- TypeScript and two focused continuity tests passed, alongside focused Autopilot tests. No full saved-project or native video acceptance was run. This is an initial continuity record; persistent cross-scene physical state and dependency invalidation remain unimplemented.
+
 ## 2027-01-02: Bounded screenplay pacing rewrite
 
 - Careful script generation now offers one additional screenplay rewrite when a complete first-viewer review reports boredom. It preserves the story outline and checks every scene of the candidate again. The candidate is retained only if the full review has fewer bored scenes; otherwise the original draft is saved with an explanation. The Autopilot budget reserves up to one rewrite plus a second viewer pass.
