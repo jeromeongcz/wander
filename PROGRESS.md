@@ -1,3 +1,8 @@
+## 2027-01-01: Incomplete screenplay review blocks Autopilot approval
+
+- Autopilot checks whether the saved first-viewer review covered every scripted scene before approving the script. An interrupted review now stops with the provider-limit and regeneration action stated, preserving the draft and skipping render.
+- TypeScript and three focused Autopilot tests passed. This handles an incomplete check, not automatic repair of a weak screenplay. No live provider call or native render was performed.
+
 ## 2027-01-01: Story viewer concern opens scoped AI scene refinement
 
 - A first-viewer boredom finding in Story Plan now offers Improve scene with AI. It selects the affected scene and fills the existing scene refinement form with the reported reason and continuity constraints. The user reviews and submits the request through the existing provider and approval flow.
