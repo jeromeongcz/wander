@@ -1,3 +1,9 @@
+## 2027-01-01: Autopilot manual render boundary, first implementation slice
+
+- Autopilot now stops at Ready to Render by default after preparation, shot checks, Video Fix, and approvals. The Create with AI confirmation explains that the user starts the render later. The separate Render the video action retains export-only recheck and does not repeat creative AI work.
+- Three focused server tests passed, including default no-render and later user-started export. TypeScript passed. The broader Autopilot repairs suite had two assertion failures corrected for the new wording and explicit legacy auto-render path; one browser-backed fixture remains blocked by local 127.0.0.1 EACCES in this sandbox. No live provider call or native video was run.
+- Remaining phases in `docs/AI-STORY-DIRECTOR-PLAN.md` are not complete. Story and screenplay checks exist but are not yet a full bounded auto-fix cycle. Director Chat, one authoritative continuity plan, long-video recovery and end-to-end acceptance remain pending.
+
 ## 2027-01-01: AI Story Director proposal with manual render
 
 - Added `docs/AI-STORY-DIRECTOR-PLAN.md` on a documentation branch. It consolidates story, screenplay, storyboard, existing 3D places and characters, Edge voice direction, quality checks, AI Fix, drafts, and revision dependencies.
