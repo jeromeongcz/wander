@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems,readerConcerns} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns,viewerImproved} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
@@ -89,4 +89,11 @@ test('first-viewer drift and incomplete coverage remain visible for review',()=>
   const p={...good,reader:[{scene:1,suspects:'A neighbor knows.',bored:'The scene repeats itself.'}]};
   assert.deepEqual(readerConcerns(p),['Scene 1: the first viewer lost interest. The scene repeats itself.','First-viewer review covered 1 of 10 scenes.']);
   assert.deepEqual(readerConcerns({...good,reader:scenes.map(s=>({scene:s.scene,suspects:'',bored:''}))}),[]);
+});
+
+test('a screenplay rewrite is kept only after a complete viewer review improves attention',()=>{
+  const before=[{bored:'slow'},{bored:''}];
+  assert.equal(viewerImproved(before,[{bored:''}],2),false);
+  assert.equal(viewerImproved(before,[{bored:'still slow'},{bored:''}],2),false);
+  assert.equal(viewerImproved(before,[{bored:''},{bored:''}],2),true);
 });
