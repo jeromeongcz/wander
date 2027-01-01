@@ -65,7 +65,7 @@ function stance(asked,given){
   // Seen from the side: walking, running, kneeling, bending down, and reaching out for something or someone.
   const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back'||poseState.sitting>.3&&poseState.seat?.back===true,chair=poseState.sitting>.3?poseState.seat:null,/* Seen from behind and turned a little: the back is narrower and the head shows its side. */way=behind?chair?.way??0:0,open=!!chair?.open,may=!open&&!behind&&!(poseState.lying>0)&&(!(poseState.sitting>.2)||!!chair?.side),
     // How near the body is to turning to the side: it does at 1.
-    near=may?Math.max(chair?.side||poseState.actor.view==='side'?2:0,(poseState.stride??0)/.35,(poseState.kneeling??0)/.5,poseState.counter?0:Math.max((poseState.stoop??0)/.35,to&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75?to.weight/.5:0)):0,aside=near>1;
+    near=may?Math.max(chair?.side||poseState.actor.view==='side'?2:0,(poseState.stride??0)*(1-(poseState.actor.walkDepth??0))/.35,(poseState.kneeling??0)/.5,poseState.counter?0:Math.max((poseState.stoop??0)/.35,to&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75?to.weight/.5:0)):0,aside=near>1;
   // What is held stays in the hand the rest of the drawing knows.
   const rigged={...poseState,aside,turning:Math.min(1,near),profile:aside&&!(poseState.holds||poseState.tool||poseState.bite||poseState.call?.k||to?.weight),...(aside&&!chair?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:way?{body:{...own,neck:own.neck*TURNED}}:{})},handling=poseState.holds||poseState.eat;let pose=rigPose(handling?{...rigged,holds:null,eat:null}:rigged);if(toward)Object.assign(pose,handling?{}:{left:toward.arm(pose.left,-1),right:toward.arm(pose.right,1)},{bodyS:pose.bodyS+toward.roll});
   const {x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:given.cinema?blend(given.skin,'#ffbd88',.75):blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=open?chair.d:pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1,legView=open?d>0?'right':'left':view,legsAside=aside||open;
@@ -106,6 +106,13 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
     if(toward)k=at(h,a,Math.min(.62,long[0]*.96/far(h,a)));
     // From the front both knees bend outwards, a little.
     else if(!aside&&!sitting&&!kneeling&&stride<.01)k=at(half,kneeFor(h,a,...long,i?1:-1),.3*Math.min(1,Math.max(0,(off-54)/50)));
+    // For a walk into or out of the picture, bend the knee in depth.
+    // The side-view solver otherwise pushes both knees to the same side.
+    const depth=actor.walkDepth??0;
+    if(depth&&!sitting&&!kneeling&&!pose.lying){
+      const knee=i?pose.kneeR:pose.kneeL;
+      k=at(k,[mix(h[0],a[0],.5),-knee[1]*U-down],depth);
+    }
     if(kneeling)k=at(k,[hx+d*30,p.bare[0]+12],kneeling);
     return [h,k,a];});
   const trousers=p.lower==='trousers',gown=['skirt','dress'].includes(p.lower),front=!legsAside&&!(kneeling>.3);

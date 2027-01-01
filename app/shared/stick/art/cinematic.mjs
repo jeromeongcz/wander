@@ -239,12 +239,17 @@ function arm(a,side,look,pose,turned){
     look.fem&&look.child&&!look.long&&P(`M${q(.94,w2-.035)} Q${q(.94,0,.05)} ${q(.94,.035-w2)}`,undefined,'#fbf0da',.045)]};
 }
 /** One leg with whatever is worn on it, down to the shoe. */
-function leg(hip,knee,ank,p,look,d){
+function leg(hip,knee,ank,p,look,d,depth=0,behind=false){
   const S=look.skin,[h,k,a]=[hip,knee,[ank[0],ank[1]+.02]].map(flip),c=Math.cos(p.rotation),s=-Math.sin(p.rotation),f=(x,y)=>`${n(p.x+x*d*c-y*s)} ${n(-p.y+x*d*s+y*c)}`,bare=look.lower!=='trousers',sandal=look.child&&!look.fem&&bare,lc=look.lowerColor;
   const skin=tube(h,k,a,look.child?.155:.165),m=[n(c*d),n(s*d),n(-s),n(c),n(p.x),n(-p.y)],trousers=tube(h,k,[a[0],a[1]-.02],look.fem?.24:.27),shorts=look.lower==='shorts'&&cuff(h,at(h,k,.98),.2,.215);
   // A wide strap over a bare foot, with the toes out in front.
   const slippers=look.slippers&&!look.fem&&!look.child&&{m,g:[P('M-.17 .115 H.35',undefined,INK,.13),P('M-.17 .105 H.35',undefined,dark(look.shoe,.18),.06),P('M-.14 .08 C-.17 -.04 -.1 -.09 -.02 -.06 C.08 -.03 .2 0 .3 .02 C.36 .035 .36 .08 .33 .08 Z',S,INK,O*.8),P('M.24 .02 L.23 .07 M.285 .03 L.28 .075',undefined,INK,.014),P('M-.01 .085 C.0 -.0 .03 -.06 .07 -.075 C.14 -.07 .21 -.03 .24 .0 L.21 .085 Z',look.shoe,INK,O*.85)]};
-  const shoe=slippers||(sandal?{m,g:[P('M-.16 .115 H.33',undefined,INK,.115),P('M-.15 .11 H.32',undefined,look.shoe,.045),P('M.02 .07 C.06 -.03 .13 -.05 .2 .0 L.24 .07',undefined,INK,.075),P('M.02 .07 C.06 -.03 .13 -.05 .2 .0 L.24 .07',undefined,look.shoe,.035)]}
+  const shoe=depth>.65?{m:[1,0,0,1,p.x,-p.y],g:[
+    P(behind?'M-.105 .105 L-.11 -.02 Q0 -.105 .11 -.02 L.105 .105 Q0 .15 -.105 .105 Z':
+      'M-.12 .105 Q-.15 -.015 -.08 -.06 Q0 -.105 .08 -.06 Q.15 -.015 .12 .105 Q0 .15 -.12 .105 Z',
+      L(0,-.08,0,.14,[0,light(look.shoe,.25)],[1,dark(look.shoe,.2)]),INK,O*.95),
+    P('M-.105 .09 Q0 .12 .105 .09',undefined,dark(look.shoe,.35),.025)
+  ]}:slippers||(sandal?{m,g:[P('M-.16 .115 H.33',undefined,INK,.115),P('M-.15 .11 H.32',undefined,look.shoe,.045),P('M.02 .07 C.06 -.03 .13 -.05 .2 .0 L.24 .07',undefined,INK,.075),P('M.02 .07 C.06 -.03 .13 -.05 .2 .0 L.24 .07',undefined,look.shoe,.035)]}
     :{m,g:[P('M-.13 .1 C-.16 -.02 -.1 -.06 -.02 -.03 C.06 .02 .12 -.02 .2 -.01 C.31 .01 .36 .07 .34 .14 L-.13 .14 Z',L(0,-.05,0,.14,[0,light(look.shoe,.25)],[1,dark(look.shoe,.2)]),INK,O*.95),look.fem&&P('M.04 -.07 C.09 -.03 .11 .02 .1 .06',undefined,INK,.045)]});
   const sock=look.fem&&look.child&&bare&&union([{d:`M${n(mix(a[0],k[0],.2))} ${n(mix(a[1],k[1],.2))} L${f(0,.02)}`,w:.17}],'#fbf3e2');
   return {outline:[{d:(bare?skin:trousers).d,w:(bare?skin:trousers).w+.13}],
@@ -260,8 +265,9 @@ function lapOf(look,hip,knee,d,sitting){
 }
 export function CinematicPerson({poseState,look:given,z=.8}){
   const pose=rigPose(poseState),{x,scale,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,p1,p2,head:at_,bodyS,torsoX,hipY,nod,stride,sitting,actor}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back',d=facing(pose),S=look.skin,B=poseState.body??cinemaBody(look),shown={...pose,actor,acting:poseState.acting};
-  const legs=[leg(hipL,kneeL,ankL,p1,look,d),leg(hipR,kneeR,ankR,p2,look,d)],turned=stride>.35,arms=[arm(left,-1,look,shown,turned&&d>0),arm(right,1,look,shown,turned&&d<0)],[near,far]=d>0?arms:[arms[1],arms[0]],h=head(look,shown,behind);
-  const flow=n((-.05*stride+.018*Math.sin(pose.t*2.1))*d+.05*Math.sin(pose.gait)*stride),sy=(B.shoulder-B.hip)/.8,m=[n(d*(1-.14*stride)*look.build*(look.child?1:look.fem?1.06:1.2)),0,0,n(sy),0,0],top=torso(look,flow*d,sitting,behind,stride),low=look.lower==='skirt'&&skirt(look,flow*d,sitting);
+  const depth=actor.walkDepth??0,profile=stride*(1-depth);
+  const legs=[leg(hipL,kneeL,ankL,p1,look,d,depth,behind),leg(hipR,kneeR,ankR,p2,look,d,depth,behind)],turned=profile>.35,arms=[arm(left,-1,look,shown,turned&&d>0),arm(right,1,look,shown,turned&&d<0)],[near,far]=d>0?arms:[arms[1],arms[0]],h=head(look,shown,behind);
+  const flow=n((-.05*profile+.018*Math.sin(pose.t*2.1))*d+.05*Math.sin(pose.gait)*stride),sy=(B.shoulder-B.hip)/.8,m=[n(d*(1-.14*profile)*look.build*(look.child?1:look.fem?1.06:1.2)),0,0,n(sy),0,0],top=torso(look,flow*d,sitting,behind,profile),low=look.lower==='skirt'&&skirt(look,flow*d,sitting);
   const neck=`M${n(-.085+.02*d)} ${n(-.62*sy)} V${n(-.86*sy-.22)} H${n(.085+.02*d)} V${n(-.62*sy)} Z`,trunk={position:[torsoX,hipY],rotation:[0,0,bodyS]},crown={position:[at_[0]+.02*d,at_[1]],rotation:[0,0,nod*.8+bodyS]},size=headSize(look);
   const inTrunk=(items,z)=>jsx('group',{...trunk,position:[...trunk.position,z]},art(items,0)),inHead=(items,z)=>jsx('group',{...crown,position:[...crown.position,z]},art(items,0,{scale:size}));
   // The light's offset is given in the size of the body, so the head's own units are scaled to it.

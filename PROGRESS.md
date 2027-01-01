@@ -1,3 +1,51 @@
+## 2027-01-01: Correct depth-walking legs and ground contact
+
+- The Cinematic Cartoon 3D character uses a separate storybook drawing rig. Its knees now bend along the direction of travel and project onto separate tracks for front/back walks. Feet retain alternating lift and a small depth-dependent projection.
+- Routed characters and carried items now follow world floor heights at houses, steps and bridges. The porch height matches the actual geometry.
+- Focused gait, contact, door and navigation tests and TypeScript passed. A native 8-second 720p/24 fps export produced 192 frames. Sampled leg frames were reviewed and black detection found no black interval. Video is at `C:/Awesome/wander-door-grounded-final/render/result.mp4`.
+- Depth gait remains a projected 2D drawing and does not provide exact 3D foot planting. The test is a local fixture.
+
+## 2027-01-01: Door approach walking correction
+
+- World routes now finish at the requested clear point instead of the nearby grid cell. The drawn figure faces the current route direction, including movement away from the camera. Depth walking compresses lateral foot and arm swing.
+- Added walking direction and endpoint tests. The focused navigation, door, collision and contact checks passed. A replacement native 8-second 720p/24 fps export produced 192 frames. Sample frames were reviewed and no black interval was detected.
+- Video is at `C:/Awesome/wander-doors-walk-final/render/result.mp4`. The figure remains a camera-facing cut-out with discrete front, side and back views, so turns are approximate.
+
+## 2027-01-01: Animated world doors - phase review
+
+- Standard three-room houses now have hinged front door leaves. Named walking routes and automatic object approaches open the appropriate door ahead of the character, hold it at the threshold and close it after passage. Preview and native export use the same timing.
+- Added three door tests. Ten focused door, navigation and collision tests passed, along with TypeScript.
+- A native local door fixture produced 192 H.264 frames at 1280 × 720, 24 fps. Sample frames were reviewed and black detection found no black interval. Video is at `C:/Awesome/wander-doors-acceptance/render/result.mp4`.
+- Door motion is proximity-driven for standard house front doors. Explicit hand-on-handle actions, other door types and door-leaf collision remain unverified or unimplemented. Movable furniture, broader physical collision, outdoor interactions, fixed family portraits, saved-project acceptance, and two-handed and phone-to-ear video verification remain pending. No provider requests or dependencies were added. Stopping for phase review.
+
+## 2027-01-01: World reach and collision checks - phase review
+
+- Added a scaled reach envelope for automatic object approaches. Routes now check continuous clearance against the world's solid footprints and water, and preflight checks moving characters against each other, including pauses. Warnings appear in scene production and block export for selected shots.
+- Added focused tests for reach, crossing paths, pauses, rotated furniture and blocked routes. TypeScript and 20 focused tests passed.
+- A native local plate pickup and placement fixture produced 144 H.264 frames at 1280 × 720, 24 fps. The frame montage was reviewed and black detection found no black interval. Output is `C:/Awesome/wander-collision-acceptance/render/result.mp4`.
+- Checks use conservative footprints and a reach envelope. They do not establish exact 3D hand contact or general mesh collision. Authored movement outside resolved world routes and moving furniture still need coverage. Animated doors, movable furniture, outdoor interactions, fixed family portraits, full saved-project acceptance, and native two-handed and phone-to-ear verification remain pending. No provider requests or dependencies were added. Stopping for phase review.
+
+## 2027-01-01: Portable object grips - phase review
+
+- Corrected plate pickup by selecting the nearer hand at the approach endpoint, leaning toward the surface and drawing the reaching arms over the table when the character is behind it.
+- Bound portable objects now use their saved drawing and grip shape for pickup, carrying and placement. Handles, round objects and wide two-handed grips have separate grip points. A held object stays with its selected hand.
+- TypeScript and 18 focused tests passed. Native local exports for a world plate and a drawn cup each produced 144 H.264 frames at 1280 x 720 and 24 fps. Frame montages were reviewed and neither export contained a black interval. Outputs are at `C:/Awesome/wander-plate-contact-acceptance/render/result.mp4` and `C:/Awesome/wander-cup-contact-acceptance/render/result.mp4`.
+- These are local fixtures. Physical contact still uses the camera plane, and automatic approach does not yet combine with authored walking or sitting. Phone-to-ear and two-handed handling have not been verified in a native video. Doors, movable furniture, full collision, outdoor interactions and fixed world portraits remain open. Full saved-project acceptance is pending. No provider requests or dependencies were added.
+
+## 2027-01-01: Correct supplied plate approaches
+
+- The earlier two-second fixture placed the actor about two metres from the plate. The plate slid to the hand and the camera could crop the actor during the transfer.
+- Supplied plate interactions now plan walkable approach and carry paths, keep the actor at the last surface, and frame the route with a fixed camera. Interactions without a reachable route or enough time report a warning and block export.
+- The six-second local native export produced 144 H.264 frames at 1280 x 720, 24 fps. A frame montage was reviewed at `C:/Awesome/wander-plate-interaction-review/montage.png`. The final framing margin was widened after review.
+- Focused contact, navigation and interaction tests and TypeScript passed. Automatic approach currently excludes actors with authored walking, sitting or standing actions. General movable objects and full saved-project verification remain open. No provider requests were made.
+
+## 2027-01-01: World hand contact and plate carrying - phase review
+
+- Supplied world plates stay at their assigned surface until pickup contact, follow the rendered hand during carry, and settle at the assigned destination on release. Preview and native export share the same pose and placement calculation.
+- The hand aims at the projected world contact point while preserving arm segment lengths. This is camera-plane contact for supplied plates. General physical collision, two-handed handling and other world objects remain open.
+- TypeScript and seven focused contact/navigation tests passed. A local native HyperFrames export produced 48 H.264 frames at 1280 x 720 and 24 fps. A frame montage was reviewed at `C:/Awesome/wander-hand-contact-check/contact.png`. Video is at `C:/Awesome/wander-hand-contact-check/render/result.mp4`.
+- The fixture uses local scene data. Full saved-project acceptance and physical reach validation remain unverified. No provider requests or new dependencies were used. This phase is based on the named-navigation work awaiting review.
+
 ## 2026-12-31: Named 3D action destinations — documentation
 
 - Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.
@@ -6099,6 +6147,15 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The resolver checks slot conflicts and invalid locations, preserves named instances across shots, and carries the final position of supplied plates into later shots. Existing kitchen plates move as world geometry during pickup and put-down.
 - This phase covers slot-based placement. General mesh collision, arbitrary fixed furniture manipulation, outdoor stall surfaces, and precise hand reach or path planning remain open. World-provided plates are the only movable supplied meshes in this phase.
 - TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.
+
+## 2027-01-01: Named world navigation — phase 1
+
+- Added named targets for house doors, existing seats and public places. Ordinary houses have front-door targets and require an assigned interior before entering.
+- Scene and Shot Planning can select a world target for walking, running, sitting or standing. The shot planner receives relevant target IDs and labels. The app resolves routes against the world walk map and rejects missing, blocked or overly fast routes before preview/export.
+- Preview and native export use the same route positions. Existing untargeted staging remains available. Sitting requires a reachable approach near the selected seat.
+- TypeScript and 20 focused navigation, placement, reference and 3D staging tests passed. The broader affected test run initially found a missing existing coverage-table entry for memory; it was added and the focused staging tests passed afterward.
+- Native HyperFrames exported 72 H.264 frames at 1280 × 720 and 24 fps. Sample frames were reviewed at C:/Awesome/wander-navigation-check-20270101/frames.png. Video is C:/Awesome/wander-navigation-check-20270101/render/result.mp4. No provider requests were made.
+- Remaining phases include precise hand contact, door and furniture manipulation, full object collision, outdoor surfaces, fixed world picture links, and a full saved-project acceptance run. Character-to-character avoidance and animated door opening are also pending. No live saved-project browser check was performed.
 ## Character asset workspace — 2027-01-01
 
 - The preview platform is drawn behind the character at floor level. Desktop and mobile screenshots show the feet and legs unobscured. Rotation remains available through the preview and drag control.
@@ -6110,3 +6167,28 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.
 - The character workspace offers only Cinematic Cartoon 3D and Storybook Cartoon 3D. Opening a 2D project or switching from another asset tab cannot switch the character workspace to 2D. Existing projects and other asset tabs retain their settings.
 - TypeScript, the focused library tests and a desktop/mobile browser check passed. The browser check covers character selection, hairstyle changes, playback and horizontal overflow. A desktop screenshot was reviewed. No AI requests or new dependencies were used.
+
+## 2027-01-01: Movable world furniture
+
+- Added named kitchen chairs, sofas, armchairs, coffee tables and stools in furnished story houses. Scene and Shot Planning offers Move furniture with a piece and floor destination.
+- The planner approaches the piece, checks its swept footprint and the character's route, and moves the same world geometry. The coffee table's decorations and placement slots follow it. Final positions carry into later shots and affect walking routes.
+- The room cutaway keeps selected-room furniture visible. The camera frames the approach and push from the side.
+- Movement is a straight slide within one room. Blocked paths, insufficient time and incompatible destinations are reported. Lifting, rotating, multiple people moving one piece and arbitrary mesh collision remain outside this phase.
+- TypeScript and 84 focused tests passed. A native HyperFrames H.264 export produced 216 frames at 1280 × 720, 24 fps, 9 seconds. Reviewed sampled frames including the push at C:/Awesome/wander-furniture-check-20270101-final/frames.png. Video is C:/Awesome/wander-furniture-check-20270101-final/render/result.mp4.
+- No provider requests or new dependencies were used. Full saved-project browser acceptance and broader collision and outdoor interaction phases remain open.
+
+## 2027-01-01: World collision checks
+
+- Added continuous swept oriented-box checks for characters, vehicles and moving furniture against named world footprints and each other. Height separates overhead and resting objects, and authored contact and riders are exempted.
+- Shot planning and export report the colliding pair and time. Water is checked as a ground obstacle, with bridge height respected.
+- Collision volumes are conservative boxes, with moving poses sampled at 30 Hz and swept between samples. Arbitrary mesh geometry and automatic avoidance remain outside this phase.
+- Focused collision, navigation, door, furniture and interaction tests passed. Native HyperFrames exported a four-second, 96-frame H.264 video at C:/Awesome/wander-collision-check-20270101/render/result.mp4. No provider requests or dependencies were used.
+
+### Outdoor interactions — 2027-01-01
+Market counters and fruit now have stable world placement targets. Market fruit uses its existing mesh when picked up and placed down. Terminal and bus stop benches are named navigation targets. Targeted placement/navigation tests passed and the native outdoor fixture rendered 216 frames at 720p/24 fps. Rear fruit may be unreachable from the public side and is reported as such.
+
+### Family portraits — 2027-01-01
+World picture frames now show the assigned household residents using their selected character artwork. Picture textures stay fixed on the world frames and follow character look changes. A native 96-frame diagnostic render was inspected at 720p/24 fps. Unassigned homes retain plain frames.
+
+### Saved projects and grip verification — 2027-01-01
+A real isolated project was composed, assigned a saved town, reopened from its database, and rendered from the restored preview. The saved town and stage matched before and after restart. Native output: 192 frames at 720p/24 fps. A separate 336-frame native grip/phone fixture exposed an instance-ID mismatch; fixed pickup ownership and phone-to-ear handling. Wide objects use both hand positions for placement. Outdoor benches now have walking and collision volumes, with intentional seat entry allowed. Targeted world tests, grip tests, and TypeScript checking passed. Collision checks use conservative volumes, and visual contact remains dependent on the character artwork and camera.

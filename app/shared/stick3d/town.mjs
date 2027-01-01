@@ -1,9 +1,14 @@
 /** A shot played inside the story's town: people take their places at one spot of it, the camera stays inside its walls, and the town is the set. */
 import * as THREE from 'three';
+import {paintFamilyPicture} from '../worlds/family-picture.mjs';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
-import {stageTransform} from '../worlds/room-layout.mjs';
+import {stageTransform,localPoint} from '../worlds/room-layout.mjs';
+import {worldFloor} from '../worlds/walk.mjs';
+import {townStand} from '../worlds/stage-frame.mjs';
+export {townStand};
 import {suppliedInRoom} from '../worlds/provided.mjs';
+import {objectAtHand,objectAtHands} from '../worlds/contact.mjs';
 import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
@@ -45,22 +50,8 @@ export function townStick(stick){
   if(have&&(stage.props??[]).some(p=>!have.test(names.get(p.model)??'')&&!suppliedInRoom(names.get(p.model),town.at.room)))stage={...stage,environment:'village',place:undefined,matchView:undefined};
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
-/**
- * Where someone planned at `[x,y,z]` stands. Indoors the stage is drawn in to fit the room, and whoever walks off it
- * goes to the doorway on that side, never into a wall.
- */
-export function townStand(town,position,streetZ,id){
-  const {half,doors,key}=town.at,[x,y,z]=position;
-  if(id&&id===town.sink)return [AT_SINK[0],y,streetZ+AT_SINK[1]];
-  if(!half)return position;
-  // While the sink is mended everybody else keeps to the other side of it.
-  const wide=town.sink?Math.min(x*.75,-.5):x>0?x:x*.75,near=[clamp(wide,-half,half),y,streetZ+clamp((z-streetZ)*.45,-.85,0)],door=doors?.[wide>0?1:0],beyond=Math.abs(wide)-half*.8;
-  if(!door||beyond<=0)return near;
-  // Never nearer the camera than where they were, or they would stand in its way.
-  return mix([Math.sign(wide)*half*.8,y,near[2]],[door[0],y,Math.min(near[2],streetZ+door[1])],clamp(beyond/(half*.7),0,1));
-}
 /** The shot's cut-outs, standing in the town. */
-export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[]){
+export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6],blocked=[],sides={}){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
@@ -76,19 +67,33 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[])
       const k=ease((time-put.start)/put.duration);
       position=mix(position,[dest.x,dest.y,streetZ+dest.z],k);
     }
-    // A supplied plate is real world geometry. Follow the hand in world
-    // coordinates, including the reach and the return to its destination.
-    if(a?.providedId){
-      const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home;
-      const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
-      const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
-      if(actor){
-        const feet=townStand(town,[actor.x,0,actor.z],streetZ,actor.id);
-        const hand=[feet[0]+Math.sign(home[0]-feet[0])*.3,1.15,feet[2]-.1];
-        const lift=pick?ease((time-pick.start)/pick.duration):1;
-        position=mix(home,hand,lift);
-        if(put&&dest)position=mix(position,end,ease((time-put.start)/put.duration));
+    const table=town.placement?.furniture?.moves?.find(m=>m.id.endsWith('/living/furniture/coffee-table'));
+    if(table&&a?.surface==='coffee-table'&&!c.of&&!dest){
+      const t=clamp((time-table.contact)/(table.end-table.contact),0,1);
+      position=[position[0]+(table.goal[0]-table.center[0])*t,position[1],position[2]+(table.goal[1]-table.center[1])*t];
+    }
+    const walker=actors.find(a=>a.id===(c.of??c.id.split(':')[0])&&a.worldPosition);
+    if(walker){
+      const [x,,z]=townStand(town,[walker.x,0,walker.z],streetZ,walker.id);
+      const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world,
+        [wx,wz]=localPoint(town.at,walker.worldPosition[0],walker.worldPosition[1]-streetZ),
+        lift=world?worldFloor(world,wx,wz)-(town.at.y??0):0;
+      position=[position[0]+walker.worldPosition[0]-x,position[1]+lift,position[2]+walker.worldPosition[1]-z];
+    }
+    // Portable objects use the same grip for the reach and the carried image.
+    if(a&&(a.providedId||c.staticPicture)){
+      const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home,
+        pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id),
+        who=c.of??pick?.subject??p?.holder,actor=worldActors.find(q=>q.id===who),
+        side=sides[id]??1,hand=hands[who]?.[side<0?'left':'right'],
+        carried=actor&&((c.grip?.both&&!a.providedId&&objectAtHands(hands[who],actor,camera,c.grip,side))||objectAtHand(hand,actor,camera,c.grip,side,a.provided??!!a.providedId));
+      if(blocked.includes(id))position=home;
+      else if(actor&&carried){
+        const pickP=pick?clamp((time-pick.start)/pick.duration,0,1):1;
+        position=mix(home,carried,ease((pickP-.46)/.10));
+        if(put&&dest)position=mix(position,end,ease(((time-put.start)/put.duration-.46)/.12));
       }else position=landed?end:home;
+      if(!a.providedId)return {...c,...c.staticPicture,position};
     }
     return {...c,...(a?.providedId?{worldAnchor:a.providedId}:{}),position};
   });
@@ -170,24 +175,63 @@ function clearView(group,town,streetZ){
   high.constant=sala?-2.4:key.endsWith('porch')?-2.6:-7;
 }
 /** The town around a spot, moved so that the spot is where the stage's middle is. Each town is built once for each time of day. */
-export function townSet(town,time,streetZ){
+export function townSet(town,time,streetZ,designs={},style='Cinematic Cartoon'){
   const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
   if(!world)throw new Error('The story’s town is missing.');
   const hour=time??world.time;
   const group=new THREE.Group(),camera=new THREE.PerspectiveCamera();
   camera.position.set(0,2,0);
   const built=buildWorld(group,{...world,time:hour},town.designs??{});
+  const pictures=new Map();
+  group.traverse(o=>{
+    const family=town.portraitFamilies?.[o.userData.worldPicture];
+    if(!family?.length||!o.isMesh)return;
+    if(!pictures.has(o.userData.worldPicture)){
+      const canvas=paintFamilyPicture(family,designs,style);
+      const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+      const material=new THREE.MeshBasicMaterial({map});material.userData.familyPicture=true;
+      pictures.set(o.userData.worldPicture,material);
+    }
+    o.material=pictures.get(o.userData.worldPicture);
+  });
   built.openFor(camera,new THREE.Vector3());
-  group.userData.dispose=()=>built.dispose();
+  group.userData.dispose=()=>{built.dispose();for(const material of pictures.values()){material.map?.dispose();material.dispose();}};
   const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
   group.userData.clear=planes;
-  group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
+  group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=m.userData.familyPicture?[]:planes;m.clipIntersection=true;}});
   const aligned=stageTransform(town.at,streetZ);
   group.rotation.y=aligned.angle;
   group.position.set(aligned.x,aligned.y,aligned.z);
   const anchors=new Map();
   group.traverse(o=>{if(o.userData.worldAnchor)anchors.set(o.userData.worldAnchor,o);});
   group.userData.anchorMeshes=anchors;
+  const doors=new Map();
+  group.traverse(o=>{const id=o.userData.worldDoor;if(id){if(!doors.has(id))doors.set(id,[]);doors.get(id).push(o);}});
+  group.userData.doorMeshes=doors;
+  const furniture=new Map();
+  group.traverse(o=>{if(o.userData.worldFurniture)furniture.set(o.userData.worldFurniture,o);});
+  group.userData.furnitureMeshes=furniture;
+  // The room cutaway removes the front wall. Furniture in the selected
+  // room must remain solid even when it sits inside that cutaway volume.
+  const furnitureMaterials=new Map();
+  if(town.at.houseId&&town.at.room)for(const [id,part] of furniture){
+    if(!id.startsWith(town.at.houseId+'/'+town.at.room+'/furniture/'))continue;
+    part.traverse(o=>{
+      if(!o.isMesh)return;
+      const original=o.material;
+      if(!furnitureMaterials.has(original)){
+        const copy=original.clone();copy.clippingPlanes=[];copy.clipIntersection=false;
+        furnitureMaterials.set(original,copy);
+      }
+      o.material=furnitureMaterials.get(original);
+    });
+  }
+  group.userData.dispose=()=>{for(const m of furnitureMaterials.values())m.dispose();built.dispose();};
   clearView(group,town,streetZ);
   return group;
 }
+
+
+
+
+

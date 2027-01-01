@@ -1,7 +1,14 @@
+import {furnitureIn} from '../../shared/worlds/furniture.mjs';
+import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {sceneCollisionWarnings} from '../../shared/worlds/scene-collisions.mjs';
+import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {worldById,worldDesigns} from '../worlds/library.mjs';
 import {coveredByTown,placesIn,spotFor,homeSpot} from '../../shared/worlds/spots.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
 import {anchorsAt,placeWorldStages,placementModels} from '../../shared/worlds/anchors.mjs';
+import {navigationTargets,worldRoutes} from '../../shared/worlds/navigation.mjs';
+import {townStand} from '../../shared/worlds/stage-frame.mjs';
+import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {soundEvents,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {dayTimes} from '../../shared/stick/kinds.mjs';
@@ -454,11 +461,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
     const scenes=loaded.draft.scenes,sceneOf=new Map(scenes.flatMap(s=>(s.production?.shots??[]).map(q=>[q.id,s]))),
       shots=scenes.flatMap(s=>s.production?.shots??[]);
-    const entries=shots.map((q,i)=>({id:q.id,stage:q.stage,world,spot:townShot(shots,i,sceneOf,town)?.at}));
+    const entries=shots.map((q,i)=>({id:q.id,seconds:q.seconds,stage:q.stage,world,spot:townShot(shots,i,sceneOf,town)?.at}));
     const placements=placeWorldStages(entries,placementModels(loaded.draft.stickDesigns?.models??[],loaded.draft.props??[]));
     const townAnchors=Object.fromEntries(entries.filter(e=>e.spot).map(e=>[e.spot.key,anchorsAt(world,e.spot)]));
-    const townPlacementWarnings=Object.fromEntries([...placements].filter(([,p])=>p.warnings.length).map(([id,p])=>[id,p.warnings]));
-    return {town:town.id,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
+    const townPlacementWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage).map(e=>{
+      const placement=placements.get(e.id),here={at:e.spot,placement},layout=layout3d(e.stage),
+        plan=interactionRoutes(world,here,e.stage,layout,townStand),
+        nav=worldRoutes(world,here,e.stage,layout,townStand);
+      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(world,here,e.stage,layout,townStand,nav,plan,loaded.draft.stickDesigns?.models??[],e.seconds)]];
+    }).filter(([,warnings])=>warnings.length));
+    const townTargets=navigationTargets(world,town.places).map(({id,label,kind})=>({id,label,kind}));
+    const navigationWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage?.actions?.some(a=>a.worldTarget)).map(e=>{
+      const plan=worldRoutes(world,{at:e.spot,places:town.places},e.stage,layout3d(e.stage),townStand);
+      return [e.id,plan.warnings];
+    }));
+    return {town:town.id,townTargets,townFurniture:furnitureIn(world).map(({id,label,houseId,room})=>({id,label,houseId,room})),navigationWarnings,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{
     const version=r.byVersion.get(key+':'+v.original_id);

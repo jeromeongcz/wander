@@ -1,6 +1,12 @@
+import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {sceneCollisionWarnings} from '../../shared/worlds/scene-collisions.mjs';
+import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
+import {worldRoutes} from '../../shared/worlds/navigation.mjs';
+import {townStand} from '../../shared/worlds/stage-frame.mjs';
+import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
@@ -198,13 +204,32 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   };
   const portraits=portraitLinks(source);
   const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
-  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
+  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,seconds:shot.seconds,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
   const placementNames=placementModels(all.models,source.props??[]);
   const placements=placeWorldStages(worldPlaces,placementNames);
+  if(townWorld)for(const entry of worldPlaces){
+    if(!selected.has(entry.id)||!entry.spot||!entry.stage)continue;
+    const here={at:entry.spot,placement:placements.get(entry.id)},layout=layout3d(entry.stage),
+      plan=interactionRoutes(townWorld,here,entry.stage,layout,townStand),
+      nav=worldRoutes(townWorld,here,entry.stage,layout,townStand),
+      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan,all.models,entry.seconds)];
+    if(warnings.length)fail(warnings.join(' '));
+  }
+  if(townWorld)for(const [i,shot] of shots.entries()){
+    if(!selected.has(shot.id)||!shot.stage?.actions?.some(a=>a.worldTarget))continue;
+    const here=townShot(shots,i,sceneOf,town);
+    if(!here)fail(shot.title+': choose a 3D world place for its movement targets.');
+    const plan=worldRoutes(townWorld,{...town,...here},shot.stage,layout3d(shot.stage),townStand);
+    if(plan.warnings.length)fail(shot.title+': '+plan.warnings.join(' '));
+  }
+  const portraitFamilies=Object.fromEntries((town?.households??[]).filter(h=>h.houseId).map(h=>[
+    h.houseId,h.members.flatMap(name=>(source.characters??[]).filter(c=>c.name===name&&c.identity?.id).map(c=>c.identity.id))
+  ]));
   const stickOf=shot=>{
     const here=town&&townShot(shots,shots.indexOf(shot),sceneOf,town,(source.characters??[]).map(c=>({id:c.identity?.id,name:c.name})),all.models);
     const stage=aimed(shot.stage),// Whoever is on a video call is drawn too.
       actors=new Set([...(stage.actors??[]).map(a=>a.id),...(here?.ride?[here.ride.actor]:[]),...(stage.props??[]).filter(p=>p.side==='video').flatMap(p=>Object.values(onVideo(p,stage.actors,cast,stage.actions)))]),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
+    if(here)for(const family of Object.values(portraitFamilies))for(const person of family)actors.add(person);
     for(const [model,people] of Object.entries(portraits))if(used.has(model))for(const person of people)actors.add(person);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
@@ -214,7 +239,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       return bound?.providedId&&!(all.models??[]).some(m=>m.id===p.model)
         ?[suppliedPlateModel(p.model,placementNames.find(m=>m.id===p.model)?.name??'Plate')]:[];
     });
-    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,placement:placements.get(shot.id),revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(portraits).length?{portraits}:{}),...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:[...(all.models??[]).filter(m=>used.has(m.id)),...supplied],movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
+    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,placement:placements.get(shot.id),portraitFamilies,revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(portraits).length?{portraits}:{}),...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:[...(all.models??[]).filter(m=>used.has(m.id)),...supplied],movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

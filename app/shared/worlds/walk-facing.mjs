@@ -1,0 +1,44 @@
+/** Orient the drawn figure along its actual world path, including depth. */
+import {alongRoute} from './navigation.mjs';
+import {localPoint} from './room-layout.mjs';
+
+const clamp=x=>Math.max(0,Math.min(1,x));
+const length=p=>p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
+/** A short look ahead and behind blends the direction around a path corner. */
+export function pathHeading(points,progress){
+  if(!points||length(points)<1e-5)return null;
+  const d=Math.min(.16/length(points),.25),p=clamp(progress),
+    a=alongRoute(points,clamp(p-d)),b=alongRoute(points,clamp(p+d)),
+    dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);
+  return n>1e-6?{at:alongRoute(points,p),direction:[dx/n,dz/n]}:null;
+}
+export function facingFor(heading,camera){
+  const {at,direction:[dx,dz]}=heading,px=camera.position[0]-at[0],pz=camera.position[2]-at[1],
+    dist=Math.hypot(px,pz)||1,toward=(dx*px+dz*pz)/dist,
+    rx=camera.position[2]-camera.target[2],rz=-(camera.position[0]-camera.target[0]),
+    side=dx*rx+dz*rz;
+  const depth=Math.max(0,Math.min(1,(Math.abs(toward)-.4)/.55));
+  return {view:toward<-.45?'back':toward>.65?'front':'side',face:Math.abs(side)>.01?Math.sign(side):1,depth,toward};
+}
+/** The route closest in time controls orientation until another route or turn. */
+export function walkingViews(town,layout,stage,nav,interactions,camera,time){
+  const toFrame=([x,z])=>{
+    const s=town.at,a=s.turn??0,c=Math.cos(a),sn=Math.sin(a),dx=x-s.x,dz=z-s.z;
+    return [dx*c-dz*sn,layout.streetZ+dx*sn+dz*c];
+  };
+  const routes=[];
+  for(const [i,r] of Object.entries(nav?.routes??{}))if(r.points)
+    routes.push({id:stage.actions[Number(i)]?.subject,start:r.start,end:r.start+r.duration,points:r.points});
+  for(const [id,parts] of Object.entries(interactions?.segments??{}))for(const p of parts)
+    routes.push({id,start:p.start,end:p.end,points:p.points.map(toFrame)});
+  const views={};
+  for(const r of routes.sort((a,b)=>a.start-b.start)){
+    if(!r.id||time<r.start-.25)continue;
+    if(stage.actions?.some(a=>a.subject===r.id&&a.kind==='turn'&&a.start>=r.end&&a.start<=time)){
+      delete views[r.id];continue;
+    }
+    const heading=pathHeading(r.points,(time-r.start)/(r.end-r.start||1));
+    if(heading)views[r.id]=facingFor(heading,camera);
+  }
+  return views;
+}

@@ -5,7 +5,7 @@ import {needsPaint,paintNodes} from '../stick/paint.mjs';
 import {figureEntry,peekFigure,trimFigures,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
-type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
+type Cutout3d={id:string;frontContact?:boolean;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Figure3d={mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
@@ -126,9 +126,10 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
     if(slot.material.map!==map){slot.material.map=map;slot.depth.map=map;slot.material.needsUpdate=true;slot.depth.needsUpdate=true;for(const r of slot.rims){r.material.map=map;r.material.needsUpdate=true;}}
     const {mesh}=slot;
     slot.material.color.set(world.light??'#ffffff');
-    mesh.visible=true;mesh.castShadow=world.shadows!==false;
+    mesh.visible=true;mesh.castShadow=!c.frontContact&&world.shadows!==false;
+    slot.material.depthTest=!c.frontContact;
     // What stands nearer is drawn later. By itself Three.js goes by the middle of each picture, so a wide bench could cover whoever sits on it.
-    mesh.renderOrder=1+(c.position[2]+100)/1000;
+    mesh.renderOrder=c.frontContact?1000:1+(c.position[2]+100)/1000;
     mesh.scale.set(c.width,c.height,1);
     mesh.position.set(c.position[0],c.position[1]+c.height/2-c.foot,c.position[2]);
     mesh.rotation.y=Math.atan2(camera.position.x-c.position[0],camera.position.z-c.position[2]);
