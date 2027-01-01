@@ -290,7 +290,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const introduced=invalidArtworkStates(draft).find(x=>!previous.has(JSON.stringify(x)));
       if(introduced)throw error(400,introduced.message,'validation');
     }
-    tx(()=>{persist(id,{...c,draft,version:c.version+1});afterPersist?.(c.version+1);});publish();return read(id);
+    const dependentScenes=(c.staging?.scenes??[]).filter(s=>s.planned&&!draft.stagedPlanning?.planned?.[s.id]);
+    tx(()=>{persist(id,{...c,draft,approved:dependentScenes.length?null:c.approved,version:c.version+1});afterPersist?.(c.version+1);});publish();return read(id);
   }
   function restore(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
