@@ -27,8 +27,12 @@ function seatedPose(poseState){
 export function rigPose(asked){
  const poseState=asked.seat&&asked.sitting>0&&!asked.settled?{...seatedPose(asked),settled:true}:asked,seat=poseState.seat;
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,B=poseState.body??standard,blend=(value,key)=>w?mix(value,custom[key],w):value;
+ // Depth travel foreshortens the horizontal stride. Keep each foot on
+ // its own track while retaining the grounded and lifted phases.
+ const depth=(actor.walkDepth??0)*stride,profile=stride*(1-(actor.walkDepth??0));
+ const projected=feet.map((p,i)=>depth?{...p,x:mix(p.x,i?.19:-.19,depth*.88),rotation:(p.rotation??0)*(1-depth*.8)}:p);
  // Sitting puts the feet out in front, so the bent knees read as a seat.
- const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=seat?.open?seat.d:face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=seat?.open?0:(gesture.turn??0)*(1-face*face),[p1,p2]=feet.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:seat?.side?p:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut&&!seat?{...p,x:p.x+reachOut}:p);
+ const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=seat?.open?seat.d:face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=seat?.open?0:(gesture.turn??0)*(1-face*face),[p1,p2]=projected.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:seat?.side?p:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut&&!seat?{...p,x:p.x+reachOut}:p);
  const {acting}=poseState,play=(value,side,part)=>acting?.[side].weight?mix(value,acting[side][part],acting[side].weight):value;
  const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2+(acting?.head??0)
   // On a pillow the head stays nearly upright, however the body lies; on a call the phone keeps it where it is.
@@ -42,15 +46,15 @@ export function rigPose(asked){
  const shirt=actor.color,tone=old?'#547c71':'#857053';
  // Arms counter-swing against the opposite leg; elbow trails the shoulder. The arm that holds something hardly swings.
  const counter=Math.cos(gait)*(running?1.05:.69*(B.pace??1))*stride*face;
- const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-(seat?(seat.lean+.022*Math.sin(t*.9+(actor.seed??1)*2))*sitting:0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
- const torsoX=.055*stride*face;
+ const bodyS=-.095*profile*face-.11*(running?profile*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-(seat?(seat.lean+.022*Math.sin(t*.9+(actor.seed??1)*2))*sitting:0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
+ const torsoX=.055*profile*face;
  const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-B.hip)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-B.hip)*Math.cos(bodyS)];
- const up=B.shoulder+.12*shrug,Lsh=pose(mix(-B.neck,-B.narrow,stride),up),Rsh=pose(mix(B.neck,B.narrow+.05,stride),up);
+ const up=B.shoulder+.12*shrug,Lsh=pose(mix(-B.neck,-B.narrow,profile),up),Rsh=pose(mix(B.neck,B.narrow+.05,profile),up);
  // A shrug opens both forearms up and out; in a jump the arms fly up.
  const open=(value,to)=>mix(mix(value,to,shrug),Math.sign(to)*(Math.abs(to)<1?1.9:2.5),hop);
  // Hands hang at the sides, or rest in front when the body says so.
  const [out,inward]=B.rest??[.14,.26],idleL=-out+.022*Math.sin(t*2.4),idleR=out+.025*Math.sin(t*2.2+.8),fold=inward-out;
- const normalL=mix(idleL,counter-.05,stride),load=poseState.holds?.3:1,strideR=stride*load,normalR=mix(idleR,-counter*load+.05,strideR);
+ const normalL=mix(idleL,counter-.05,profile),load=poseState.holds?.3:1,strideR=profile*load,normalR=mix(idleR,-counter*load+.05,strideR);
  // Which way the forearms bend in a walk. A body with `swing` bends them forward, whichever way it goes.
  const bendL=B.swing?(running&&B.runs||B.swing)*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
  const sway=.19*Math.sin(t*9.5)+.05*Math.sin(t*19);

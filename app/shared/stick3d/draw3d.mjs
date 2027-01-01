@@ -6,6 +6,7 @@ import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
 import {contactTargets,objectGrips,gripSides} from '../worlds/contact.mjs';
 import {interactionRoutes,interactionActors,interactionWalks,interactionCamera} from '../worlds/interaction-routes.mjs';
 import {doorOpenings,doorAmount} from '../worlds/doors.mjs';
+import {walkingViews} from '../worlds/walk-facing.mjs';
 import {layout3d} from './layout.mjs';
 import {buildSet} from './sets/index.mjs';
 import {useLook} from './kit.mjs';
@@ -54,11 +55,18 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const interactionFrame=town&&interactionCamera(interactions,town.at,layout.streetZ,w/h);
   if(interactionFrame)cam={...cam,...interactionFrame};
   if(town){
+    const views=walkingViews(town,layout,stage,routes,interactions,cam,time);
+    // The cut-out must face the direction of travel, including a walk into
+    // the scene. Its position still comes from the same world route.
+    const viewStage=Object.keys(views).length?{...movingStage,
+      actors:movingStage.actors.map(a=>views[a.id]?{...a,view:views[a.id].view,face:views[a.id].face,walkDepth:views[a.id].depth}:a),
+      actions:movingStage.actions.map(a=>views[a.subject]&&['walk','run'].includes(a.kind)?{...a,face:views[a.subject].face}:a)
+    }:movingStage;
     const worldGrips=gripSides(town,stage,interactions,cam.position,layout.streetZ);
     const worldContacts=contactTargets(town,stage,actors,cam.position,layout.streetZ,time,interactions.blocked,objectGrips(stage,stick.designs.models??[]),worldGrips);
     // The same pose supplies the visible hands and the carried world mesh.
-    const posed=Object.keys(worldGrips).length||Object.keys(worldContacts).length
-      ?cutoutsFor(townStick({...stick,stage:{...movingStage,worldContacts,worldGrips}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
+    const posed=Object.keys(worldGrips).length||Object.keys(worldContacts).length||viewStage!==movingStage
+      ?cutoutsFor(townStick({...stick,stage:{...viewStage,worldContacts,worldGrips}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
       :planned;
     cutouts=townCutouts(town,posed.cutouts,stick.designs,stage,layout.streetZ,time,walking,posed.handPoints,actors,cam.position,interactions.blocked,worldGrips);
   }

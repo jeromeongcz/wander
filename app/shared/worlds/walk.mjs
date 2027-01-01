@@ -119,6 +119,13 @@ export function walkMap(world){
     const cells=[];for(let k=goal;k!==start;k=back[k])cells.push(at(k));cells.push(a);cells.reverse();
     // Straighten: skip corners that can be walked past in one line, but keep the choice of pavement.
     const out=[cells[0]];for(let i=0;i<cells.length-1;){let j=Math.min(cells.length-1,i+12);while(j>i+1&&!clear(cells[i],cells[j]))j--;out.push(cells[j]);i=j;}
+    // Grid cells guide the search, but the actor must finish at the exact
+    // requested point. Otherwise the next route starts with a visible hop.
+    const tail=out.at(-1);
+    if(Math.hypot(tail[0]-b[0],tail[1]-b[1])>1e-6){
+      if(out.length>1&&clearSegment(out.at(-2),b))out[out.length-1]=b;
+      else if(clearSegment(tail,b))out.push(b);
+    }
     return out;
   }
   // Continuous clearance is used to check the ends of paths and the

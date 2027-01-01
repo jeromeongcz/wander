@@ -1,3 +1,9 @@
+## 2027-01-01: Door approach walking correction
+
+- World routes now finish at the requested clear point instead of the nearby grid cell. The drawn figure faces the current route direction, including movement away from the camera. Depth walking compresses lateral foot and arm swing.
+- Added walking direction and endpoint tests. The focused navigation, door, collision and contact checks passed. A replacement native 8-second 720p/24 fps export produced 192 frames. Sample frames were reviewed and no black interval was detected.
+- Video is at `C:/Awesome/wander-doors-walk-final/render/result.mp4`. The figure remains a camera-facing cut-out with discrete front, side and back views, so turns are approximate.
+
 ## 2027-01-01: Animated world doors - phase review
 
 - Standard three-room houses now have hinged front door leaves. Named walking routes and automatic object approaches open the appropriate door ahead of the character, hold it at the threshold and close it after passage. Preview and native export use the same timing.
