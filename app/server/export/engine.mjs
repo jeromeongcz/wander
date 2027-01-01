@@ -99,7 +99,9 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
     const opts=optionsInput(optsValue);
     if(sequences?.has(id)){
       if(!opts.sceneId){
-        const conflict=continuityLedger(creative.read(id).draft).problems[0];
+        const plan=creative.read(id),stale=plan.staging?.scenes.find(s=>!s.planned);
+        if(stale)throw err(409,'Export blocked: '+stale.title+' needs its scene plan checked again in Creative Studio.');
+        const conflict=continuityLedger(plan.draft).problems[0];
         if(conflict)throw err(409,'Export blocked: '+conflict.text+' Open the named shot in Scene Production.');
         if(sequences.approvalStatus(id,opts.fps).compose)requireCheck(id);
       }
