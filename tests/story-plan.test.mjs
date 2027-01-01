@@ -129,9 +129,11 @@ test('bounded screenplay polish preserves plot anchors and unaffected scenes',()
   const polish=structuredClone(original);polish.scenes[0].narration='She quietly finds a red receipt.';
   assert.deepEqual(screenplayRewriteProblems(original,polish,plan,[1]),[]);
   polish.scenes[0].narration='She finds nothing.';
-  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/removed a planned clue/);
+  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/removed a spoken clue/);
   polish.scenes[0].beat='A different event';
   assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/changed beat/);
+  const visual=structuredClone(original);visual.scenes[0].beat='Mira shows a red receipt';visual.scenes[0].narration='She finds nothing.';
+  assert.match(screenplayRewriteProblems(original,visual,plan,[1]).join(' '),/removed a spoken clue/);
   const drift=structuredClone(original);drift.scenes[1].narration='A new ending.';
   assert.match(screenplayRewriteProblems(original,drift,plan,[1]).join(' '),/outside the requested repair/);
 });
