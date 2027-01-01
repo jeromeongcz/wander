@@ -12,3 +12,12 @@ test('continuity record follows saved IDs and catches conflicting copies in one 
   const duplicate={...shot,stage:{props:[...shot.stage.props,{instance:'cup-1',model:'cup',holder:'mara'}]}};
   assert.match(continuityLedger({scenes:[{...draft.scenes[0],production:{id:'scene-1',shots:[duplicate]}}]}).problems[0].text,/appears more than once/);
 });
+
+test('holder changes are recorded and a visible pickup explains the cut',()=>{
+  const prop=holder=>({instance:'cup-1',model:'cup',holder});
+  const first=actions=>({id:'q1',stage:{props:[prop(null)],actions}});
+  const second={id:'q2',stage:{props:[prop('nico')],actions:[]}};
+  const film=shots=>({scenes:[{environment:'Home',production:{id:'s',shots}}]});
+  assert.equal(continuityLedger(film([first([]),second])).transitions[0].explained,false);
+  assert.equal(continuityLedger(film([first([{kind:'pickup',object:'cup-1',subject:'nico'}]),second])).transitions[0].explained,true);
+});
