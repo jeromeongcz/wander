@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Side } from './character-actions.ts';
 
 // The character drawings have four authored views. The platform follows the drag
@@ -8,7 +8,7 @@ const wrap=(angle:number)=>((angle%360)+360)%360;
 const nearest=(angle:number):Side=>views[Math.round(wrap(angle)/90)%4]!;
 const align=(angle:number,side:Side)=>angle+((views.indexOf(side)*90-wrap(angle)+540)%360)-180;
 
-export function CharacterPlatform({side,onView,children}:{side:Side;onView:(side:Side)=>void;children:ReactNode}){
+export function CharacterPlatform({side,onView,children}:{side:Side;onView:(side:Side)=>void;children:(angle:number)=>ReactNode}){
   const angleRef=useRef(views.indexOf(side)*90),drag=useRef<{id:number;x:number;angle:number}|null>(null);
   const [angle,setAngle]=useState(angleRef.current),[dragging,setDragging]=useState(false);
   const rotate=(next:number)=>{angleRef.current=next;setAngle(next);};
@@ -26,12 +26,11 @@ export function CharacterPlatform({side,onView,children}:{side:Side;onView:(side
     const view=nearest(angleRef.current);drag.current=null;setDragging(false);rotate(align(angleRef.current,view));onView(view);
   };
   const step=(direction:number)=>{const next=angleRef.current+direction*90;rotate(next);onView(nearest(next));};
-  return <div className={'character-platform'+(dragging?' is-dragging':'')} style={{'--rotation':angle+'deg'} as CSSProperties}
+  return <div className={'character-platform'+(dragging?' is-dragging':'')}
     onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
-    {children}
+    {children(angle)}
     <button type="button" className="character-platform-handle" aria-label="Rotate character" title="Drag horizontally or use arrow keys to rotate"
       onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1);}else if(e.key==='Home'){e.preventDefault();rotate(align(angleRef.current,'Front'));onView('Front');}}}>
-      <span className="character-platform-disc" aria-hidden="true"><span/></span>
       <span className="character-platform-hint" aria-hidden="true">↔ Drag to rotate</span>
     </button>
   </div>;

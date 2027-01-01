@@ -51,9 +51,9 @@ const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[she
 const sampleOf=(n:number,sheet:string)=>samples[(readyLooks[n-firstReady]?.on??sheet).replace(/^\w+/,sheet.split(' ')[0]!)];
 const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
 /** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
-const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action,playback}:{playback?:{playing:boolean;rate:number};action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
+const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action,playback,platform}:{platform?:number;playback?:{playing:boolean;rate:number};action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
   const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(sampleOf(n,sheet)?{people:sampleOf(n,sheet)}:{})}),[n,hair,head,sheet]);
-  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
+  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} platform={platform} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
 });
 type AssetCharacter=Choice&{saved?:LibraryItem};
 const characterStyles=[cinema3d,storybook];
@@ -71,9 +71,9 @@ const characterGroups=(style:string,saved:LibraryItem[]|null)=>{
   });
   return groups.filter(group=>group.looks.length);
 };
-const SavedCharacter=memo(function SavedCharacter({full,style,label,width,side,action,playback}:{full:LibraryDesign;style:string;label:string;width:number;side:Side;action?:CharacterAction;playback?:{playing:boolean;rate:number}}){
+const SavedCharacter=memo(function SavedCharacter({full,style,label,width,side,action,playback,platform}:{platform?:number;full:LibraryDesign;style:string;label:string;width:number;side:Side;action?:CharacterAction;playback?:{playing:boolean;rate:number}}){
   const designs=useMemo(()=>({...empty,characters:[full.design]}) as unknown as typeof empty,[full]);
-  return <StickPreview kind="character" designs={designs} id={full.design.id} style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} setting={inFull}/>;
+  return <StickPreview kind="character" designs={designs} id={full.design.id} style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} platform={platform} setting={inFull}/>;
 });
 const idleAction:CharacterAction={name:'Idle',kind:'idle'};
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -164,9 +164,9 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     else if(whole)give(active.name,active.n,hair??active.n);
     else {const chosen=people.looks.find(l=>l.n===hair)??active;give(chosen.name,chosen.n);}
   };
-  const characterPicture=(look:AssetCharacter,{width=400,framing='full',view='Front',selectedHair=look.n,action,playback}:{width?:number;framing?:'full'|'close';view?:Side;selectedHair?:number;action?:CharacterAction;playback?:{playing:boolean;rate:number}}={})=>look.saved?
-    <WhenNear id={look.saved.id} name={look.name} full={fullOf(look.saved)} load={load} format="1:1" now={width>400}>{full=><SavedCharacter full={full} style={artStyle} label={look.name} width={width} side={view} action={action} playback={playback}/>}</WhenNear>:
-    <Person n={look.n} hair={selectedHair} side={view} sheet={people.sheet} framing={framing} label={look.name} width={width} style={artStyle} action={action} playback={playback}/>;
+  const characterPicture=(look:AssetCharacter,{width=400,framing='full',view='Front',selectedHair=look.n,action,playback,platform}:{platform?:number;width?:number;framing?:'full'|'close';view?:Side;selectedHair?:number;action?:CharacterAction;playback?:{playing:boolean;rate:number}}={})=>look.saved?
+    <WhenNear id={look.saved.id} name={look.name} full={fullOf(look.saved)} load={load} format="1:1" now={width>400}>{full=><SavedCharacter full={full} style={artStyle} label={look.name} width={width} side={view} action={action} playback={playback} platform={platform}/>}</WhenNear>:
+    <Person n={look.n} hair={selectedHair} side={view} sheet={people.sheet} framing={framing} label={look.name} width={width} style={artStyle} action={action} playback={playback} platform={platform}/>;
   const studio=()=>active&&<div className="character-studio">
     <aside className="character-studio-library" aria-label="Character library">
       <h3>Character library</h3>
@@ -179,7 +179,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     <section className="character-studio-center" aria-label="Character preview">
       <div className="character-studio-stage"><span className="character-studio-caption">{active.name} · {artStyle}</span>
         <CharacterPlatform key={active.n} side={side} onView={turnCharacter}>
-          {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+          {angle=>characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate},platform:angle})}
         </CharacterPlatform>
       </div>
       <div className="character-studio-transport">
