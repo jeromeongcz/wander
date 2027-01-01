@@ -5,6 +5,7 @@ import {builtInWorlds} from '../worlds/world.mjs';
 import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
 import {contactTargets,objectGrips,gripSides} from '../worlds/contact.mjs';
 import {interactionRoutes,interactionActors,interactionWalks,interactionCamera} from '../worlds/interaction-routes.mjs';
+import {doorOpenings,doorAmount} from '../worlds/doors.mjs';
 import {layout3d} from './layout.mjs';
 import {buildSet} from './sets/index.mjs';
 import {useLook} from './kit.mjs';
@@ -31,6 +32,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   // Give the flat pose renderer a horizontal step even for a depth-only route.
   // The world route supplies the actual position in both preview and export.
   const interactions=town?interactionRoutes(townWorld,town,stage,layout3d(stage),townStand):{segments:{},blocked:[]};
+  const doors=town?doorOpenings(townWorld,town,stage,layout3d(stage),routes,interactions):{};
   const extraWalks=town?interactionWalks(interactions,town.at,layout3d(stage).streetZ):[];
   const posedStage=Object.keys(routes.routes).length?{...stage,actions:stage.actions.map((a,i)=>{
     const route=routes.routes[i];
@@ -68,6 +70,10 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const key=[town?[town.id,town.revision,town.at.key,layout.streetZ].join(':'):'',look.id,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,drip?'drip':'',solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
   renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov,...(town?{far:1600}:{})},particles:drip??particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(visible,cam,w,h),
     update:scene=>{
+      for(const [id,leaves] of scene.userData.worldDoors??[]){
+        const amount=doorAmount(doors[id],time);
+        for(const leaf of leaves)leaf.rotation.y=leaf.userData.side*1.45*amount;
+      }
       const anchors=scene.userData.worldAnchors;
       if(!anchors)return;
       for(const [id,mesh] of anchors){
@@ -81,7 +87,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
     },
     setup:scene=>{
       // The town brings its own sky and light.
-      if(town){const set=townSet(town,stage.time,layout.streetZ);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;return;}
+      if(town){const set=townSet(town,stage.time,layout.streetZ);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;scene.userData.worldDoors=set.userData.doorMeshes;return;}
       buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop,{environment:stage.environment,time:stage.time??'day',look}))});
       if(fog&&scene.fog)Object.assign(scene.fog,fog);
       useLook(look);

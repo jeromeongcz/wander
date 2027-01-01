@@ -183,6 +183,9 @@ export function townSet(town,time,streetZ){
   const anchors=new Map();
   group.traverse(o=>{if(o.userData.worldAnchor)anchors.set(o.userData.worldAnchor,o);});
   group.userData.anchorMeshes=anchors;
+  const doors=new Map();
+  group.traverse(o=>{const id=o.userData.worldDoor;if(id){if(!doors.has(id))doors.set(id,[]);doors.get(id).push(o);}});
+  group.userData.doorMeshes=doors;
   clearView(group,town,streetZ);
   return group;
 }

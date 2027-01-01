@@ -36,8 +36,19 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   // The front wall: a capiz window with flowers under it, and a two-leaf door with a fan light.
   /** A stretch of front wall, from one place to another along the house. */
   const boards=(from,to)=>{const q=shell(to-from,(from+to)/2,d/2,0,front);return q;};
-  /** A doorway with its frame, its two leaves swung back against the wall outside. */
-  const doorway=(x,z=d/2)=>{box(front,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(front,1.16,.1,.2,TRIM,x,h-.06,z);box(front,1.28,.12,.2,TRIM,x,2.22,z);for(const s of [-1,1]){box(front,.1,2.2,.2,TRIM,x+s*.59,1.1,z);box(front,.5,2.1,.06,WOOD,x+s*.9,1.07,z+.12,1,'boards');for(const y of [.55,1.5])box(front,.32,.62,.02,DARK,x+s*.9,y,z+.16);ball(front,.035,'#e0b84a',x+s*.72,1.05,z+.18,8);}};
+  /** A framed doorway with independently hinged leaves. */
+  const doorway=(x,name,z=d/2)=>{
+    box(front,1.1,h-2.2,.12,GREEN,x,(h+2.2)/2,z,1,'boards');box(front,1.16,.1,.2,TRIM,x,h-.06,z);box(front,1.28,.12,.2,TRIM,x,2.22,z);
+    for(const s of [-1,1]){
+      box(front,.1,2.2,.2,TRIM,x+s*.59,1.1,z);
+      const hinge=group(front,x+s*.55,0,z+.04);
+      if(houseId){hinge.userData.apart=true;hinge.userData.worldDoor=houseId+'/door/'+name;hinge.userData.side=s;}
+      else hinge.rotation.y=s*1.45;
+      box(hinge,.5,2.1,.06,WOOD,-s*.25,1.07,0,1,'boards');
+      for(const y of [.55,1.5])box(hinge,.32,.62,.02,DARK,-s*.25,y,.04);
+      ball(hinge,.035,'#e0b84a',-s*.43,1.05,.07,8);
+    }
+  };
   /** A stretch of front wall with an open window in it, so that the camera can look and fly through. */
   const windowed=(from,to,x,ww,flowers)=>{
     const z=d/2,a=x-ww/2,b=x+ww/2,low=1.25,high=2.4;boards(from,a);boards(b,to);
@@ -49,10 +60,10 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
       const q=group(front,x+s*(ww/2+.26),(low+high)/2,z+.1);box(q,.42,high-low,.05,DARK,0,0,0);for(let i=0;i<2;i++)for(let j=0;j<6;j++)box(q,.16,.16,.02,lit((i+j)%3?'#e9e4cf':'#d7e2d4'),-.09+i*.18,-.45+j*.18,.035);}
     blooms(front,x,1.08,z+.2,ww,flowers);
   };
-  windowed(-w/2,.9,-.9,1.8,'#e05a7a');boards(2,w/2);doorway(1.45);
+  windowed(-w/2,.9,-.9,1.8,'#e05a7a');boards(2,w/2);doorway(1.45,'kitchen');
 
   // The bedroom's window and the living room's door and window.
-  const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f');boards(door+.55,-w/2);doorway(door);
+  const door=(x1-w/2)/2+.85;windowed(x0,x1,(x0+x1)/2,1.6,'#e9b02a');windowed(x1,door-.55,(x1+door-.55)/2,1.3,'#d8432f');boards(door+.55,-w/2);doorway(door,'living');
 
   // ---- Roof: red ribbed tin, a scalloped board under the eaves, louvres in the gables and the stove's pipe.
   const overhead=roof(group(base,middle,0,0),all,d,h,ROOF,GREEN);

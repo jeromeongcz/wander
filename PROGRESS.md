@@ -1,3 +1,10 @@
+## 2027-01-01: Animated world doors - phase review
+
+- Standard three-room houses now have hinged front door leaves. Named walking routes and automatic object approaches open the appropriate door ahead of the character, hold it at the threshold and close it after passage. Preview and native export use the same timing.
+- Added three door tests. Ten focused door, navigation and collision tests passed, along with TypeScript.
+- A native local door fixture produced 192 H.264 frames at 1280 × 720, 24 fps. Sample frames were reviewed and black detection found no black interval. Video is at `C:/Awesome/wander-doors-acceptance/render/result.mp4`.
+- Door motion is proximity-driven for standard house front doors. Explicit hand-on-handle actions, other door types and door-leaf collision remain unverified or unimplemented. Movable furniture, broader physical collision, outdoor interactions, fixed family portraits, saved-project acceptance, and two-handed and phone-to-ear video verification remain pending. No provider requests or dependencies were added. Stopping for phase review.
+
 ## 2027-01-01: World reach and collision checks - phase review
 
 - Added a scaled reach envelope for automatic object approaches. Routes now check continuous clearance against the world's solid footprints and water, and preflight checks moving characters against each other, including pauses. Warnings appear in scene production and block export for selected shots.
