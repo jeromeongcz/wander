@@ -1,5 +1,6 @@
 import {worldById} from '../worlds/library.mjs';
-import {placesIn} from '../../shared/worlds/spots.mjs';
+import {placesIn,homeSpot,spotFor} from '../../shared/worlds/spots.mjs';
+import {smartObjects} from '../../shared/worlds/smart-objects.mjs';
 import {anchorsAt} from '../../shared/worlds/anchors.mjs';
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {navigationTargets} from '../../shared/worlds/navigation.mjs';
@@ -163,8 +164,10 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
       const spot=placesIn(world).find(s=>s.houseId===f.houseId&&s.room===f.room);
       return {id:f.id,label:f.label,destinations:spot?anchorsAt(world,spot).filter(a=>a.furnitureId===f.id).map(a=>a.id):[]};
     }):[];
-    const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label),
-      ...(stage==='scene-shots'?{availableFurniture:furniture,availableTownTargets:navigationTargets(world,placesIn(world)).filter(t=>{
+    const places=world?placesIn(world):[],sceneSpot=stageScene&&places.find(p=>p.key===(c.config.townSpots?.[stageScene?.production?.id]??homeSpot(stageScene,c.draft?.households,places)??spotFor(stageScene?.environment,places)));
+    const promptConfig=world?{...c.config,availableTownPlaces:places.map(p=>p.label),
+      ...(stage==='scene-shots'?{availableSmartObjects:smartObjects(world,sceneSpot).map(({id,label,actions})=>({id,label,actions})),availableFurniture:furniture,availableTownTargets:navigationTargets(world,places).filter(t=>{
+        if(t.kind==='smart')return false;
         if(t.kind==='place')return true;
         const house=world.items.find(i=>i.id&&t.id.startsWith(i.id+'/'));
         const home=c.draft?.households?.find(h=>h.name===stageScene?.home?.family);
