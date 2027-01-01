@@ -88,6 +88,30 @@ test('it stops before the export when asked, and goes on to export the next time
   assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
   assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
 });
+test('Continue retries a failed production step without repeating completed audio or rendering',async t=>{
+  const first=await project(t,{manualDefault:true,music:async n=>{
+    if(n<=2)throw Object.assign(new Error('Music source is temporarily unavailable.'),{status:409});
+    return {kept:true,name:'Song'};
+  }});
+  assert.equal(first.run.state,'stopped');
+  assert.equal(first.run.step,'music');
+  assert.equal(first.seen.voices,1);
+  assert.equal(first.seen.music,2);
+  assert.equal(first.seen.renders,0);
+
+  const resumed=await first.go({stopBeforeExport:true});
+  assert.equal(resumed.run.state,'completed',resumed.run.detail);
+  assert.match(resumed.run.detail,/Ready to render/);
+  assert.equal(resumed.seen.voices,1,'the completed recording remains in use');
+  assert.equal(resumed.seen.music,3,'only the failed step is retried');
+  assert.equal(resumed.seen.renders,0,'Continue does not start a render');
+
+  const exported=await first.go({exportOnly:true});
+  assert.equal(exported.run.state,'completed',exported.run.detail);
+  assert.equal(exported.seen.voices,1);
+  assert.equal(exported.seen.music,3);
+  assert.equal(exported.seen.renders,1);
+});
 test('a shot whose action is wrong is changed at once, one that is only unclear before Check video passes',async t=>{
   const look=check=>seen=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:!seen.asked.length,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
   const wrong=await project(t,{look:look('action')});assert.equal(wrong.run.state,'completed',wrong.run.detail);assert.equal(wrong.seen.asked.length,1);assert.match(wrong.seen.asked[0].target.instruction,/Make Mira walk/);
