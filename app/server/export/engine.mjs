@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir,mkdtemp,readdir,rename,rm,stat,writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { statfsSync } from 'node:fs';
 import { CreativeError } from '../creative/providers.mjs';
 import {defaultExport,exportSizes} from '../../shared/export.ts';
 import { motionDefault } from '../../shared/motion.ts';
@@ -304,7 +305,11 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
     try{return exportReviewMap(parse(saved.manifest),parse(row.result));}
     catch{return null;}
   }
-  return {stats,start,recover,file,reviewMap,handle,kick,
+  function capacity(){
+    try{const fs=statfsSync(output);return {availableGiB:Math.round(fs.bavail*fs.bsize/1073741824*10)/10};}
+    catch{return null;}
+  }
+  return {stats,start,recover,file,reviewMap,capacity,handle,kick,
     mark(id){if(id)run('UPDATE export_notices SET seen=1 WHERE id=?',id);else run('UPDATE export_notices SET seen=1');},
     cancel(id){
       const t=active.get(id);
