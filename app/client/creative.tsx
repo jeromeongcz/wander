@@ -1,4 +1,4 @@
-import {sceneRevisionImpact,identityRevisionImpact} from '../shared/creative-continuity.mjs';
+import {continuityLedger,sceneRevisionImpact,identityRevisionImpact} from '../shared/creative-continuity.mjs';
 import {StoryPlanView} from './story-plan-view.tsx';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {characterStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
@@ -1059,6 +1059,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {!draft?needDraft:<fieldset className="script-view" disabled={disabled||locked||stale||scriptLocked}>
         <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} · {total}s · {config.language}</small></div></div>
         {draft.stagedPlanning?.storyPlan&&<StoryPlanView plan={draft.stagedPlanning.storyPlan} scenes={draft.scenes.length} onImprove={(scene,reason)=>{setSelected(scene-1);setChange(`Improve pacing in scene ${scene}. A first-time viewer lost interest because: ${reason}. Preserve the plot, character identities, and later reveal.`);setRefineOpen(true);}}/>}
+        {continuityLedger(draft).transitions.some(t=>!t.explained)&&<details className="story-card"><summary><strong>Object handoffs to review</strong> <small>{continuityLedger(draft).transitions.filter(t=>!t.explained).length} ownership changes without a shown transfer</small></summary>
+          <p>These are review notes. A cut between scenes may be intentional. Confirm the object is handed over or the change is clear to the viewer.</p>
+          <ul>{continuityLedger(draft).transitions.filter(t=>!t.explained).slice(0,12).map(t=><li key={t.sceneId+t.shotId+t.instance}>{t.instance}: {t.from??'unheld'} to {t.to??'unheld'} between shots {t.fromShotId} and {t.shotId}.</li>)}</ul>
+        </details>}
         {draft.stagedPlanning?.storyPlanStale&&<p className="muted">The script changed after its outline was reviewed. Generate a new script with Plan the story first to review a new outline.</p>}
         <div className="story-hero">
           <label className="hero-title"><span className="story-label">Plan title</span><input value={draft.title} maxLength={100} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
