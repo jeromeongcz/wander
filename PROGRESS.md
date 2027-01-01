@@ -1,3 +1,9 @@
+## 2027-01-01: AI Story Director proposal with manual render
+
+- Added `docs/AI-STORY-DIRECTOR-PLAN.md` on a documentation branch. It consolidates story, screenplay, storyboard, existing 3D places and characters, Edge voice direction, quality checks, AI Fix, drafts, and revision dependencies.
+- Added the six review gaps: an authoritative film plan, capability preflight, review of major changes, voice audition, long-video recovery, and measurable before/after video quality. AI prepares production, then waits at Ready to Render for the user to start native video rendering on a slow laptop. Repairs return to that boundary.
+- Documentation only. No runtime change, provider request, test, or video export. Implementation and video acceptance remain pending phase review.
+
 ## 2027-01-01: Correct depth-walking legs and ground contact
 
 - The Cinematic Cartoon 3D character uses a separate storybook drawing rig. Its knees now bend along the direction of travel and project onto separate tracks for front/back walks. Feet retain alternating lift and a small depth-dependent projection.
