@@ -40,19 +40,20 @@ const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const intents=['establish','discover','react','confront','hold'];
 export const stageSchema=object({
   intent:optional(choice(intents)),
+  memory:optional(string),
   environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),refocus:optional(object({to:string,start:number})),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
     distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
-  props:array(object({model:string,instance:optional(string),x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),side:optional(choice(phoneSides)),caller:optional(string),depth:optional(number)})),
+  props:array(object({model:string,instance:optional(string),x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),reader:optional(string),side:optional(choice(phoneSides)),caller:optional(string),depth:optional(number)})),
   objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,view:optional(choice(objectViews)),riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
   view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)})),
   inserts:optional(array(object({preset:choice(['document','phone','sign','card','notebook','calendar']),presentation:choice(['overlay','fullFrame']),purpose:string,beat:optional(string),start:number,duration:number,
-    title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments','call'])),app:optional(choice(chatApps)),mark:optional(number),month:optional(number),year:optional(number),circles:optional(array(number)),style:optional(choice(['plain','banner','celebration'])),model:optional(string),
+    title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments','call'])),app:optional(choice(chatApps)),mark:optional(number),month:optional(number),year:optional(number),circles:optional(array(number)),style:optional(choice(['plain','banner','celebration'])),model:optional(string),device:optional(string),
     lines:optional(array(string)),rows:optional(array(object({label:string,value:string}))),messages:optional(array(object({from:choice(['me','them']),text:string,note:optional(string)}))),comments:optional(array(object({author:string,text:string})))})))
 });
 
@@ -71,6 +72,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   if(homeViews.includes(stage.homeView))out.homeView=stage.homeView;
   if(floors.includes(stage.floor))out.floor=stage.floor;
   if(intents.includes(stage.intent))out.intent=stage.intent;
+  // The same label on consecutive shots identifies one passage into the past.
+  if(typeof stage.memory==='string'&&stage.memory.trim())out.memory=stage.memory.trim().slice(0,100);
   const match=cleanMatch(stage.matchView);if(match)out.matchView=match;
   else if(stage.ownView===true)out.ownView=true;
   // What a planned shot wants to see that no reference shows; somebody has to look at it.
@@ -150,8 +153,14 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const busy=out.actions.filter(a=>['walk','run','sit'].includes(a.kind));
   for(const [i,a] of busy.entries())for(const b of busy.slice(i+1))
     if(a.subject===b.subject&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)fail(`${a.subject}: ${a.kind} and ${b.kind} overlap.`);
-  out.props=props.map(p=>({model:String(p.model),...(p.instance?{instance:p.instance}:{}),...(p.depth!==undefined?{depth:depth(p.depth,`prop ${p.model}`)}:{}),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
-    ...(p.motion&&p.motion!=='none'?{motion:p.motion}:{}),...(p.holder&&cast.has(p.holder)?{holder:p.holder}:{}),...(phoneSides.includes(p.side)?{side:p.side}:{}),...(p.side==='video'&&/^[\w-]{1,80}$/.test(p.caller??'')?{caller:p.caller}:{})}));
+  out.props=props.map(p=>{
+    if(p.reader&&(!cast.has(p.reader)||!cast.has(p.holder)))fail('A phone reader and holder must be in the shot.');
+    // A reader looks at the screen. From the front of the reader we see the back
+    // of the phone. An over-the-shoulder view can see the screen.
+    const side=p.reader&&p.reader===p.holder&&out.shot!=='shoulder'?'back':p.side;
+    return {model:String(p.model),...(p.instance?{instance:p.instance}:{}),...(p.depth!==undefined?{depth:depth(p.depth,`prop ${p.model}`)}:{}),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
+      ...(p.motion&&p.motion!=='none'?{motion:p.motion}:{}),...(p.holder&&cast.has(p.holder)?{holder:p.holder}:{}),...(p.reader?{reader:p.reader}:{}),...(phoneSides.includes(side)?{side}:{}),...(side==='video'&&/^[\w-]{1,80}$/.test(p.caller??'')?{caller:p.caller}:{})};
+  });
   out.comic=list(stage.comic).slice(0,8).map(c=>{
     if(!comicKinds.includes(c.kind))fail(`unknown comic mark "${c.kind}".`);
     if(c.subject&&!cast.has(c.subject))fail(`unknown character "${c.subject}".`);
@@ -161,7 +170,13 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   if(stage.crowd)out.crowd={count:Math.round(within(stage.crowd.count,0,30,1)),activity:['walk','cheer'].includes(stage.crowd.activity)?stage.crowd.activity:'stand'};
   const inserts=validateInserts(stage.inserts,{seconds,title,modelIds});
   if(inserts){
-    for(const o of inserts)for(const [w,h] of [[390,219],[390,693]]){const {problems}=readability(o,w,h);if(problems.length)fail(`insert (${o.purpose}) on a ${w}x${h} phone screen: ${problems[0]}`);}
+    for(const o of inserts){
+      if(o.device){
+        const device=out.props.find(p=>(p.instance??p.model)===o.device);
+        if(o.preset!=='phone'||o.presentation!=='fullFrame'||!device?.holder)fail('A linked phone insert needs a held device in this shot and a full-frame phone insert.');
+      }
+      for(const [w,h] of [[390,219],[390,693]]){const {problems}=readability(o,w,h);if(problems.length)fail(`insert (${o.purpose}) on a ${w}x${h} phone screen: ${problems[0]}`);}
+    }
     out.inserts=inserts;
   }
   return out;

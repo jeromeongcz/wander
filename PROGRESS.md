@@ -6061,3 +6061,10 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Preview, video checks and full-video export use the video selections. Changing a look requires composition review again. Uploaded clips retain their recorded appearance.
 - Focused character-reference and town-story tests passed, along with TypeScript and whitespace checks. A local native HyperFrames fixture exported an eight-second H.264 video at 1280 × 720, 24 fps, with 192 frames. A frame showing the changed look was reviewed at `C:/Awesome/wander-video-character-check-20261231/render/result.mp4`.
 - The browser controls and a full saved-project export through the UI still need interactive verification. No provider requests or new dependencies were used.
+
+## 2027-01-01 — Cinematic storytelling and phone direction
+
+- Script and shot planning now encourage motivated flashbacks, visual storytelling, emotional framing, restrained performances and pacing. Approved dialogue stays verbatim during shot planning.
+- Memory labels distinguish past and present in the renderer and continuity checks. Phone readers see the screen facing them, and linked full-frame phone inserts retain the held device and its color while showing its contents. Intentional holds are respected by pacing notes.
+- Focused tests cover prompt guidance, phone orientation, linked inserts, memory continuity and performance. TypeScript passed. Native HyperFrames exports of a memory and a linked phone insert matched sampled preview frames within 0.49% and 0.21% of pixels respectively.
+- No paid requests or new dependencies were used. A fresh Create with AI story and a human review of its full export remain unverified. Existing saved shots are unchanged until replanned or edited.

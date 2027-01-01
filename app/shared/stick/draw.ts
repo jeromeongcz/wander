@@ -80,17 +80,23 @@ function modelPicture(stick:StickData){
 // Inserts (a paper, phone or sign) are drawn after the whole picture, so they look the same in both artwork styles and every 3D world.
 function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){
   scene(ctx,w,h,stick,seconds,time,camera,kept);
+  // A restrained, consistent treatment distinguishes a remembered scene.
+  // It is applied to the actual scene in both preview and native export.
+  if(stick.stage.memory){
+    ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#d7b58d';ctx.fillRect(0,0,w,h);ctx.restore();
+  }
   const inserts=stick.stage.inserts as Insert[]|undefined;
-  if(inserts?.length)drawInserts(ctx,w,h,resolveInserts(inserts,stick.designs.models),time,modelPicture(stick));
+  if(inserts?.length)drawInserts(ctx,w,h,resolveInserts(inserts,stick.designs.models,stick.stage.props as object[]|undefined),time,modelPicture(stick));
 }
 
 /** The first moment a shot is seen by itself: 0, or when its transition has ended. */
-export const clearFrom=(shot:{seconds:number;stick?:{stage:{transition?:string}}})=>(shot.stick?.stage.transition??'Cut')==='Cut'?0:Math.min(TRANSITION_SECONDS,shot.seconds/3);
+const transitionOf=(stick:StickData)=>stick.previous&&(stick.stage.memory??'')!==(stick.previous.stage.memory??'')&&(stick.stage.transition??'Cut')==='Cut'?'Fade':stick.stage.transition??'Cut';
+export const clearFrom=(shot:{seconds:number;stick?:StickData})=>(shot.stick?transitionOf(shot.stick):'Cut')==='Cut'?0:Math.min(TRANSITION_SECONDS,shot.seconds/3);
 
 let before:HTMLCanvasElement|null=null;
 /** `kept` is one object for all frames of a picture that plays on its own, so that what stands still is painted once. */
 export function drawStage(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot&{stick:StickData},time:number,kept?:object){
-  const {stick,seconds}=shot,kind=stick.stage.transition??'Cut',progress=time/Math.min(TRANSITION_SECONDS,seconds/3);
+  const {stick,seconds}=shot,kind=transitionOf(stick),progress=time/Math.min(TRANSITION_SECONDS,seconds/3);
   picture(ctx,w,h,stick,seconds,time,shot.camera,kept);
   if(kind==='Cut'||progress>=1)return;
   let old:HTMLCanvasElement|null=null;

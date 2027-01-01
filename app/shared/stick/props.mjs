@@ -13,8 +13,13 @@ const noun=name=>name.toLowerCase().split(/[^a-z]+/).filter(Boolean).at(-1)?.rep
 const isPlace=model=>model.shapes.some(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=10);
 
 /** Close-ups may name a design in words too. One that matches nothing is shown without a picture, not as an empty card. */
-export function resolveInserts(inserts,models=[]){
+export function resolveInserts(inserts,models=[],props=[]){
   return (inserts??[]).map(o=>{
+    if(o.preset==='phone'&&o.device){
+      const prop=props.find(p=>(p.instance??p.model)===o.device),model=models.find(m=>m.id===prop?.model),
+        body=model?.shapes?.find(s=>['rect','polygon'].includes(s.type)&&/^#[0-9a-f]{6}$/i.test(s.color));
+      if(body)o={...o,frameColor:body.color};
+    }
     if(!o.model||models.some(m=>m.id===o.model))return o;
     const id=resolveProps([{model:o.model}],models).props[0].model;
     if(models.some(m=>m.id===id))return {...o,model:id};

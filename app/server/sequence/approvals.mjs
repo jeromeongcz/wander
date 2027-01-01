@@ -233,7 +233,9 @@ export function createApprovals({store,outputRate,creative,has,imagegen,townRevi
     const content=()=>{const loaded=had.length?load(id,{fps}):null;return new Map(had.map(shotId=>{
       try{const {start:_s,end:_e,playStart:_ps,playEnd:_pe,...q}=compile(id,{shotId},loaded,fps)[0];
         // The shot before is seen only while this one blends in from it.
-        return [shotId,hash(q.stick&&(q.stick.stage.transition??'Cut')==='Cut'?{...q,stick:{...q.stick,previous:null}}:q)];}
+        const cut=q.stick&&(q.stick.stage.transition??'Cut')==='Cut'&&
+          (q.stick.stage.memory??'')===(q.stick.previous?.stage.memory??'');
+        return [shotId,hash(cut?{...q,stick:{...q.stick,previous:null}}:q)];}
       catch(e){if(!(e instanceof CreativeError))throw e;return [shotId,null];}
     }));};
     const was=content();
