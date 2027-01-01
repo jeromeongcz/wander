@@ -169,7 +169,11 @@ function furnitureGroup(base,x,z,turn,houseId,key,group){
 function furnish({box,tube,ball,flat,paint,lit,add,group,capiz},base,{x0,x1,x2,d,h,houseId}){
   const WOOD='#8a5a32',DARK='#5a3418',back=-d/2+.11;
   const lantern=(x,shade)=>{tube(base,.008,.008,.35,'#222222',x,h-.2,.1,4);tube(base,.1,.26,.17,shade,x,h-.4,.1,18);ball(base,.09,lit('#fff0c0'),x,h-.5,.1);};
-  const picture=(x,y,w,ph,c)=>{box(base,w+.08,ph+.08,.04,DARK,x,y,back);box(base,w,ph,.02,c,x,y,back+.025,1,'smooth');};
+  const picture=(x,y,w,ph,c)=>{
+    box(base,w+.08,ph+.08,.04,DARK,x,y,back);
+    const print=add(base,new THREE.PlaneGeometry(w,ph),paint(c,1,'smooth'),x,y,back+.12);
+    if(houseId){print.userData.apart=true;print.userData.worldPicture=houseId;}
+  };
   const plant=(x,z)=>{tube(base,.18,.13,.34,'#a4522f',x,.17,z,12);for(let i=0;i<9;i++){const a=i*.7,leaf=ball(base,.2,i%2?'#3f8a3a':'#56a044',x+Math.cos(a)*.14,.55+(i%3)*.14,z+Math.sin(a)*.14,8);leaf.scale.set(1,.3,.5);leaf.rotation.set(0,-a,.6);}};
 
   // ---- Living room: a wooden sofa under the window, an armchair, a low table, the television and the family's things.
@@ -214,3 +218,4 @@ function furnish({box,tube,ball,flat,paint,lit,add,group,capiz},base,{x0,x1,x2,d
   flat(base,1.3,.8,paint('#7a5aa8',3,'ribs'),bx+.35,.036,.6);for(const e of [-1,1])ball(base,.09,'#e05a7a',bx+.3+e*.11,.07,.55,8).scale.set(.75,.4,1.5);
   plant(x0+.35,d/2-.45);lantern(b,'#5f7fb8');
 }
+

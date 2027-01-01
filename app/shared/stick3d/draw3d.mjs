@@ -85,7 +85,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const visible=cutouts.filter(c=>!c.worldAnchor);
   const fog=fogFor(stage.effect),particles=stage.environment==='room'&&['rain','snow','wind','storm','leaves','petals','fireflies'].includes(stage.effect)?null:particlesFor(stage.effect),drip=town?dripFor(town,seconds,layout.streetZ):null;
   const place=!town&&placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
-  const key=[town?[town.id,town.revision,town.at.key,layout.streetZ].join(':'):'',look.id,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,drip?'drip':'',solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
+  const key=[town?[town.id,town.revision,town.at.key,layout.streetZ,JSON.stringify(town.portraitFamilies??{}),JSON.stringify(stick.designs.people??{}),JSON.stringify(stick.designs.looks??{})].join(':'):'',look.id,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,drip?'drip':'',solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
   renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov,...(town?{far:1600}:{})},particles:drip??particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:cutoutLight[stage.time]??'#ffffff',cutouts:sharpened(visible,cam,w,h),
     update:scene=>{
       for(const [id,leaves] of scene.userData.worldDoors??[]){
@@ -114,7 +114,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
     },
     setup:scene=>{
       // The town brings its own sky and light.
-      if(town){const set=townSet(town,stage.time,layout.streetZ);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;scene.userData.worldDoors=set.userData.doorMeshes;scene.userData.worldFurniture=set.userData.furnitureMeshes;return;}
+      if(town){const set=townSet(town,stage.time,layout.streetZ,stick.designs,stick.style);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;scene.userData.worldDoors=set.userData.doorMeshes;scene.userData.worldFurniture=set.userData.furnitureMeshes;return;}
       buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop,{environment:stage.environment,time:stage.time??'day',look}))});
       if(fog&&scene.fog)Object.assign(scene.fog,fog);
       useLook(look);

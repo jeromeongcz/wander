@@ -6186,3 +6186,6 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 
 ### Outdoor interactions — 2027-01-01
 Market counters and fruit now have stable world placement targets. Market fruit uses its existing mesh when picked up and placed down. Terminal and bus stop benches are named navigation targets. Targeted placement/navigation tests passed and the native outdoor fixture rendered 216 frames at 720p/24 fps. Rear fruit may be unreachable from the public side and is reported as such.
+
+### Family portraits — 2027-01-01
+World picture frames now show the assigned household residents using their selected character artwork. Picture textures stay fixed on the world frames and follow character look changes. A native 96-frame diagnostic render was inspected at 720p/24 fps. Unassigned homes retain plain frames.

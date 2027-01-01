@@ -1,5 +1,6 @@
 /** A shot played inside the story's town: people take their places at one spot of it, the camera stays inside its walls, and the town is the set. */
 import * as THREE from 'three';
+import {paintFamilyPicture} from '../worlds/family-picture.mjs';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {stageTransform,localPoint} from '../worlds/room-layout.mjs';
@@ -174,18 +175,30 @@ function clearView(group,town,streetZ){
   high.constant=sala?-2.4:key.endsWith('porch')?-2.6:-7;
 }
 /** The town around a spot, moved so that the spot is where the stage's middle is. Each town is built once for each time of day. */
-export function townSet(town,time,streetZ){
+export function townSet(town,time,streetZ,designs={},style='Cinematic Cartoon'){
   const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
   if(!world)throw new Error('The story’s town is missing.');
   const hour=time??world.time;
   const group=new THREE.Group(),camera=new THREE.PerspectiveCamera();
   camera.position.set(0,2,0);
   const built=buildWorld(group,{...world,time:hour},town.designs??{});
+  const pictures=new Map();
+  group.traverse(o=>{
+    const family=town.portraitFamilies?.[o.userData.worldPicture];
+    if(!family?.length||!o.isMesh)return;
+    if(!pictures.has(o.userData.worldPicture)){
+      const canvas=paintFamilyPicture(family,designs,style);
+      const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+      const material=new THREE.MeshBasicMaterial({map});material.userData.familyPicture=true;
+      pictures.set(o.userData.worldPicture,material);
+    }
+    o.material=pictures.get(o.userData.worldPicture);
+  });
   built.openFor(camera,new THREE.Vector3());
-  group.userData.dispose=()=>built.dispose();
+  group.userData.dispose=()=>{built.dispose();for(const material of pictures.values()){material.map?.dispose();material.dispose();}};
   const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
   group.userData.clear=planes;
-  group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
+  group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=m.userData.familyPicture?[]:planes;m.clipIntersection=true;}});
   const aligned=stageTransform(town.at,streetZ);
   group.rotation.y=aligned.angle;
   group.position.set(aligned.x,aligned.y,aligned.z);
@@ -217,3 +230,8 @@ export function townSet(town,time,streetZ){
   clearView(group,town,streetZ);
   return group;
 }
+
+
+
+
+
