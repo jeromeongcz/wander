@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {continuityLedger,sceneRevisionImpact} from '../app/shared/creative-continuity.mjs';
+import {continuityLedger,sceneRevisionImpact,identityRevisionImpact} from '../app/shared/creative-continuity.mjs';
 
 test('continuity record follows saved IDs and catches conflicting copies in one shot',()=>{
   const shot={id:'q1',characterIds:['nico'],objectIds:['cup'],stage:{props:[{instance:'cup-1',model:'cup',holder:'nico'}]}};
@@ -29,4 +29,14 @@ test('scene impact names later shots sharing explicit prop instances',()=>{
     {production:{id:'s2',shots:[shot('c','cup-1'),shot('d','cup-3')]}}
   ]};
   assert.deepEqual(sceneRevisionImpact(draft,'s1'),{direct:['a','b'],review:['c']});
+});
+
+test('identity impact selects only shots that reference the identity',()=>{
+  const draft={scenes:[{environment:'Home',production:{id:'s',shots:[
+    {id:'a',characterIds:['nico'],objectIds:[],stage:{props:[]}},
+    {id:'b',characterIds:[],objectIds:['cup'],stage:{props:[]}},
+    {id:'c',characterIds:[],objectIds:[],stage:{props:[]}}
+  ]}}]};
+  assert.deepEqual(identityRevisionImpact(draft,'nico'),[{sceneId:'s',shotId:'a'}]);
+  assert.deepEqual(identityRevisionImpact(draft,'cup'),[{sceneId:'s',shotId:'b'}]);
 });
