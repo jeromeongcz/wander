@@ -352,6 +352,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const meant=new Set(kept(ctx.id)),bad=f=>!meant.has(findingKey(f));
     const continuity=continuityLedger(read(ctx.id).draft);
     if(continuity.problems.length)throw new Final('Shot '+continuity.problems[0].shotId+': '+continuity.problems[0].text+' Open it in Scene Production.');
+    for(const move of continuity.transitions.filter(t=>!t.explained).slice(0,6))note(ctx,`Review continuity: ${move.instance} changes holder between shots ${move.fromShotId} and ${move.shotId}. This may be an intentional cut.`);
     await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
     // Another framing or caption place changes only the scene it is in, and no recording.
     const again=async shotIds=>{const own=new Set(shotIds);result=await inspectShots(ctx,[...new Set(sheetOf(ctx).shots.filter(q=>own.has(q.id)).map(q=>q.sceneId))],result);};
