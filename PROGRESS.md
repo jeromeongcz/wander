@@ -1,3 +1,9 @@
+## 2027-01-01: Video character picture cards
+
+- Video Production now shows character picture cards across the page. Each card offers Choose, which opens existing scene characters, saved designs and ready-made looks. Restoring the scene look is available in the picker.
+- The cards draw the saved video selection. Choosing a look leaves scene references unchanged. No design generation was added.
+- Focused reference tests and TypeScript checks passed. A browser test verified the cards, selection and restore at 1280 and 390 pixels using local responses. A full saved-project browser run remains unverified.
+
 ## 2026-12-31: Two-family video check — phase 4 review
 
 - The native export exposed a missing import in the shared house drawing. Fixed it so rooms render without a browser error.

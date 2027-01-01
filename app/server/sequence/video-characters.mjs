@@ -4,6 +4,7 @@ import {drawsPeople} from '../../shared/stick/build.mjs';
 import {firstReady,readyLooks} from '../../shared/stick/ready-looks.mjs';
 import {err,hash} from './common.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
+import {withCharacterLook} from '../../shared/stick/video-character-look.mjs';
 
 /** Video-only selections are copied when chosen, so library edits cannot change an approved video. */
 export function createVideoCharacters({store,load,invalidate,publish,locked}){
@@ -15,7 +16,7 @@ export function createVideoCharacters({store,load,invalidate,publish,locked}){
     const {draft,config}=load(id),rows=saved(id);
     return {version:hash(rows),characters:draft.characters.filter(c=>c.identity?.id).map(c=>({id:c.identity.id,name:c.name})),
       library:store.all("SELECT id,name FROM stick_library WHERE kind='character' ORDER BY name,id"),
-      selections:Object.fromEntries(Object.entries(rows).map(([key,value])=>[key,{source:value.source,label:value.label}]))};
+      selections:Object.fromEntries(Object.entries(rows).map(([key,value])=>[key,{source:value.source,label:value.label,bundle:value.bundle}]))};
   }
   function save(id,body){
     if(locked())throw err(409,'Wait for the current production job before changing character looks.');
@@ -62,19 +63,11 @@ export function applyVideoCharacters(shots,rows){
   if(!Object.keys(rows).length)return shots;
   const change=stick=>{
     if(!stick?.designs)return stick;
-    const d={...stick.designs},ids=new Set((stick.stage?.actors??[]).map(a=>a.id));
+    let d={...stick.designs};const ids=new Set((stick.stage?.actors??[]).map(a=>a.id));
     // A character can also appear on a phone or in a moving vehicle without being in the stage actor list.
     for(const [id,{bundle:b}] of Object.entries(rows)){
       if(!ids.has(id)&&!(d.characters??[]).some(c=>c.id===id)&&!Object.hasOwn(d.people??{},id)&&!Object.hasOwn(d.looks??{},id)&&!Object.hasOwn(d.hints??{},id))continue;
-      for(const key of ['looks','heads','hairs','people','hints']){d[key]={...d[key]};delete d[key][id];}
-      d.characters=(d.characters??[]).filter(c=>c.id!==id);
-      if(b.design)d.characters.push({...b.design,id});
-      if(b.look!==undefined||b.fallback!==undefined)d.looks[id]=b.look??b.fallback;
-      if(b.head)d.heads[id]=b.head;
-      if(b.hair!==undefined)d.hairs[id]=b.hair;
-      // A ready-made look or library design retains the target's story description as its base.
-      if(b.person)d.people[id]=b.person;else if(stick.designs.people?.[id])d.people[id]=stick.designs.people[id];
-      if(b.hint)d.hints[id]=b.hint;else if(stick.designs.hints?.[id])d.hints[id]=stick.designs.hints[id];
+      d=withCharacterLook(d,id,b);
     }
     return {...stick,designs:d,...(stick.previous?{previous:change(stick.previous)}:{})};
   };

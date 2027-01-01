@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+
+// Exercise the real card and picker with local reference responses, without a provider or project changes.
+test('video character cards show drawings and choose existing looks',async t=>{
+  const draft={characters:[{name:'Lia',identity:{id:'lia',fields:{}}},{name:'Noel',identity:{id:'noel',fields:{}}}],environments:[],scenes:[],
+    stickDesigns:{characters:[],models:[],movements:[],effects:[],approved:{}}};
+  const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';
+      import {VideoCharacterReferences} from './app/client/scene-production/video-character-references.tsx';
+      import './app/client/studio.css';import './app/client/scene-production/video-stage.css';
+      const draft=${JSON.stringify(draft)};const production={project:{id:'p',format:'16:9'},sheet:{renderingStyle:'Cinematic Cartoon'},setWork:()=>{},setPreview:()=>{},refresh:()=>{},busy:false};
+      createRoot(document.getElementById('root')).render(React.createElement(VideoCharacterReferences,{production,references:{document:{draft}}}));`},
+    bundle:true,write:false,outfile:'bundle.js',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
+  const server=createServer((req,res)=>{const ext=req.url==='/bundle.js'?'js':req.url==='/bundle.css'?'css':null;
+    if(ext){res.setHeader('Content-Type',ext==='js'?'text/javascript':'text/css');return res.end(bundle.outputFiles.find(f=>f.path.endsWith('.'+ext)).contents);}
+    res.setHeader('Content-Type','text/html');res.end('<link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>');});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER??'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});t.after(()=>browser.close());
+  for(const width of [1280,390]){
+    const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+    let selections={};
+    await page.route('**/api/projects/p/sequences/video-characters',async route=>{
+      if(route.request().method()==='POST'){
+        const body=route.request().postDataJSON();
+        selections=body.source?{[body.target]:{source:body.source,label:'Noel',bundle:{look:7}}}:{};
+      }
+      await route.fulfill({json:{version:'v',characters:[{id:'lia',name:'Lia'},{id:'noel',name:'Noel'}],library:[],selections}});
+    });
+    await page.goto('http://127.0.0.1:'+server.address().port+'/character-test',{waitUntil:'domcontentloaded',timeout:120000});
+    const card=page.getByRole('group',{name:'Lia',exact:true});await card.locator('canvas').waitFor();
+    assert.equal(await card.getByRole('button').count(),1);
+    await card.getByRole('button',{name:'Choose for Lia'}).click();
+    const dialog=page.getByRole('dialog',{name:'Choose a look for Lia'});
+    await dialog.getByRole('button',{name:'Use Noel'}).click();
+    await card.getByText('Video look · Noel').waitFor();
+    await card.getByRole('button',{name:'Choose for Lia'}).click();
+    await dialog.getByRole('button',{name:'Restore scene look'}).click();
+    await card.getByText('From scene').waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);await page.close();
+  }
+});
