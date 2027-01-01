@@ -17,7 +17,7 @@ const lastChoice=(key:Choice)=>{try{return localStorage.getItem('wanderer.autopi
 const keepChoice=(key:Choice,on:boolean)=>{try{localStorage.setItem('wanderer.autopilot.'+key,on?'yes':'no');}catch{/* only a convenience */}};
 
 /** Makes the whole video from the idea already in the project, and shows how far it is. */
-export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void}){
+export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw,onReview}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void;onReview:()=>void}){
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
@@ -53,6 +53,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
             <ul>{scene.shots.map(shot=><li key={shot.id}>{shot.title} ({shot.seconds}s) - {shot.purpose||'story beat'}; camera: {shot.camera||'static'}; {shot.actions.length?`actions: ${shot.actions.join(', ')}`:'no physical action'}; {shot.speech} speech cues</li>)}</ul>
           </li>)}</ol>
         </details>
+        <button type="button" disabled={work||!online} onClick={onReview}>Review or improve scenes in Creative Studio</button>
         <small>Your laptop has not rendered this run. You can close Wander and press Render the video later.</small>
       </section>}{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
         <div className="auto-run-line">{run?.state==='completed'&&run.exportId&&<a className="button primary" href={'/api/exports/'+run.exportId+'/mp4'} target="_blank" rel="noreferrer"><Play size={14}/> Watch the video</a>}
