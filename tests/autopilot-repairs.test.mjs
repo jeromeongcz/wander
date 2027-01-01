@@ -31,7 +31,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
     sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:things.use??'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  const go=(more={stopBeforeExport:false})=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
+  const go=(more={stopBeforeExport:false})=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,audio,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
   return go(manualDefault?choice:{stopBeforeExport:false,...choice});
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
@@ -111,6 +111,15 @@ test('Continue retries a failed production step without repeating completed audi
   assert.equal(exported.seen.voices,1);
   assert.equal(exported.seen.music,3);
   assert.equal(exported.seen.renders,1);
+});
+test('ready summary notices a lost recording before another render',async t=>{
+  const first=await project(t,{choice:{stopBeforeExport:true}});
+  assert.equal(first.auto.made('p').preflight?.blockers,0);
+  first.audio[0].hasAudio=false;
+  const summary=first.auto.made('p');
+  assert.ok(summary.preflight.blockers>0);
+  assert.match(summary.preflight.findings.join(' '),/not recorded/);
+  assert.equal(first.seen.renders,0);
 });
 test('a later stale scene plan blocks user-started full render',async t=>{
   let stale=false;
