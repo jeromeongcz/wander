@@ -685,8 +685,13 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const {draft,staging,config,approved}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
     const continuity=continuityLedger(draft);
     let fps=defaultExport.fps,audioCheck=null,preflight=null;
+    const audioByShot=new Map();
     try{
       const sheet=sequences.inspect(id);fps=sheet.selectedFps??fps;
+      for(const cue of sheet.audio??[]){
+        if(!audioByShot.has(cue.shotId))audioByShot.set(cue.shotId,[]);
+        audioByShot.get(cue.shotId).push({title:cue.title,kind:cue.kind,voice:cue.voiceName??cue.voice??null,recorded:!!cue.hasAudio,pending:!!cue.pending,seconds:Number.isFinite(cue.duration)?Math.round(cue.duration*10)/10:null});
+      }
       const audioLines=new Set(['recorded','fits','music','voices','captions','quiet']);
       const allFindings=planFindings(sheet,scenesOf(draft)),findings=allFindings.filter(f=>audioLines.has(f.line));
       const blocking=allFindings.filter(isMust).map(f=>f.text).concat(continuity.problems.map(p=>p.text));
@@ -702,7 +707,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(Number.isFinite(result?.quality?.wallSeconds)&&result.quality.wallSeconds>0&&Number.isFinite(result.seconds))
         renderHistory={seconds:Math.round(result.quality.wallSeconds),videoSeconds:Math.round(result.seconds),resolution:settings?.resolution??'unknown'};
     }catch{/* Saved older jobs may lack readable measurements. */}
-    const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,narration:scene.narration??'',shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length}))}));
+    const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,narration:scene.narration??'',shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length,audio:audioByShot.get(shot.id)??[]}))}));
     return {storyboard,audioCheck,preflight,renderHistory,disk:exporter.capacity?.()??null,approved:!!approved,staleScenes:plans.filter(s=>!s.planned).length,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
   }
   function cancel(id){
