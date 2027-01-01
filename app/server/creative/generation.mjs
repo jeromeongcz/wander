@@ -1,5 +1,6 @@
 import {worldById} from '../worlds/library.mjs';
 import {placesIn} from '../../shared/worlds/spots.mjs';
+import {worldReferences} from '../../shared/worlds/provided.mjs';
 import {planProblems} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
@@ -91,8 +92,10 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     let design=null;
     if(stage==='stick-design'){
       const targets=designTargets(c.draft),known=[...targets.characters,...targets.models,...targets.effects].map(t=>t.id);
-      const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
-      if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
+      const world=c.config.town==='built-in-isidro'&&c.draft?.projectTown?c.draft.projectTown:c.config.town&&worldById(store,c.config.town);
+      const provided=worldReferences(c.draft,c.config,world),fixed=new Set([...Object.keys(provided.environments),...Object.keys(provided.objects)]);
+      const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>!fixed.has(id)&&![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
+      if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)||fixed.has(id)))throw error(400,'Choose up to 24 saved references that are not supplied by the 3D world.');
       design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):'',...(body.fresh===true?{fresh:true}:{})};
       if(body.view===true){
         const place=c.draft?.stickDesigns?.models?.find(m=>m.id===ids[0]);

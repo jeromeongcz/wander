@@ -6,7 +6,7 @@ export {LIVING,BEDROOM};
  * behind the table, between it and the back counter, so the table keeps its place and nothing tall stands in front of it. */
 import * as THREE from 'three';
 
-export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h,old=false,decor=null){
+export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h,old=false,decor=null,houseId=null){
   const front=new THREE.Group();base.add(front);
   // Where the living room and the bedroom meet, and the house's far end; `all` is its whole width.
   const x1=-w/2-LIVING,x0=x1-BEDROOM,all=w/2-x0,middle=(w/2+x0)/2;
@@ -134,7 +134,9 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   const tx=-1.44,tz=.17,tw=1.88;
   box(base,tw,.09,.9,WOOD,tx,.805,tz,1,'boards');for(const a of [-1,1])for(const b of [-1,1])box(base,.1,.78,.1,DARK,tx+a*(tw/2-.1),.39,tz+b*.35);
   box(base,tw+.04,.014,.7,'#f7f1de',tx,.857,tz,1,'smooth');for(const s of [-1,1]){box(base,tw+.05,.016,.05,'#c8392f',tx,.858,tz+s*.3,1,'smooth');box(base,.012,.16,.7,'#f7f1de',tx+s*(tw/2+.025),.78,tz,1,'smooth');}
-  for(let i=0;i<4;i++){const x=tx-tw*.36+i*tw*.24;tube(base,.17,.12,.03,'#f4f0e4',x,.885,tz+.12,22);const rim=add(base,new THREE.TorusGeometry(.155,.009,6,22),paint('#2e6fb0'),x,.901,tz+.12);rim.rotation.x=Math.PI/2;box(base,.022,.008,.2,'#c8d0d8',x+.19,.868,tz+.12,1,'smooth');tube(base,.045,.038,.13,'#bfe0e8',x+.13,.93,tz-.08,10);}
+  for(let i=0;i<4;i++){const x=tx-tw*.36+i*tw*.24;const plate=new THREE.Group();base.add(plate);plate.position.set(x,.864,tz+.12);
+    if(houseId){plate.userData.apart=true;plate.userData.worldAnchor=houseId+'/kitchen/dining-table/'+(i+1);plate.userData.home=plate.position.clone();}
+    tube(plate,.17,.12,.03,'#f4f0e4',0,.021,0,22);const rim=add(plate,new THREE.TorusGeometry(.155,.009,6,22),paint('#2e6fb0'),0,.037,0);rim.rotation.x=Math.PI/2;box(base,.022,.008,.2,'#c8d0d8',x+.19,.868,tz+.12,1,'smooth');tube(base,.045,.038,.13,'#bfe0e8',x+.13,.93,tz-.08,10);}
   tube(base,.17,.11,.1,'#e8e0d0',tx-.25,.915,tz-.2,18);ball(base,.14,'#fbf8ef',tx-.25,.96,tz-.2,14).scale.y=.55;tube(base,.2,.13,.09,'#a4522f',tx+.3,.91,tz-.2,18);for(let i=0;i<6;i++)ball(base,.055,['#b86a2a','#d8862a','#5a9a3a'][i%3],tx+.3+Math.cos(i)*.09,.97,tz-.2+Math.sin(i)*.09,8);
   // One chair at the end, out of the way of the people.
   {const x=tx-tw/2-.35;box(base,.45,.07,.45,'#7a4a24',x,.5,tz);box(base,.07,.55,.45,'#7a4a24',x-.23,1.02,tz);for(const [a,b] of [[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]])box(base,.06,a<0?.95:.5,.06,DARK,x+a,a<0?.47:.25,tz+b);}

@@ -140,7 +140,25 @@ function handset(pose,z){
 }
 /** The people of a video call, put into the picture of the phone: a selfie, so the face fills it, and their lips move when they speak in this shot. */
 function withPeople(model,prop,stage,designs,style,t,seconds,cues){
-  if(!model?.shapes.some(s=>s.person))return model;
+  if(!model)return model;
+  const portrait=designs.portraits?.[model.id];
+  if(portrait){
+    const [x1,y1,x2,y2]=boxAll(model),w=x2-x1,h=y2-y1;
+    if(w<=0||h<=0)return model;
+    const left=x1+w*.12,right=x2-w*.12,bottom=y1+h*.15,top=y2-h*.12;
+    const bg={type:'rect',color:'#a5b8c5',points:[left,bottom,right,top],width:.02,glow:false};
+    const people=portrait.flatMap((id,i)=>{
+      const alone={environment:'stage',effect:'none',camera:'static',actors:[{id,x:0,y:0,face:1,scale:1,toward:true}],actions:[],props:[],objects:[],comic:[]};
+      const [face]=buildStage(alone,designs,style,0,seconds,cues,100,100,true,'faces').faces,[figure]=buildStage(alone,designs,style,0,seconds,cues,100,100,true).figures;
+      if(!face||!figure)return [];
+      const h=({[storytime]:3.05,[cinematic]:2.2}[style]??1.65)*face.size,slot=(right-left)/portrait.length;
+      return [{type:'rect',color:bg.color,points:[left+i*slot,bottom,left+(i+1)*slot,top],width:.02,glow:false,person:'them',
+        shown:{nodes:figure.nodes(),view:{x:face.x-face.at,y:face.y-.1*h,h,turn:0}}}];
+    });
+    // Cover any generic figures in the original design with the selected cast's portraits.
+    return {...model,shapes:[...model.shapes.filter(s=>!s.person),bg,...people]};
+  }
+  if(!model.shapes.some(s=>s.person))return model;
   const who=onVideo(prop,stage.actors,designs.cast,stage.actions);
   return {...model,shapes:model.shapes.map(s=>{
     const id=who[s.person];if(!id)return s;

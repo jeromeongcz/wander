@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {buildStage,drawsPeople} from '../../shared/stick/build.mjs';
+import {placeWorldStages} from '../../shared/worlds/anchors.mjs';
 import {ChevronDown,Film} from 'lucide-react';
 import {createPortal} from 'react-dom';
 import {request} from '../api.ts';
@@ -62,14 +63,16 @@ export function StickProduction({production,references}:{production:Production;r
     if(!data)return {data,failure:''};
     let failure='';
     const next=data.shots.map(q=>{
-      const stick=(q as {stick?:{style:string;stage:unknown;designs:unknown}}).stick,draft=drafts[q.id];
+      const stick=(q as {stick?:{style:string;stage:unknown;designs:{models?:{id:string;name?:string}[]};town?:{at:{key:string;x:number;z:number;y:number;turn?:number};placement?:{resting?:unknown}}}}).stick,draft=drafts[q.id];
       if(!draft||!stick)return q;
       try{for(const at of [0,q.seconds/2])buildStage(draft as never,stick.designs as never,stick.style,at,q.seconds,q.cues as never,768,432);}
       catch(e){failure=e instanceof Error?e.message:'This change cannot be drawn.';return q;}
-      return {...q,stick:{...stick,stage:draft}};
+      const town=stick.town,anchors=town&&sheet?.townAnchors?.[town.at.key];
+      const placement=town&&anchors?placeWorldStages([{id:q.id,stage:draft,spot:town.at,anchors}],stick.designs.models??[]).get(q.id):undefined;
+      return {...q,stick:{...stick,stage:draft,...(town&&placement?{town:{...town,placement:{...placement,resting:town.placement?.resting??{}}}}:{})}};
     });
     return {failure,data:{...data,shots:next}};
-  },[play.data,drafts]);
+  },[play.data,drafts,sheet]);
   const {captionDraft}=production;
   const shown=useMemo(()=>edited.data&&sheet&&tab==='Captions'?withCaptions(edited.data,sheet,captionDraft):edited.data,[edited.data,sheet,tab,captionDraft]);
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;

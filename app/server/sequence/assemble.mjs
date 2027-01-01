@@ -1,4 +1,6 @@
 import {townShot} from '../../shared/worlds/spots.mjs';
+import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
+import {builtInWorlds} from '../../shared/worlds/world.mjs';
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
@@ -6,6 +8,7 @@ import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {peopleInShots} from '../../shared/stick/shot-people.mjs';
 import {isBook} from '../../shared/stick/treatment.mjs';
 import {onVideo} from '../../shared/stick/phone-sides.mjs';
+import {portraitLinks} from '../../shared/stick/portraits.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {tablesOf} from '../../shared/stick/tables.mjs';
 import {cinematic,drawsPeople,isPainted} from '../../shared/stick/build.mjs';
@@ -193,13 +196,25 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     const right=aimAtNamed(stage,names),shown=s=>s.actors?.some(a=>a.id===s.focus)?s.focus:s.actors?.[0]?.id;
     return shown(right)!==shown(stage)||right.over!==stage.over?right:stage;
   };
+  const portraits=portraitLinks(source);
+  const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
+  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
+  const placementNames=placementModels(all.models,source.props??[]);
+  const placements=placeWorldStages(worldPlaces,placementNames);
   const stickOf=shot=>{
     const here=town&&townShot(shots,shots.indexOf(shot),sceneOf,town,(source.characters??[]).map(c=>({id:c.identity?.id,name:c.name})),all.models);
     const stage=aimed(shot.stage),// Whoever is on a video call is drawn too.
       actors=new Set([...(stage.actors??[]).map(a=>a.id),...(here?.ride?[here.ride.actor]:[]),...(stage.props??[]).filter(p=>p.side==='video').flatMap(p=>Object.values(onVideo(p,stage.actors,cast,stage.actions)))]),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
+    for(const [model,people] of Object.entries(portraits))if(used.has(model))for(const person of people)actors.add(person);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
+    const placement=placements.get(shot.id);
+    const supplied=(stage.props??[]).flatMap(p=>{
+      const bound=placement?.bindings[p.instance??p.model];
+      return bound?.providedId&&!(all.models??[]).some(m=>m.id===p.model)
+        ?[suppliedPlateModel(p.model,placementNames.find(m=>m.id===p.model)?.name??'Plate')]:[];
+    });
+    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,placement:placements.get(shot.id),revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(portraits).length?{portraits}:{}),...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:[...(all.models??[]).filter(m=>used.has(m.id)),...supplied],movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

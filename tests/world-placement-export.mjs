@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {builtInWorlds} from '../app/shared/worlds/world.mjs';
+import {assignHouseholds,wallColors,roofColors} from '../app/shared/worlds/households.mjs';
+import {placesIn} from '../app/shared/worlds/spots.mjs';
+import {placeWorldStages} from '../app/shared/worlds/anchors.mjs';
+import {renderNative} from '../app/server/export/native.mjs';
+
+const dir=resolve(process.argv[2]??'world-placement-output');
+await mkdir(join(dir,'media'),{recursive:true});
+const decor={wall:wallColors[0],roof:roofColors[0],kitchen:[],living:[],bedroom:[]};
+const {world,households}=assignHouseholds(builtInWorlds[0].world,[{name:'Ben family',members:['Ben'],decor}]);
+const spot=placesIn(world).find(p=>p.houseId===households[0].houseId&&p.room==='kitchen');
+const first=spot.houseId+'/kitchen/dining-table/1',dest=spot.houseId+'/kitchen/counter/1';
+const stage={environment:'room',effect:'none',camera:'static',shot:'medium',
+  actors:[{id:'ben',x:0,face:1,scale:1,color:'#d5a64e'}],
+  props:[{model:'plate',instance:'p',anchor:first,x:0,y:0,scale:1,front:false}],objects:[],
+  actions:[{subject:'ben',kind:'pickup',object:'p',start:.2,duration:.8},
+    {subject:'ben',kind:'putdown',object:'p',targetAnchor:dest,start:1,duration:.8}],comic:[]};
+const models=[{id:'plate',name:'Plate',category:'object',shapes:[{type:'ellipse',color:'#f4f0e4',points:[-.25,0,.25,.16],width:0,glow:false}],parts:[],seats:[]}];
+const placement=placeWorldStages([{id:'shot',stage,world,spot}],models).get('shot');
+assert.equal(placement.bindings.p.providedId,first);
+assert.equal(placement.destinations.p.id,dest);
+const sequence={id:'shot',seconds:2,start:0,end:2,layers:[],effects:[],audio:[],cues:[],
+  camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:2},
+  stick:{style:'Cinematic Cartoon 3D',world3d:'Sculpted Line 3D',
+    designs:{cast:['ben'],characters:[],models,movements:[],effects:[]},
+    town:{id:'project-town',revision:'fixture',world,at:spot,placement},stage}};
+const result=await renderNative({format:'16:9',options:{resolution:'720p',fps:24,quality:'draft',captions:'off',transition:'Cut',sceneId:null},
+  scenes:[{sceneId:'scene',seconds:2,sequence}]},
+  {dir:join(dir,'render'),media:join(dir,'media'),signal:new AbortController().signal,progress:()=>{}});
+console.log(JSON.stringify({destination:result.destination,frames:result.frames}));

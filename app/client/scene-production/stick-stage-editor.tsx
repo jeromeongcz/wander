@@ -1,3 +1,4 @@
+import {placeWorldStages,placementModels} from '../../shared/worlds/anchors.mjs';
 import {useEffect,useState} from 'react';
 import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/stage.mjs';
@@ -21,8 +22,8 @@ import {isBook} from '../../shared/stick/treatment.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;targetAnchor?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;instance?:string;anchor?:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const cameraName=(camera:string)=>({push:'Strong move in',reveal:'Pull back'})[camera]??title(camera);
@@ -50,8 +51,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const matched=viewOf(stage,sheet?.stickDesigns),world=matched?null:worldOf(sheet?.world3d);
   // What is drawn on a table of the place can be taken from it while the shot matches the reference.
   const things=matched?useOf(matched).things.filter(usable):[],plates=things.filter(t=>t.kind==='plate'),others=(own:string)=>stage.actors.map(a=>a.id).filter(id=>id!==own);
-  const takes=(kind:string)=>[...new Set((stage.props??[]).map(p=>p.model))].concat(thingActions.includes(kind)?things.filter(t=>t.moves||kind==='reach').map(t=>t.id):[]);
-  const thingName=(id:string)=>things.find(t=>t.id===id)?.name??((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(ofPlace(id)?'A thing that is no longer there':id);
+  const takes=(kind:string)=>[...new Set((stage.props??[]).map(p=>p.instance??p.model))].concat(thingActions.includes(kind)?things.filter(t=>t.moves||kind==='reach').map(t=>t.id):[]);
+  const thingName=(id:string)=>((stage.props??[]).some(p=>p.instance===id)?((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===stage.props?.find(p=>p.instance===id)?.model)?.name:undefined)??things.find(t=>t.id===id)?.name??((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(ofPlace(id)?'A thing that is no longer there':id);
   // The storybook styles have a lens: somebody can be in focus, and the camera can move in strongly or pull back.
   const moves=isBook(sheet?.renderingStyle??''),first=stage.actors.find(a=>a.id===stage.focus)?.id??stage.actors[0]?.id??'';
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
@@ -59,6 +60,11 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   let refusal='';
   if(world)try{validateStage(stage,{characterIds:stage.actors.map(a=>a.id),seconds:shot.seconds,title:shot.id,movementIds:((sheet?.stickDesigns?.movements??[]) as {id:string}[]).map(m=>m.id)});}catch(e){const text=(e as Error).message;if(/depth|camera|view3d/.test(text))refusal=text;}
   const view=(key:'angle'|'height'|'distance'|'fov',value:number|undefined)=>setStage({...stage,view3d:{...stage.view3d,...(value===undefined?{}:{[key]:value})}});
+  const scene=sheet?.townScenes?.find(s=>s.id===shot.sceneId),place=scene?.chosen||scene?.auto||'';
+  const anchors=sheet?.townAnchors?.[place]??[];
+  const placementWarnings=!dirty?(sheet?.townPlacementWarnings?.[shot.id]??[]):anchors.length?placeWorldStages([{id:shot.id,stage,spot:{x:0,y:0,z:0},anchors}],
+    placementModels((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[],Object.entries(sheet?.townObjectNames??{}).map(([id,name])=>({id,name})))).get(shot.id)?.warnings??[]:[];
+  const anchorLabel=(id:string)=>anchors.find(a=>a.id===id)?.label??(id||'Automatic');
   const depthOf=(id:string)=>layout?.actors.find(a=>a.id===id)?.depth??0;
   const select=(label:string,value:string,options:string[],set:(value:string)=>void,text:(option:string)=>string=title)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
     {[...new Set([value,...options])].map(option=><option key={option} value={option}>{text(option)}</option>)}</select></label>;
@@ -99,6 +105,15 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
     </section>}
+    {anchors.length>0&&<section className="stage-card">
+      <h4><MapPin size={16} aria-hidden="true"/>World object placement</h4>
+      <small className="muted">Choose a location in this scene’s world. Automatic uses a free surface or floor slot.</small>
+      {(stage.props??[]).map((p,i)=>{
+        const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
+        return <div className="stage-fields" key={i}>{select(model?.name??sheet?.townObjectNames?.[p.model]??p.model,p.anchor??'',['',...anchors.map(a=>a.id)],anchor=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,anchor:anchor||undefined}:q)}),anchorLabel)}</div>;
+      })}
+      {placementWarnings.map(w=><p className="warn-text" role="status" key={w}>{w}</p>)}
+    </section>}
     <section className="stage-card stage-screens">
       {(stage.objects??[]).map((o,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string;sides?:Record<string,object>}[]).find(m=>m.id===o.model);
@@ -136,6 +151,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
           {a.kind==='look'&&select('Looks at',a.at??'',others(a.subject),at=>action(i,{at}),name)}
           {partnered.includes(a.kind)&&select(a.kind==='give'?'Gives it to':'With',a.with??'',others(a.subject),other=>action(i,{with:other}),name)}
           {(handKinds.includes(a.kind)||a.kind==='give'&&takes('give').length>0)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)||a.kind==='give'?['']:[]),...takes(a.kind)],object=>action(i,{object:object||undefined,onto:undefined,spot:undefined}),id=>id?thingName(id):workKinds.includes(a.kind)?'Part of the place':'Choose a thing')}
+          {a.kind==='putdown'&&anchors.length>0&&select('World destination',a.targetAnchor??'',['',...anchors.filter(q=>!q.provided).map(q=>q.id)],targetAnchor=>action(i,{targetAnchor:targetAnchor||undefined}),anchorLabel)}
           {a.kind==='putdown'&&ofPlace(a.object)&&select('Puts it',a.onto??'',['',...(things.find(t=>t.id===a.object)?.kind==='food'?plates.map(t=>t.id):[])],onto=>action(i,{onto:onto||undefined,spot:undefined}),id=>id?'On '+thingName(id):a.spot?'Where you dragged it':'Back where it was')}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom',...(moves?['push','reveal']:[])],camera=>action(i,{camera:camera||undefined}),camera=>camera?cameraName(camera):sameAsShot(camera))}

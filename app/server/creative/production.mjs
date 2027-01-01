@@ -108,6 +108,9 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   const characters=upgrade(plan.characters,raw.characters,'character').map(c=>ai&&!baseline?.characters?.some(b=>b.name===c.name||b.identity?.id===c.identity.id)?{...c,identity:{...c.identity,ownGender:true}}:c),environments=upgrade(plan.environments,raw.environments,'environment');
   let households;try{households=cleanHouseholds(raw.households,characters);}catch(e){bad(e.message);}
   const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,identityDescriptionMax,'prop appearance')}));
+  const links=ai?baseline?.portraitLinks:raw.portraitLinks;
+  const portraitLinks=Object.fromEntries(Object.entries(links??{}).filter(([id,ids])=>props.some(p=>p.id===id)&&Array.isArray(ids))
+    .map(([id,ids])=>[id,[...new Set(ids.filter(person=>characters.some(c=>c.identity.id===person)))].slice(0,8)]));
   distinct([...characters.map(x=>x.identity.id),...environments.map(x=>x.identity.id),...props.map(x=>x.id)],'identity');
   const subjectAliases={character:identityAliases(characters,true),object:identityAliases(props,true),environment:identityAliases(environments,true)};
   // An AI answer never replaces the project's designs.
@@ -153,7 +156,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.map(q=>q.id)??[])),'sequence');
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.flatMap(q=>q.actions?.map(a=>a.id)??[])??[])),'action');
   let projectTown;try{if(raw.projectTown&&households.length)projectTown=cleanWorld(raw.projectTown);}catch(e){bad(e.message);}
-  return {...plan,characters,environments,schemaVersion:2,...(households.length?{households}:{}),...(projectTown?{projectTown}:{}),...(designs?{stickDesigns:designs}:{}),script:asFields(raw.script,scriptFields,'script structure'),props,
+  return {...plan,characters,environments,schemaVersion:2,...(households.length?{households}:{}),...(projectTown?{projectTown}:{}),...(designs?{stickDesigns:designs}:{}),...(Object.keys(portraitLinks).length?{portraitLinks}:{}),script:asFields(raw.script,scriptFields,'script structure'),props,
     artDirection:raw.artDirection?spec(raw.artDirection,artFields,ai):blank(),continuity:text(raw.continuity??'',1800,'continuity'),scenes};
 }
 const snapshot=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([key])=>!['locked','approved','revision'].includes(key))));

@@ -2,6 +2,13 @@
 
 - Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.
 
+## 2027-01-01: World-provided references and cast pictures
+
+- References now lists recognized world environments and stationary room furnishings as 3D world provided. These entries do not request a separate design. The same checks apply to design requests and Autopilot. Room matching includes common Filipino names such as “plato”.
+- Pictures in the object references can be linked to one or more cast members. A uniquely named picture uses that character automatically. The renderer uses the selected characters’ saved designs and looks. An unassigned picture has a plain interior.
+- Furnishings used in an action remain separate props until a world-object interaction can bind them to a specific instance. Fixed frames built into world geometry do not yet have cast links. General surface anchors, collision checks and cross-shot object continuity remain open.
+- TypeScript and focused reference, household and 3D export tests passed. A four-second native portrait export produced 96 H.264 frames at 1280 × 720 and 24 fps. A frame was reviewed at `C:/Awesome/wander-portrait-reference-check-20270101/render/result.mp4`. No provider requests were made. The live saved project was not changed.
+
 ## 2027-01-01: Video reference groups and preview reload
 
 - Video Production now has a References sidebar toggle below Teaser, with separate Characters, Environments and Objects toggles. Choose existing designs, then use Save and Reload Preview to save the choices together and rebuild the selected preview.
@@ -6085,3 +6092,10 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Memory labels distinguish past and present in the renderer and continuity checks. Phone readers see the screen facing them, and linked full-frame phone inserts retain the held device and its color while showing its contents. Intentional holds are respected by pacing notes.
 - Focused tests cover prompt guidance, phone orientation, linked inserts, memory continuity and performance. TypeScript passed. Native HyperFrames exports of a memory and a linked phone insert matched sampled preview frames within 0.49% and 0.21% of pixels respectively.
 - No paid requests or new dependencies were used. A fresh Create with AI story and a human review of its full export remain unverified. Existing saved shots are unchanged until replanned or edited.
+
+## 2027-01-01: World-aware object placement
+
+- Added stable placement slots for kitchen, living room and bedroom surfaces and floors, plus ground slots for outdoor locations. Shot staging offers automatic placement and a world location selector. Put-down actions can select a destination.
+- The resolver checks slot conflicts and invalid locations, preserves named instances across shots, and carries the final position of supplied plates into later shots. Existing kitchen plates move as world geometry during pickup and put-down.
+- This phase covers slot-based placement. General mesh collision, arbitrary fixed furniture manipulation, outdoor stall surfaces, and precise hand reach or path planning remain open. World-provided plates are the only movable supplied meshes in this phase.
+- TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.
