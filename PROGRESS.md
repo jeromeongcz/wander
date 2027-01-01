@@ -6042,3 +6042,9 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The existing script request can return households, registered residents, room targets and choices from a fixed decoration list. San Isidro stories assign reachable houses locally and save a separate town snapshot with the project.
 - The selected homes use the shared room layout and draw the chosen colors and furnishings. Scene placement uses the saved house and room. The script screen shows each family’s address.
 - Focused tests cover two households, persistence, room resolution and invalid choices. The exported two-family video remains a separate acceptance step. No live provider request was made.
+
+## 2027-01-01 — Automatic Video Fix (feature/automatic-video-fix)
+
+- Create with AI now runs Video Fix after Check video and before approval. It applies local corrections, asks the configured AI to repair remaining blocking shots, and rechecks the result. Failed AI repairs can be retried with different staging instructions, up to three rounds and eight targeted requests within the agreed budget.
+- Unresolved blockers still prevent export. Export-only remains read-only and never asks AI. The progress display shows Video Fix as a separate step.
+- Targeted autopilot tests and TypeScript checks passed. A local two-second native 3D MP4 matched preview samples within 0.65% of pixels. Live provider repair and the V3 project export remain unverified. No paid requests were made.
