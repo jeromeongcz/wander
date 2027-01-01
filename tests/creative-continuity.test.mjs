@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {continuityLedger,sceneRevisionImpact,identityRevisionImpact} from '../app/shared/creative-continuity.mjs';
+import {continuityLedger,sceneRevisionImpact,identityRevisionImpact,dependentScenesAfterPropChange} from '../app/shared/creative-continuity.mjs';
 
 test('continuity record follows saved IDs and catches conflicting copies in one shot',()=>{
   const shot={id:'q1',characterIds:['nico'],objectIds:['cup'],stage:{props:[{instance:'cup-1',model:'cup',holder:'nico'}]}};
@@ -52,4 +52,16 @@ test('a carried object keeps its identity and holder history across scenes',()=>
   assert.deepEqual(changed.transitions.map(x=>[x.fromSceneId,x.sceneId,x.from,x.to,x.explained]),[['arrival','home','nanay','nico',false]]);
   const wrong=continuityLedger(film(shot('b','bicycle','nico')));
   assert.match(wrong.problems[0].text,/Keep one object identity across the film/);
+});
+
+test('only later scenes reusing a changed prop instance become dependencies',()=>{
+  const shot=(id,instance,holder)=>({id,stage:{props:[{instance,model:'bag',holder}]}});
+  const before={scenes:[
+    {production:{id:'a',shots:[shot('a1','bag-1','nanay')]}},
+    {production:{id:'b',shots:[shot('b1','bag-1','nanay')]}},
+    {production:{id:'c',shots:[shot('c1','cup-1','nico')]}}
+  ]};
+  const after=structuredClone(before);after.scenes[0].production.shots[0].stage.props[0].holder='nico';
+  assert.deepEqual(dependentScenesAfterPropChange(before,after),['b']);
+  assert.deepEqual(dependentScenesAfterPropChange(before,before),[]);
 });
