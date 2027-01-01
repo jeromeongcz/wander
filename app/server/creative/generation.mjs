@@ -4,7 +4,7 @@ import {anchorsAt} from '../../shared/worlds/anchors.mjs';
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {navigationTargets} from '../../shared/worlds/navigation.mjs';
 import {worldReferences} from '../../shared/worlds/provided.mjs';
-import {planProblems,viewerImproved} from '../../shared/story-plan.mjs';
+import {planProblems,viewerImproved,screenplayRewriteProblems} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
 import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema,viewShape} from './stick-design.mjs';
@@ -434,6 +434,8 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
               if(Buffer.byteLength(rewritePrompt)>28_000)throw error(400,'The screenplay and feedback are too long for a safe rewrite request.');
               const revised=await request(rewritePrompt,narrativeSchema,undefined,true);
               const candidate=compileStage(revised.result,base,stageScene);
+              const rewriteIssues=screenplayRewriteProblems(draft,candidate,storyPlan,feedback.map(f=>f.scene));
+              if(rewriteIssues.length)throw error(422,'The rewrite changed protected story content: '+rewriteIssues.slice(0,3).join(' '));
               const outlineIssues=planProblems(storyPlan,candidate.scenes.length);
               if(outlineIssues.length)throw error(422,'The revised screenplay no longer fits its outline: '+outlineIssues.join(' '));
               const second=[];
