@@ -9,6 +9,7 @@ const TARGET=[.9,1.7,0];
 export const coverage3d={
   memory:'supported: marks a passage into the past for editing transitions',
   intent:'in a story town the camera follows why the shot exists; elsewhere the shot and camera chosen for it apply',
+  worldCamera:'supported in a story town: low, high, point-of-view, side-follow, orbit and doorway views use the existing perspective camera',
   environment:'the matching 3D set',
   place:'supported: its shapes become solid furniture, things on the wall and lamps; a look with its own set leaves it out with a warning',
   actors:'supported: a flat cut-out with the same poses and timing, standing at x and depth',
