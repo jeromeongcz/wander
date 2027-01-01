@@ -6273,3 +6273,9 @@ World picture frames now show the assigned household residents using their selec
 
 ### Saved projects and grip verification — 2027-01-01
 A real isolated project was composed, assigned a saved town, reopened from its database, and rendered from the restored preview. The saved town and stage matched before and after restart. Native output: 192 frames at 720p/24 fps. A separate 336-frame native grip/phone fixture exposed an instance-ID mismatch; fixed pickup ownership and phone-to-ear handling. Wide objects use both hand positions for placement. Outdoor benches now have walking and collision volumes, with intentional seat entry allowed. Targeted world tests, grip tests, and TypeScript checking passed. Collision checks use conservative volumes, and visual contact remains dependent on the character artwork and camera.
+
+### Saved-video moment review - 2027-01-02
+
+- A completed native export now exposes a read-only timing map from its saved manifest. It includes teaser, title cards, frame-rounded shot windows and the final card. If the saved timings disagree with the decoded MP4 duration, review mapping is withheld instead of guessing.
+- The Autopilot Ready card can play the saved MP4, mark its paused moment, and route feedback for a matching current storyboard shot to the existing scoped AI repair flow. Older shots that no longer exist in the current storyboard direct the user to scene review. The user still starts any new render.
+- Two pure timing tests and TypeScript passed. No live provider request or native render was started for this UI slice. Browser interaction remains unverified in this sandbox, where loopback browser tests are blocked.
