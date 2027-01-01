@@ -1,3 +1,4 @@
+import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
@@ -204,6 +205,11 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
   const placementNames=placementModels(all.models,source.props??[]);
   const placements=placeWorldStages(worldPlaces,placementNames);
+  if(townWorld)for(const entry of worldPlaces){
+    if(!selected.has(entry.id)||!entry.spot||!entry.stage)continue;
+    const plan=interactionRoutes(townWorld,{at:entry.spot,placement:placements.get(entry.id)},entry.stage,layout3d(entry.stage),townStand);
+    if(plan.warnings.length)fail(plan.warnings.join(' '));
+  }
   if(townWorld)for(const [i,shot] of shots.entries()){
     if(!selected.has(shot.id)||!shot.stage?.actions?.some(a=>a.worldTarget))continue;
     const here=townShot(shots,i,sceneOf,town);

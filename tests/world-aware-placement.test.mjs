@@ -64,8 +64,8 @@ test('supplied plates follow a pickup and land at the selected surface',()=>{
   const placement=placeWorldStages([{id:'one',world,spot,stage}],models).get('one');
   const town={at:{...spot,half:2,doors:[]},placement};
   const cutouts=[{id:'prop0',thing:'plate',position:[0,0,0]}],actors=[{id:'ben',x:0,z:0}];
-  const at=t=>townCutouts(town,cutouts,{models},stage,2,t,actors)[0];
+  const at=t=>townCutouts(town,cutouts,{models},stage,2,t,actors,{ben:{right:[0,2]}},[{id:'ben',x:0,z:2}],[0,2,6])[0];
   assert.equal(at(0).worldAnchor,first);
-  assert.equal(at(1).position[1],1.15);
+  assert.equal(at(1).position[1],1.125);
   assert.equal(at(2).position[1],placement.destinations.p.y);
 });

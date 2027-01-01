@@ -1,3 +1,10 @@
+## 2027-01-01: Correct supplied plate approaches
+
+- The earlier two-second fixture placed the actor about two metres from the plate. The plate slid to the hand and the camera could crop the actor during the transfer.
+- Supplied plate interactions now plan walkable approach and carry paths, keep the actor at the last surface, and frame the route with a fixed camera. Interactions without a reachable route or enough time report a warning and block export.
+- The six-second local native export produced 144 H.264 frames at 1280 x 720, 24 fps. A frame montage was reviewed at `C:/Awesome/wander-plate-interaction-review/montage.png`. The final framing margin was widened after review.
+- Focused contact, navigation and interaction tests and TypeScript passed. Automatic approach currently excludes actors with authored walking, sitting or standing actions. General movable objects and full saved-project verification remain open. No provider requests were made.
+
 ## 2027-01-01: World hand contact and plate carrying - phase review
 
 - Supplied world plates stay at their assigned surface until pickup contact, follow the rendered hand during carry, and settle at the assigned destination on release. Preview and native export share the same pose and placement calculation.

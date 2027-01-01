@@ -5,6 +5,9 @@ import {builtInWorlds} from '../app/shared/worlds/world.mjs';
 import {assignHouseholds,wallColors,roofColors} from '../app/shared/worlds/households.mjs';
 import {placesIn} from '../app/shared/worlds/spots.mjs';
 import {placeWorldStages} from '../app/shared/worlds/anchors.mjs';
+import {interactionRoutes} from '../app/shared/worlds/interaction-routes.mjs';
+import {layout3d} from '../app/shared/stick3d/layout.mjs';
+import {townStand} from '../app/shared/worlds/stage-frame.mjs';
 import {renderNative} from '../app/server/export/native.mjs';
 
 const dir=resolve(process.argv[2]??'world-placement-output');
@@ -16,18 +19,21 @@ const first=spot.houseId+'/kitchen/dining-table/1',dest=spot.houseId+'/kitchen/c
 const stage={environment:'room',effect:'none',camera:'static',shot:'medium',
   actors:[{id:'ben',x:0,face:1,scale:1,color:'#d5a64e'}],
   props:[{model:'plate',instance:'p',anchor:first,x:0,y:0,scale:1,front:false}],objects:[],
-  actions:[{subject:'ben',kind:'pickup',object:'p',start:.2,duration:.8},
-    {subject:'ben',kind:'putdown',object:'p',targetAnchor:dest,start:1,duration:.8}],comic:[]};
+  actions:[{subject:'ben',kind:'pickup',object:'p',start:1.3,duration:1.3},
+    {subject:'ben',kind:'putdown',object:'p',targetAnchor:dest,start:4.4,duration:1.3}],comic:[]};
 const models=[{id:'plate',name:'Plate',category:'object',shapes:[{type:'ellipse',color:'#f4f0e4',points:[-.25,0,.25,.16],width:0,glow:false}],parts:[],seats:[]}];
 const placement=placeWorldStages([{id:'shot',stage,world,spot}],models).get('shot');
 assert.equal(placement.bindings.p.providedId,first);
 assert.equal(placement.destinations.p.id,dest);
-const sequence={id:'shot',seconds:2,start:0,end:2,layers:[],effects:[],audio:[],cues:[],
-  camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:2},
+const route=interactionRoutes(world,{at:spot,placement},stage,layout3d(stage),townStand);
+assert.deepEqual(route.warnings,[]);
+assert.equal(route.segments.ben.length,2);
+const sequence={id:'shot',seconds:6,start:0,end:6,layers:[],effects:[],audio:[],cues:[],
+  camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:6},
   stick:{style:'Cinematic Cartoon 3D',world3d:'Sculpted Line 3D',
     designs:{cast:['ben'],characters:[],models,movements:[],effects:[]},
     town:{id:'project-town',revision:'fixture',world,at:spot,placement},stage}};
 const result=await renderNative({format:'16:9',options:{resolution:'720p',fps:24,quality:'draft',captions:'off',transition:'Cut',sceneId:null},
-  scenes:[{sceneId:'scene',seconds:2,sequence}]},
+  scenes:[{sceneId:'scene',seconds:6,sequence}]},
   {dir:join(dir,'render'),media:join(dir,'media'),signal:new AbortController().signal,progress:()=>{}});
 console.log(JSON.stringify({destination:result.destination,frames:result.frames}));

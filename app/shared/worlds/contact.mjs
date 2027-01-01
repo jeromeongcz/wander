@@ -18,10 +18,10 @@ export function contactOnPlane(point,actor,camera){
 }
 /** The right hand supports a supplied plate at its near rim. */
 export const rimOffset=.08;
-export function contactTargets(town,stage,actors,camera,streetZ,time){
+export function contactTargets(town,stage,actors,camera,streetZ,time,blocked=[]){
   const targets={};
   for(const a of stage.actions??[]){
-    if(!['pickup','putdown'].includes(a.kind)||time<a.start||time>a.start+a.duration)continue;
+    if(blocked.includes(a.object)||!['pickup','putdown'].includes(a.kind)||time<a.start||time>a.start+a.duration)continue;
     const binding=a.kind==='putdown'?town.placement?.destinations?.[a.object]:town.placement?.bindings?.[a.object];
     const source=town.placement?.bindings?.[a.object],actor=actors.find(q=>q.id===a.subject);
     if(!binding||!source?.providedId||!actor)continue;

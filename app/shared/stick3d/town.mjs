@@ -49,7 +49,7 @@ export function townStick(stick){
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
 /** The shot's cut-outs, standing in the town. */
-export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6]){
+export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6],blocked=[]){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
@@ -74,6 +74,7 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
     // coordinates, including the reach and the return to its destination.
     if(a?.providedId){
       const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home;
+      if(blocked.includes(id))return {...c,worldAnchor:a.providedId,position:home};
       const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
       const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
       if(actor){
