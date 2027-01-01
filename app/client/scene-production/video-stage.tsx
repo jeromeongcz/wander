@@ -61,6 +61,7 @@ export function VideoStage({production,check,references}:{production:Production;
           </div>
           <div className="vp-side">
             <TeaserCard production={production}/>
+            <VideoCharacterReferences production={production} references={references}/>
             <VoiceGeneratorCard production={desk}/>
             <ClonedNarrationCard production={desk}/>
             <NarratorSoundCard production={desk}/>
@@ -72,7 +73,6 @@ export function VideoStage({production,check,references}:{production:Production;
                 {shots.filter(q=>!scene||q.sceneId===scene).map(q=><option key={q.id} value={q.id}>{q.title} ({q.seconds}s)</option>)}</select></label></div></details>
           </div>
         </div>
-        <VideoCharacterReferences production={production} references={references}/>
         {sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
       </>}
       <ProductionDialogs production={production}/>

@@ -31,3 +31,24 @@ test('video character choices are validated, copied, versioned and reset indepen
   refs.save('p',{version:changed.version,target:'ben',source:null});
   assert.equal(refs.signature('p'),null);assert.equal(invalidations,2);db.close();
 });
+
+test('video references save together and replace only their own environment and object drawings',()=>{
+  const db=new DatabaseSync(':memory:');
+  const store={exec:s=>db.exec(s),get:(s,...a)=>db.prepare(s).get(...a),all:(s,...a)=>db.prepare(s).all(...a),run:(s,...a)=>db.prepare(s).run(...a)};
+  store.exec('CREATE TABLE projects(id TEXT PRIMARY KEY); INSERT INTO projects VALUES (\'p\'); CREATE TABLE stick_library(id TEXT,name TEXT,kind TEXT,data TEXT)');
+  const draft={characters:[],environments:[{name:'Kitchen',identity:{id:'k'}},{name:'Sala',identity:{id:'s'}}],props:[{id:'cup',name:'Cup'},{id:'plate',name:'Plate'}],
+    scenes:[{environment:'Kitchen',production:{shots:[{id:'q1'},{id:'q2'}]}}],stickDesigns:{looks:{'place-k':0,'place-s':1,cup:0,plate:1}}};
+  const refs=createVideoCharacters({store,load:()=>({draft,config:configDefault}),invalidate:()=>{},publish:()=>{},locked:()=>false});
+  const initial=refs.read('p');
+  assert.throws(()=>refs.save('p',{version:initial.version,changes:[{kind:'environment',target:'place-k',source:'scene:place-s'},{kind:'object',target:'cup',source:'scene:place-s'}]}));
+  assert.equal(refs.read('p').version,initial.version);
+  const saved=refs.save('p',{version:initial.version,changes:[{kind:'environment',target:'place-k',source:'scene:place-s'},{kind:'object',target:'cup',source:'scene:plate'}]});
+  assert.equal(saved.selections['model:place-k'].label,'Sala');assert.equal(saved.selections['model:cup'].label,'Plate');
+  const shot={id:'q2',stick:{stage:{objects:[{model:'cup'}]},designs:{models:[],looks:{cup:0}},previous:{stage:{place:'place-k'},designs:{models:[],looks:{'place-k':0}}}}};
+  const [changed]=refs.apply('p',[shot]);
+  assert.equal(changed.stick.stage.place,'place-k');assert.equal(changed.stick.designs.looks['place-k'],1);assert.equal(changed.stick.designs.looks.cup,1);
+  assert.equal(changed.stick.previous.designs.looks['place-k'],1);assert.equal(shot.stick.designs.looks.cup,0);
+  const town={...shot,stick:{...shot.stick,town:{id:'town'}}};
+  assert.equal(refs.apply('p',[town])[0].stick.stage.place,undefined);
+  db.close();
+});
