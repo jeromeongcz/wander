@@ -193,7 +193,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const openSpeechTiming=(scene:number,shot?:string)=>{setSelected(scene);setChange('');setTimingFocus(x=>({scene,shot,n:(x?.n??0)+1}));setTab('timing');};
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
-  const [directorRequest,setDirectorRequest]=useState<{sceneId:string;change:string}|null>(()=>{
+  const [directorRequest,setDirectorRequest]=useState<{sceneId:string;shotId?:string;change:string}|null>(()=>{
     try{const raw=JSON.parse(localStorage.getItem('wanderer.autopilot.feedback.'+project.id)??'null');return typeof raw?.sceneId==='string'&&typeof raw?.change==='string'?raw:null;}catch{return null;}
   });
 
@@ -262,7 +262,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [navNotice,setNavNotice]=useState('');
   const setTab=(next:Tab)=>{const reason=navigationBlock(next);if(reason){setNavNotice(reason);return;}setNavNotice('');setRememberedTab(next);};
   useEffect(()=>{
-    if(!directorRequest||!draft||locked||scriptLocked)return;
+    if(!directorRequest||directorRequest.shotId||!draft||locked||scriptLocked)return;
     const index=draft.scenes.findIndex(scene=>scene.production?.id===directorRequest.sceneId);
     if(index>=0){setSelected(index);setChange(directorRequest.change);setRefineOpen(true);setRememberedTab('scenes');}
     try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{/* The edit can still proceed. */}
@@ -473,6 +473,16 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     confirmAi(model,'Refine only this section with AI?',['Only the selected text, shot, or visual identity and its necessary context are sent.',...(target.type==='identity'?[`${affected.length} planned shots use this identity or project style. Review their appearance after refinement.`]:[]),'The rest of the draft and all existing media are kept.'],'Refine section',
       ()=>void send('generate','Starting targeted refinement',{version:seenVersion,target},false));
   }
+  useEffect(()=>{
+    if(!directorRequest?.shotId||!draft||locked||scriptLocked||genDisabled)return;
+    const shotRoute=routes.overrides.shot??routes.default;if(!shotRoute||limits.includes(shotRoute.provider))return;
+    const index=draft.scenes.findIndex(scene=>scene.production?.id===directorRequest.sceneId);
+    if(index<0||!draft.scenes[index]?.production?.shots.some(shot=>shot.id===directorRequest.shotId)){setError('The selected shot changed. Choose a current shot to fix.');try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{}setDirectorRequest(null);return;}
+    setSelected(index);setRememberedTab('scenes');
+    refineTarget({type:'shot',sceneId:directorRequest.sceneId,shotId:directorRequest.shotId,instruction:directorRequest.change});
+    try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{/* The confirmation remains open. */}
+    setDirectorRequest(null);
+  },[directorRequest,draft,locked,scriptLocked,genDisabled,project.id,setRememberedTab]);
   const refineLimited=refinement&&limits.includes(refinement.provider);
   async function inspectBackgrounds(shotId?:string){
     setBusy('Checking visual coverage repairs');setError('');setBackgroundProposal(null);
