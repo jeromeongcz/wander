@@ -683,7 +683,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const {draft,staging,config}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
     const continuity=continuityLedger(draft);
     let fps=defaultExport.fps;try{fps=sequences.inspect(id).selectedFps??fps;}catch{/* A draft can be unfinished. */}
-    return {output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
+    const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length}))}));
+    return {storyboard,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
   }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
