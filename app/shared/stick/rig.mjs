@@ -55,7 +55,7 @@ export function rigPose(asked){
  const shirt=actor.color,tone=old?'#547c71':'#857053';
  // Arms counter-swing against the opposite leg; elbow trails the shoulder. The arm that holds something hardly swings.
  const counter=Math.cos(gait)*(running?1.05:.69*(B.pace??1))*stride*face;
- const bodyS=-.095*profile*face-.11*(running?profile*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-(seat?(seat.lean+.022*Math.sin(t*.9+(actor.seed??1)*2))*sitting:0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
+ const bodyS=-.095*profile*face-.11*(running?profile*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)+(poseState.peekLean??0)-(seat?(seat.lean+.022*Math.sin(t*.9+(actor.seed??1)*2))*sitting:0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
  const torsoX=.055*profile*face;
  const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-B.hip)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-B.hip)*Math.cos(bodyS)];
  const up=B.shoulder+.12*shrug,Lsh=pose(mix(-B.neck,-B.narrow,profile),up),Rsh=pose(mix(B.neck,B.narrow+.05,profile),up);
@@ -140,12 +140,20 @@ export function rigPose(asked){
   const arm=side==='left'?left:right,raw=bodyPoint(poseState,[poseState.x+contact.point[0],contact.point[1]]),
     S=arm.shoulder,dx=raw[0]-S[0],dy=raw[1]-S[1],d=Math.hypot(dx,dy)||1,
     reach=Math.min(d,B.arm[0]+B.arm[1]-.003),to=[S[0]+dx/d*reach,S[1]+dy/d*reach],
-    bend=side==='left'?-1:1,elbow=kneeFor(S,to,...B.arm,bend);
+    bend=side==='left'?-1:1;
+  // A contact marks the palm on the object, while the rig ends at the wrist.
+  // Keep the fingers on the surface instead of extending past it.
+  if(contact.grip){
+    const amount=Math.min(.11,d*.18),r=Math.hypot(to[0]-S[0],to[1]-S[1])||1;
+    to[0]-=(to[0]-S[0])/r*amount;to[1]-=(to[1]-S[1])/r*amount;
+  }
+  const elbow=kneeFor(S,to,...B.arm,bend);
   const angle=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]),
     turn=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*contact.weight,
     upper=turn(angle(S,arm.elbow),angle(S,elbow)),lower=turn(angle(arm.elbow,arm.hand),angle(elbow,to));
   arm.elbow=[S[0]+Math.sin(upper)*B.arm[0],S[1]-Math.cos(upper)*B.arm[0]];
   arm.hand=[arm.elbow[0]+Math.sin(lower)*B.arm[1],arm.elbow[1]-Math.cos(lower)*B.arm[1]];
+  if(contact.grip&&contact.weight>.5)arm.grip='fist';
  }
  // Whatever else moved the hand since, such as a hat on its way to the head, took the thing along.
  for(const [id,arm,was] of led||[])if(got.placed[id])got.placed[id].at=got.placed[id].at.map((v,i)=>v+arm.hand[i]-was[i]);
