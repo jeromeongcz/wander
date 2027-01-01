@@ -7,7 +7,7 @@ import { Progress } from './progress.tsx';
 import { savedPlaces } from '../shared/saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
 import { portrait, StickPreview, useSavedDrawings, WhenNear, type Choice } from './stick-references.tsx';
-import { cinema3d, cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';
+import { cinema3d, storybook, styles } from '../shared/stick/build.mjs';
 import { isBook } from '../shared/stick/treatment.mjs';
 import { castHints, peopleOf, storyLook } from '../shared/stick/hints.mjs';
 import { phoneScreens } from '../shared/stick/phone-sides.mjs';
@@ -55,6 +55,8 @@ const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,labe
   return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
 });
 type AssetCharacter=Choice&{saved?:LibraryItem};
+const characterStyles=[cinema3d,storybook];
+const isCharacterStyle=(style:string)=>characterStyles.includes(style);
 /** The library lists whole people. Hair sheets belong to the appearance panel. */
 const characterGroups=(style:string,saved:LibraryItem[]|null)=>{
   const sheet=style===cinema3d?'Cinematic characters':'Storybook characters';
@@ -63,7 +65,8 @@ const characterGroups=(style:string,saved:LibraryItem[]|null)=>{
   readyLooks.forEach(({name,look,gone,sheet:from},i)=>{
     if(gone||from!==sheet)return;
     const group=look.old?4:look.child||look.teen||look.baby||look.toddler?3:look.fem?1:2;
-    groups[group]!.looks.push({name:name.replace(/^(Storybook|Cinematic) /,''),n:i+firstReady});
+    const label=name.replace(/^(Storybook|Cinematic) /,'');
+    groups[group]!.looks.push({name:label.charAt(0).toUpperCase()+label.slice(1),n:i+firstReady});
   });
   return groups.filter(group=>group.looks.length);
 };
@@ -75,7 +78,7 @@ const idleAction:CharacterAction={name:'Idle',kind:'idle'};
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** Everything the app can draw ready-made, and the artwork kept from projects. A project's character, location or scene is given one; only the choice is saved. */
 export function MediaLibrary({projects,artwork}:{projects:{id:string;title:string}[];artwork:ReactNode}){
-  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[turned,setTurned]=useState<Record<string,string>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
+  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[turned,setTurned]=useState<Record<string,string>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinema3d);
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState(''),[projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({}),[saved,setSaved]=useState<LibraryItem[]|null>(null),{drawings,load}=useSavedDrawings<LibraryDesign>();
   // The home in the popup, with the hour and the weather it is shown in. Without an hour it stays as it was drawn.
   const [placeRatio,setPlaceRatio]=useState<'9:16'|'16:9'>('16:9'),[home,setHome]=useState<{name:string;time?:string;effect:string;asked?:boolean}|null>(null);
@@ -83,13 +86,15 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const [open,setOpen]=useState<(Choice&{side:Side;action?:CharacterAction;hair:number;asked?:boolean})|null>(null);
   const [selected,setSelected]=useState(''),[hairChoice,setHairChoice]=useState<number|null>(null),[side,setSide]=useState<Side>('Front'),
     [motion,setMotion]=useState<CharacterAction>(idleAction),[playing,setPlaying]=useState(true),[rate,setRate]=useState(1);
+  // A project read can finish after switching tabs. Keep the character workspace in 3D.
+  useEffect(()=>{if(tab==='Characters'&&!isCharacterStyle(artStyle)){setArtStyle(cinema3d);setGroup('');setSelected('');setHairChoice(null);setSide('Front');setMotion(idleAction);}},[tab,artStyle]);
   useEffect(()=>{void request<LibraryItem[]>('/stick-library?names').then(setSaved,()=>setError('Your saved designs could not be read.'));},[]);
   // Only the row moves to the chosen hairstyle: the popup itself opens at the top, on the person.
   useEffect(()=>{const chosen=open&&document.querySelector<HTMLElement>('.person-hair [aria-pressed=true]'),row=chosen?.parentElement;if(row)row.scrollLeft+=chosen.getBoundingClientRect().left-row.getBoundingClientRect().left-(row.clientWidth-chosen.offsetWidth)/2;},[!!open]);
   useEffect(()=>{if(open?.asked||home?.asked)document.querySelector('.person-popup label')?.scrollIntoView({block:'center'});},[open?.asked,home?.asked]);
   const run=(label:string,work:()=>Promise<void>,failed='It could not be added to the project.')=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,failed);
   const read=async(id:string)=>{const found=(await request<{creative:Record<string,Creative>}>('/state?project='+id)).creative[id]??null;setCreative(found);return found;};
-  const choose=(id:string)=>{setProjectId(id);setCreative(null);setTargets({});setDone('');if(id)void run('Reading the project',async()=>{const used=(await read(id))?.config.renderingStyle;if(used&&styles.includes(used)&&!open&&!home)setArtStyle(used);});};
+  const choose=(id:string)=>{setProjectId(id);setCreative(null);setTargets({});setDone('');if(id)void run('Reading the project',async()=>{const used=(await read(id))?.config.renderingStyle;if(used&&styles.includes(used)&&(tab!=='Characters'||isCharacterStyle(used))&&!open&&!home)setArtStyle(used);});};
   const kind=tab==='Characters'?'character':tab==='Atmosphere'?'scene':tab==='Objects'?'object':'location',draft=creative?.draft,own=creative?.config.renderingStyle??'';
   const fits=own===artStyle;
   // Places can be seen in the shape of either video. The other tabs stay wide.
@@ -140,7 +145,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       {draft&&fits&&!!options.length&&<label>Use for this {word}<select value={target?.id??''} onChange={e=>setTargets({...targets,[kind]:e.target.value})}><option value="">Choose one</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
   </>,notes=<>
     {creative&&!busy&&!options.length&&<p className="message" role="status">This project has no planned {word}s yet. Plan its {kind==='scene'?'shots':'story'} first.</p>}
-    {draft&&!fits&&<p className="message" role="status">This project is drawn in {own||'another style'}. Choose that art style to add to it.</p>}
+    {draft&&!fits&&<p className="message" role="status">This project is drawn in {own||'another style'}. {tab==='Characters'&&!isCharacterStyle(own)?'Choose a 3D project to use this character.':'Choose that art style to add to it.'}</p>}
     {busy&&<Progress label={busy}/>}
     {error&&<p className="message" role="alert">{error}</p>}
     {done&&<p className="message" role="status">{done}</p>}
@@ -180,7 +185,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </section>
     <aside className="character-studio-appearance" aria-label="Appearance">
       <h3>Appearance</h3>
-      <label>Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
+      <label>Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-views"><strong>View</strong><div role="group" aria-label="Character view">{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!!motion.from&&!motion.from.includes(s)} onClick={()=>setSide(s)}>{s}</button>)}</div></div>
       {active.saved?<p className="muted">This saved character keeps its own appearance.</p>:<div className="character-studio-hair"><strong>Hairstyles</strong><div role="group" aria-label="Hairstyles">{hairsFor(active.n).map(h=><button type="button" key={h.n} title={h.name} aria-pressed={h.n===hair} onClick={()=>setHairChoice(h.n)}>
         <Person n={active.n} hair={h.n} sheet={people.sheet} framing="close" label={h.name} width={140} style={artStyle}/><span>{h.name}</span>
@@ -238,7 +243,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const {homes,outdoors}=savedPlaces(saved??[]),objects=[...(saved??[]).filter(i=>i.kind==='object'),...appThings];
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
   return <div className="media-library">
-    {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
+    {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);if(name==='Characters'&&!isCharacterStyle(artStyle)){setArtStyle(cinema3d);setGroup('');resetCharacter();}setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
       <p className="muted">{{Characters:'Choose a character on the left, preview their actions, and adjust their hairstyle on the right. No AI request is needed.','Houses & Interiors':'The homes and buildings you saved. Each view is added and deleted on its own.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]}{tab!=='Characters'&&' No AI request is needed.'}</p>
       {tab!=='Characters'&&<div className="media-bar">
