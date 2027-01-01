@@ -41,3 +41,10 @@ export function sceneRevisionImpact(draft,sceneId){
   const review=shots.slice(last+1).filter(s=>s.instances.some(p=>ids.has(p.id)));
   return {direct:direct.map(s=>s.shotId),review:review.map(s=>s.shotId)};
 }
+
+/** Shots whose saved character or object references use a selected identity. */
+export function identityRevisionImpact(draft,id){
+  return continuityLedger(draft).shots.filter(s=>
+    s.characterIds.includes(id)||s.objectIds.includes(id)||s.instances.some(p=>p.model===id))
+    .map(s=>({sceneId:s.sceneId,shotId:s.shotId}));
+}
