@@ -6287,3 +6287,63 @@ A real isolated project was composed, assigned a saved town, reopened from its d
 - Video Review now displays the completed MP4's saved native decode details and technical quality report: frames, duration, audio presence, measured peak, longest detected quiet span, sampled frames and exact quality concerns. These are technical observations, not an artistic pass. TypeScript passed. No new render or provider request was started.
 - Review fixes: bounded screenplay rewrites now reject changed story structure, unrequested scenes, and removal of planned clue/answer wording that existed in the original script. The Ready card includes final composition approval, stale clips and blocking visual preflight findings. Review of an older MP4 remains watchable but cannot send a shot fix directly to a changed plan. Focused story and readiness tests (5 selected) and TypeScript passed. A live provider rewrite and browser interaction remain unverified.
 - Follow-up review fixes: a bounded screenplay rewrite must keep a planned clue/answer in spoken screenplay content when it was spoken in the original, even when its scene beat still names it. A prop with no explicit ID gets a derived model identity only when it is the sole copy in that shot; ambiguous copies become continuity review notes. Eight continuity tests, a focused screenplay test, and TypeScript passed. These checks cannot prove an implied visual clue or artistic delivery without a rendered scene; no render or provider request was started.
+
+## 2027-01-01: World movement Phase 1 diagnostic
+
+- Added a read-only top-down diagnostic using world collision volumes, resolved routes, actor positions, travel facing and the existing camera. Run `node tests/world-movement-debug.mjs <output-directory>` to produce the interactive map and JSON report.
+- The two-person house fixture supplies the requested door and kitchen starts through a diagnostic adapter. The normal stage position conversion cannot independently place both starts across rooms. The fixture resolves the sofa walk, sit, approach, stand and a walk to the kitchen doorway. Collision checking flags A and B near 14.54 seconds.
+- The existing give pose is scheduled. Physical hand contact, a straight exit toward the camera, actual rendered scene continuity and preview/export parity remain unverified. No movement behavior was changed.
+- Typecheck and nine targeted tests passed. No sounds were added or auditioned. No video was exported. Diagnostic stills and report are in `C:/Awesome/wander-phase1-debug`. Phase 2 awaits review.
+
+## 2027-01-01: World movement Phase 2
+
+- Added per-character standing spots and approaches to another character. The stage editor and scene planner expose these choices. Free walks in a town now use the walk map and report blocked destinations.
+- Routes use distance and walking or running speed for travel time, with the existing gait easing applied to position. Standing people can cause a detour. The approach planner leaves room for a seated person to stand. Collision validation still checks crossings between moving people.
+- Consecutive shots in the same house or place carry resolved positions and seated state. An explicit standing spot or memory cut resets that character's continuity. Existing scene dialogue times are unchanged.
+- The two-character fixture resolved the door walk, sit, approach, stand and exit with no reported route or collision warnings. Typecheck and 17 targeted tests passed.
+- Actual browser stills were captured before and after at `C:/Awesome/wander-phase2-debug`. The fixture uses default character looks. The camera can crop a character or show the back of a figure. A straight path toward the camera and exact foot planting remain unverified. The handoff uses the existing pose and has no verified physical contact.
+- Preview and export share the movement resolver and drawing code. A saved-project export parity check was not run because the user requested no video export. No sounds were added or auditioned. Phase 3 awaits review.
+
+## 2027-01-01: Room scale review before Phase 3
+
+- Rechecked the Phase 2 house and movement fixture. Wide indoor shots now fit the people at their actual depths using the existing camera. Explicit camera views remain under their existing controls. Reduced the shared world figure scale to 0.76 and adjusted school-age figures by 1.15 relative to their previous child factor.
+- Indoor stage depth now uses the room boundaries. Walking and interactions use the world walk map, and the interaction planner no longer treats the camera's horizontal framing as a wall. Moved the kitchen table and chair 0.45 units toward the room center. Their drawing, collision footprints, seat approach and placement slots share the same positions. Room dimensions and walls did not change.
+- In the rendered cinematic fixture, adult height changed from 2.36 to 1.80 units and child height from 1.40 to 1.22. Nominal door opening 1.10 × 2.20, ceiling 3.00, chair seat 0.535, table 0.864, counter 0.90 and bed blanket 0.64. The kitchen counter/table gap is 1.16, table/chair gap 0.38 (seat access), and table/left wall clearance increased from 0.23 to 0.68. The living sofa/coffee-table gap is approximately 1.12. Measurements use world units.
+- The Phase 2 fixture reports no route or collision warnings. Twenty targeted tests and TypeScript checking passed. Browser-rendered stills and maps are in `C:/Awesome/wander-room-scale`. The before maps reconstruct the earlier furniture positions; before stills were captured before the changes.
+- The visual check covers one cinematic style and a fixed house fixture. Other styles and saved-project export parity have not been visually verified in this review. No sounds were added or auditioned and no video was exported. Phase 3 awaits approval.
+
+## 2027-01-01: World actions Phase 3
+
+- Added room-specific targets for washing dishes, knocking, waiting, opening doors, peeking, wiping tables and sweeping floors. Targets declare standing and facing points, hand contacts, tools and associated doors or furniture. The planner and shot editor offer the targets for the selected room.
+- Approaches use the walk map and avoid standing characters. The planner reports blocked, unreachable, overlapping, occupied and insufficient-time actions. The sink uses a world dish that moves to its drying rack and persists across consecutive shots in the same house.
+- The existing renderer draws water during rinsing, moves door leaves, and reveals the relevant window or doorway during a peek. Work strokes and hand targets are calculated from time. The same drawing path is used for preview and export.
+- Fourteen focused tests and TypeScript checking passed, including rotated houses and dish continuity. Browser stills are in `C:/Awesome/wander-phase3-smart`. These use one cinematic fixture and default character artwork.
+- The stills show hands reaching the work area, but exact grip, cloth placement, broom contact and occlusion are not consistently verified across artwork styles. Moving-character crossings still rely on the scene collision checker. Saved-project export parity and motion between stills were not visually verified. No dedicated sounds were added or auditioned and no video was exported.
+- Phase 4 awaits review. No commit, merge or push was performed.
+
+### Phase 3 contact correction
+
+- Removed the generic hand solver from world-targeted work actions so it cannot also bend the character toward an unrelated prop. Lowered the work camera and added a check that replaces a saved view when it projects the surface above shoulder height.
+- Targeted tests, typecheck and the local client build passed. New browser stills are in `C:/Awesome/wander-phase3-contact-fix`. The fixture shows hands near the sink, with some crossing of the arms still visible.
+- The supplied screenshot has no shot identifier. The exact saved shot and motion have not been verified. No project data was changed and no video was exported.
+- The existing server on port 4318 continued serving an older build. Automatic process restart was blocked by the environment. The source preview on port 4387 serves the updated client and connects to the existing local API.
+
+### Phase 3 hand pose follow-up
+
+- Washing now tilts and lifts the dish, assigns hands consistently for the selected camera, and uses a closed grip. The character turns toward the work surface.
+- Reviewed scrub, rinse and rack stills at `C:/Awesome/wander-phase3-hand-contact-final` using the cinematic fixture. The hands reach the plate in the scrub and rinse stills. The rack still has partial counter occlusion.
+- Targeted tests and TypeScript were checked. Exact finger contact, motion between stills, other artwork styles and the user's saved shot remain unverified. No video was exported. Phase 3 remains open for review. No commit, merge or push was performed.
+
+## 2027-01-01: World camera Phase 4
+
+- Extended the existing world camera with low and high angles, point of view, side follow, slow orbit and door peek. The shot editor exposes the direction and the relevant character or target.
+- Camera placement checks walls, furniture and character sight lines. Follow uses the resolved walking route. Orbit and follow check the camera path. When a directed view cannot be placed safely, the existing shot camera is used and a warning is saved.
+- Consecutive explicitly directed shots in the same place retain the camera side of the action axis where possible. Memory cuts reset that continuity. Point of view hides the viewer's own cutout.
+- Thirty-five focused tests and TypeScript checking passed. Browser stills for the baseline and all six directions are in C:/Awesome/wander-phase4-camera-reviewed/comparison.png. The fixture uses one cinematic house and default character artwork.
+- Camera checks use conservative world volumes and sampled sight lines. Flat artwork limits side angles. General cut continuity and saved-project preview/export parity have not been visually verified. Preview and export share the world drawing code.
+- No sounds were added or auditioned. No video was exported. Phase 5 awaits review. No commit, merge or push was performed.
+
+## 2027-01-02: World movement work integrated into Autopilot branch
+
+- The uncommitted world-movement diagnostics, room scale, smart actions and camera changes from the local world-movement branch were integrated into feature/wander-autopilot without changing main or the original working tree.
+- TypeScript and 23 focused world tests passed in the isolated combined checkout. No full video was rendered; saved-project preview/export parity, physical contact and audio acceptance remain unverified.
