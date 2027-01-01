@@ -695,6 +695,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       const audioLines=new Set(['recorded','fits','music','voices','captions','quiet']);
       const allFindings=planFindings(sheet,scenesOf(draft)),findings=allFindings.filter(f=>audioLines.has(f.line));
       const blocking=allFindings.filter(isMust).map(f=>f.text).concat(continuity.problems.map(p=>p.text));
+      if(sheet.approvals?.compose===false)blocking.push('Approve the final video composition in Video Production before rendering.');
+      if(sheet.staleClips?.length)blocking.push(sheet.staleClips.length+' source clips no longer match the current shots. Review them in Scene Production.');
+      for(const finding of sheet.preflight?.findings??[])if(finding.severity==='blocking')blocking.push(finding.detail);
       preflight={blockers:blocking.length,findings:blocking.slice(0,5)};
       audioCheck={blockers:findings.filter(isMust).length,notes:findings.filter(f=>!isMust(f)).length,findings:findings.slice(0,5).map(f=>f.text)};
     }catch{/* An unfinished draft may have no production sheet. */
