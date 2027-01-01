@@ -75,6 +75,14 @@ A change upstream marks only the shots that depend on it as needing redo.
 - **Shot:** purpose ("viewer notices the second paper bag"), who and what must be visible, actions with a target ("mend: kitchen tap"), camera intent (discover, react, confront, leave alone).
 - **Sound:** line, delivery, silence before and after, ambience, music in or out.
 
+### Named destinations for actions in a 3D town — follow-up
+
+Scene & Shot Planning already directs much of the action: the actor, action, timing, scene setting, camera intent and some objects. Town staging then matches that setting to a supported place and handles selected behaviours such as door entry, walking, riding and tap mending. This is real direction, but it does not consistently bind an action to a particular house, door, seat, object or destination in the world. San Isidro's new street and house labels are currently for finding a house in Assets; an ordinary house such as Diamond 1 is not yet a selectable story place.
+
+Add a validated destination reference to the shot plan when an action depends on a specific world target. The AI may choose from a compact list of available named places and targets; the app resolves the chosen ID from the selected world, never from AI-written coordinates or code. A scene should keep its chosen house across shots, and a household should keep its assigned house across scenes. Show the resolved name and location in Scene & Shot Planning and Scene Production, with a manual override and a clear error for a missing, unreachable or incompatible target. Generic scenes can continue to use the current place matching.
+
+Acceptance should use a short story with two different named homes, a move from one home to a named public place, and actions at a specific doorway and object. Check that the same targets survive planning, preview and native video export, and that changing the world or moving an action invalidates only the affected approvals. This is proposed work; it is not implemented or video-verified.
+
 ## Roadmap
 
 Each step is useful alone and ends with your review. Size: S small, M medium, L large.

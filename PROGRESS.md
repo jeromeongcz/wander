@@ -1,3 +1,7 @@
+## 2026-12-31: Named 3D action destinations — documentation
+
+- Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.
+
 ## 2027-01-01: Video reference groups and preview reload
 
 - Video Production now has a References sidebar toggle below Teaser, with separate Characters, Environments and Objects toggles. Choose existing designs, then use Save and Reload Preview to save the choices together and rebuild the selected preview.
