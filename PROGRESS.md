@@ -1,3 +1,8 @@
+## 2027-01-01: Story viewer concern opens scoped AI scene refinement
+
+- A first-viewer boredom finding in Story Plan now offers Improve scene with AI. It selects the affected scene and fills the existing scene refinement form with the reported reason and continuity constraints. The user reviews and submits the request through the existing provider and approval flow.
+- TypeScript passed. This is an assisted fix, not the proposed automatic screenplay repair and re-review loop. No provider call or rendered video was run.
+
 ## 2027-01-01: Story reader concerns shown in review
 
 - Story Plan now opens and reports a first-viewer review that flagged a boring scene or did not cover every scene. These are review signals, not an automatic screenplay repair or an artistic pass.
