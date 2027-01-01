@@ -44,8 +44,8 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
         <div className="auto-run-line"><small className="muted">Step {at+1} of {steps.length}{run.exportOnly?' · no AI requests':` · ${run.requests} of ${run.budget} AI requests`}</small><span className="auto-run-buttons"><button type="button" disabled={work||run.pausing} title="The part the AI is working on is finished and saved first. Continue goes on from there." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/pause',{}))}><Pause size={14} aria-hidden="true"/> {run.pausing?'Pausing…':'Pause'}</button>
           <button type="button" disabled={work} title="Stops at once. The answer the AI is working on is lost." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/cancel',{}))}><X size={14}/> Cancel</button>
           {infoButton}</span></div></>
-      :<>{run?.state==='completed'&&!run.exportId&&prepared&&<section className="form message" aria-label="Ready to render">
-        <strong>Ready to render</strong>
+      :<>{run?.state==='completed'&&prepared&&<section className="form message" aria-label="Ready to render">
+        <strong>{run.exportId?'Video review':'Ready to render'}</strong>
         <p>{prepared.scenes} scenes, {prepared.shots} shots, {Math.floor(prepared.seconds/60)}:{String(prepared.seconds%60).padStart(2,'0')} planned video. Export: {prepared.output.resolution} at {prepared.output.fps} fps with {prepared.output.captions} captions.</p>
         <p>{prepared.continuityBlockers?`${prepared.continuityBlockers} object continuity conflicts need correction before export.`:prepared.continuityNotes?`${prepared.continuityNotes} object handoffs are noted for your review.`:'Object continuity has no flagged conflicts.'} The app checks the saved plan again when you start rendering.</p>
         <p>{prepared.audioCheck?`Audio plan: ${prepared.audioCheck.blockers} blocking issues, ${prepared.audioCheck.notes} review notes.`:'Audio plan check is unavailable for this draft.'} Listen to a short rendered scene to judge pronunciation, acting, and balance.</p>
@@ -56,7 +56,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
           </li>)}</ol>
         </details>
         <button type="button" disabled={work||!online} onClick={onReview}>Review or improve scenes in Creative Studio</button>
-        <small>Your laptop has not rendered this run. You can close Wander and press Render the video later.</small>
+        <small>{run.exportId?'Use Watch the video below. A changed scene or shot needs a new user-started render after its checks pass.':'Your laptop has not rendered this run. You can close Wander and press Render the video later.'}</small>
       </section>}{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
         <div className="auto-run-line">{run?.state==='completed'&&run.exportId&&<a className="button primary" href={'/api/exports/'+run.exportId+'/mp4'} target="_blank" rel="noreferrer"><Play size={14}/> Watch the video</a>}
           <span className="auto-run-buttons">{run?.choosing&&<button type="button" className="primary" disabled={!online} aria-label={'Choose references for '+title} onClick={()=>setChoosing(true)}><Package size={15} aria-hidden="true"/> Choose references</button>}
