@@ -193,4 +193,3 @@ test('preparation stops before rendering by default and the owner can start expo
   assert.equal(result.run.state,'completed',result.run.detail);
   assert.equal(result.seen.renders,1);
 });
-
