@@ -4,3 +4,4 @@ export function planProblems(plan:StoryPlan,scenes?:number):string[];
 export function readerConcerns(plan:StoryPlan):string[];
 export function viewerImproved(before:{bored:string;concern?:string}[],after:{bored:string;concern?:string}[],scenes:number):boolean;
 export function knowledgeLedger(plan:StoryPlan,characters?:{name:string;id:string}[]):{scene:number;viewer:{questions:string[];clues:{question:string;what:string;scene:number}[];answers:{question:string;truth:string}[];suspects:string|null};characters:{name:string;id:string|null;knows:{fact:string;source:string;scene:number}[]}[]}[];
+export function screenplayRewriteProblems(before:Record<string,any>&{scenes:any[]},after:Record<string,any>&{scenes:any[]},plan:StoryPlan,affected?:number[]):string[];
