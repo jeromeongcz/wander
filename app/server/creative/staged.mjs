@@ -1,4 +1,5 @@
 import {factualKinds} from '../../shared/creative.ts';
+import {dependentScenesAfterPropChange} from '../../shared/creative-continuity.mjs';
 import {annotatePlannedMotion} from '../../shared/planned-motion-preflight.ts';
 import {sanitizeSteps} from './motion-intent.mjs';
 import {styleDirective,alignArtFields} from './style-directive.mjs';
@@ -133,6 +134,10 @@ export function restyledDraft(draft,p,config,nextConfig){
 export function retainStaging(previous,next){
  if(!previous?.stagedPlanning)return next;
  const stagedPlanning={...structuredClone(previous.stagedPlanning),...next.stagedPlanning};
+ for(const sceneId of dependentScenesAfterPropChange(previous,next)){
+   delete stagedPlanning.planned?.[sceneId];
+   delete stagedPlanning.approvedScenes?.[sceneId];
+ }
  const narrative=d=>d.scenes.map(({title,beat,narration,dialogue,characters,environment})=>[title,beat,narration,dialogue,characters,environment]);
  if(stagedPlanning.storyPlan&&hash(narrative(previous))!==hash(narrative(next))){
    delete stagedPlanning.storyPlan;
