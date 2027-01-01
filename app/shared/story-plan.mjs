@@ -68,3 +68,30 @@ export function knowledgeLedger(plan,characters=[]){
     return {scene:scene.scene,viewer,characters:[...known].map(([name,facts])=>({name,id:ids.get(name)??null,knows:facts.map(f=>({...f}))}))};
   });
 }
+/** A bounded polish may change delivery, but cannot silently replace the planned film. */
+export function screenplayRewriteProblems(before,after,plan,affected=[]){
+  const problems=[],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  for(const key of ['title','logline','storyArc','narrator','script','continuity','artDirection','households'])
+    if(!same(before[key],after[key]))problems.push('The rewrite changed '+key+'.');
+  for(const key of ['characters','environments','props'])
+    if(!same((before[key]??[]).map(x=>[x.name,x.description]),(after[key]??[]).map(x=>[x.name,x.description])))
+      problems.push('The rewrite changed '+key+'.');
+  if(before.scenes.length!==after.scenes.length)return [...problems,'The rewrite changed the scene count.'];
+  const normalize=s=>String(s??'').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  for(let i=0;i<before.scenes.length;i++){
+    const old=before.scenes[i],next=after.scenes[i],number=i+1;
+    for(const key of ['title','beat','environment','characters','seconds','home'])
+      if(!same(old[key],next[key]))problems.push('Scene '+number+' changed '+key+'.');
+    if(!affected.includes(number)&&(!same(old.narration,next.narration)||!same(old.dialogue,next.dialogue)))
+      problems.push('Scene '+number+' changed outside the requested repair.');
+    const anchors=(plan.secrets??[]).flatMap(s=>[
+      ...(s.answered===number?[s.truth]:[]),
+      ...(s.clues??[]).filter(c=>c.scene===number).map(c=>c.what)
+    ]).map(normalize).filter(Boolean);
+    const oldWords=normalize(JSON.stringify([old.beat,old.narration,old.dialogue]));
+    const nextWords=normalize(JSON.stringify([next.beat,next.narration,next.dialogue]));
+    for(const anchor of anchors)if(oldWords.includes(anchor)&&!nextWords.includes(anchor))
+      problems.push('Scene '+number+' removed a planned clue or answer: '+anchor+'.');
+  }
+  return problems;
+}
