@@ -23,12 +23,12 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
-  const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number;approved:boolean;staleScenes:number;output:{resolution:string;fps:number;captions:string};audioCheck:{blockers:number;notes:number;findings:string[]}|null;storyboard:{id:string;title:string;seconds:number;narration:string;shots:{id:string;title:string;seconds:number;purpose:string;camera:string;actions:string[];speech:number}[]}[]}|null>(null);
+  const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number;approved:boolean;staleScenes:number;output:{resolution:string;fps:number;captions:string};audioCheck:{blockers:number;notes:number;findings:string[]}|null;preflight:{blockers:number;findings:string[]}|null;storyboard:{id:string;title:string;seconds:number;narration:string;shots:{id:string;title:string;seconds:number;purpose:string;camera:string;actions:string[];speech:number}[]}[]}|null>(null);
   useEffect(()=>{if(!ready){setPrepared(null);return;}let live=true;
     request<NonNullable<typeof prepared>>('/projects/'+projectId+'/autopilot/made').then(result=>{if(live)setPrepared(result);},()=>{if(live)setPrepared(null);});
     return()=>{live=false;};
   },[projectId,ready,run?.updated,planVersion]);
-  const needsPreparation=!!prepared&&(!prepared.approved||prepared.staleScenes>0);
+  const needsPreparation=!!prepared&&(!prepared.approved||prepared.staleScenes>0||!!prepared.preflight?.blockers||prepared.continuityBlockers>0);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
   // A browser reports a lost connection as a TypeError. The press may have arrived all the same: once the card shows something else than when it was pressed, it did.
   const now=`${run?.state} ${!!run?.pausing}`,[lostAt,setLostAt]=useState('');
@@ -49,6 +49,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
         <strong>{needsPreparation?'Plan needs review':run.exportId?'Video review':'Ready to render'}</strong>
         <p>{prepared.scenes} scenes, {prepared.shots} shots, {Math.floor(prepared.seconds/60)}:{String(prepared.seconds%60).padStart(2,'0')} planned video. Export: {prepared.output.resolution} at {prepared.output.fps} fps with {prepared.output.captions} captions.</p>
         <p>{prepared.continuityBlockers?`${prepared.continuityBlockers} object continuity conflicts need correction before export.`:prepared.continuityNotes?`${prepared.continuityNotes} object handoffs are noted for your review.`:'Object continuity has no flagged conflicts.'} The app checks the saved plan again when you start rendering.</p>
+        {prepared.preflight?.blockers?<p role="alert">{prepared.preflight.blockers} preparation blockers: {prepared.preflight.findings.join(' ')}</p>:null}
         <p>{prepared.audioCheck?`Audio plan: ${prepared.audioCheck.blockers} blocking issues, ${prepared.audioCheck.notes} review notes.`:'Audio plan check is unavailable for this draft.'} Listen to a short rendered scene to judge pronunciation, acting, and balance.</p>
         {!!prepared.audioCheck?.findings.length&&<ul>{prepared.audioCheck.findings.map((finding,i)=><li key={i}>{finding}</li>)}</ul>}
         <details className="story-card"><summary><strong>Storyboard</strong> <small>Review the AI's scene and shot directions</small></summary>
