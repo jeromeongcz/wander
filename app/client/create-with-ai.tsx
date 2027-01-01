@@ -17,7 +17,7 @@ const lastChoice=(key:Choice)=>{try{return localStorage.getItem('wanderer.autopi
 const keepChoice=(key:Choice,on:boolean)=>{try{localStorage.setItem('wanderer.autopilot.'+key,on?'yes':'no');}catch{/* only a convenience */}};
 
 /** Makes the whole video from the idea already in the project, and shows how far it is. */
-export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw,onReview}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void;onReview:()=>void}){
+export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw,onReview,onReviewScene}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void;onReview:()=>void;onReviewScene:(sceneId:string)=>void}){
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
@@ -49,7 +49,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
         <p>{prepared.audioCheck?`Audio plan: ${prepared.audioCheck.blockers} blocking issues, ${prepared.audioCheck.notes} review notes.`:'Audio plan check is unavailable for this draft.'} Listen to a short rendered scene to judge pronunciation, acting, and balance.</p>
         {!!prepared.audioCheck?.findings.length&&<ul>{prepared.audioCheck.findings.map((finding,i)=><li key={i}>{finding}</li>)}</ul>}
         <details className="story-card"><summary><strong>Storyboard</strong> <small>Review the AI's scene and shot directions</small></summary>
-          <ol>{prepared.storyboard.map(scene=><li key={scene.id}><strong>{scene.title}</strong> ({scene.seconds}s)
+          <ol>{prepared.storyboard.map(scene=><li key={scene.id}><strong>{scene.title}</strong> ({scene.seconds}s) <button type="button" disabled={work||!online} onClick={()=>onReviewScene(scene.id)}>Review or improve</button>
             <ul>{scene.shots.map(shot=><li key={shot.id}>{shot.title} ({shot.seconds}s) - {shot.purpose||'story beat'}; camera: {shot.camera||'static'}; {shot.actions.length?`actions: ${shot.actions.join(', ')}`:'no physical action'}; {shot.speech} speech cues</li>)}</ul>
           </li>)}</ol>
         </details>
