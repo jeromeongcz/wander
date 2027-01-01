@@ -9,7 +9,7 @@ export function StoryPlanView({plan,scenes,onImprove,cast=[]}:{plan:StoryPlan;sc
     {plan.secrets.map((s,i)=><p key={i}><strong>{s.question}</strong> asked in scene {s.asked}, answered in scene {s.answered}: {s.truth}<br/><small>Clues: {s.clues.map(c=>`scene ${c.scene}, ${c.what}`).join('; ')||'none'}</small></p>)}
     <ol>{plan.scenes.map(s=>{const seen=plan.reader?.find(r=>r.scene===s.scene);const known=knowledge.find(k=>k.scene===s.scene);
       return <li key={s.scene}>{s.happens} <small>Feel: {s.feeling} · tension {s.tension}/5{s.silence?' · silence: '+s.silence:''}</small>{seen&&<><br/><small>A first viewer suspects: {seen.suspects}{seen.bored?' · drifted: '+seen.bored:''}</small>{seen.bored&&onImprove&&<button type="button" onClick={()=>onImprove(s.scene,seen.bored)}>Improve scene {s.scene} with AI</button>}</>}
-        {known&&<details><summary>What is known by scene {s.scene}</summary><p>Viewer questions: {known.viewer.questions.join('; ')||'none open'}. Clues seen: {known.viewer.clues.map(c=>c.what).join('; ')||'none'}. Answers revealed: {known.viewer.answers.map(a=>a.question).join('; ')||'none'}.</p>
+        {known&&<details><summary>Planned knowledge by scene {s.scene}</summary><p>Planned viewer questions: {known.viewer.questions.join('; ')||'none open'}. Clues planned through here: {known.viewer.clues.map(c=>c.what).join('; ')||'none'}. Answers planned through here: {known.viewer.answers.map(a=>a.question).join('; ')||'none'}.</p>
           {known.characters.filter(c=>c.knows.length).map(c=><p key={c.id??c.name}><strong>{c.name}</strong>{c.id?'':' (identity not resolved)'}: {c.knows.map(f=>`${f.fact} (scene ${f.scene}: ${f.source})`).join('; ')}</p>)}
         </details>}</li>;})}</ol>
   </details>;
