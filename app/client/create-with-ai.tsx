@@ -26,10 +26,11 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
   const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number;approved:boolean;staleScenes:number;output:{resolution:string;fps:number;captions:string};audioCheck:{blockers:number;notes:number;findings:string[]}|null;renderHistory:{seconds:number;videoSeconds:number;resolution:string}|null;disk:{availableGiB:number}|null;preflight:{blockers:number;findings:string[]}|null;storyboard:{id:string;title:string;seconds:number;narration:string;shots:{id:string;title:string;seconds:number;purpose:string;camera:string;actions:string[];speech:number;audio:{title:string;kind:string;voice:string|null;recorded:boolean;pending:boolean;seconds:number|null}[]}[]}[]}|null>(null);
   const [summaryRetry,setSummaryRetry]=useState(0),[summaryError,setSummaryError]=useState(false);
+  const jobSignature=jobs.map(j=>j.id+':'+j.state).join('|');
   useEffect(()=>{if(!ready){setPrepared(null);setSummaryError(false);return;}let live=true;setPrepared(null);setSummaryError(false);
     request<NonNullable<typeof prepared>>('/projects/'+projectId+'/autopilot/made').then(result=>{if(live)setPrepared(result);},()=>{if(live){setPrepared(null);setSummaryError(true);}});
     return()=>{live=false;};
-  },[projectId,ready,run?.updated,planVersion,summaryRetry]);
+  },[projectId,ready,run?.updated,planVersion,summaryRetry,jobSignature,exportStale]);
   const needsPreparation=!!prepared&&(!prepared.approved||prepared.staleScenes>0||!!prepared.preflight?.blockers||prepared.continuityBlockers>0);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
   // A browser reports a lost connection as a TypeError. The press may have arrived all the same: once the card shows something else than when it was pressed, it did.
