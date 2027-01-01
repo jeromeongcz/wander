@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {continuityLedger} from '../app/shared/creative-continuity.mjs';
+import {continuityLedger,sceneRevisionImpact} from '../app/shared/creative-continuity.mjs';
 
 test('continuity record follows saved IDs and catches conflicting copies in one shot',()=>{
   const shot={id:'q1',characterIds:['nico'],objectIds:['cup'],stage:{props:[{instance:'cup-1',model:'cup',holder:'nico'}]}};
@@ -20,4 +20,13 @@ test('holder changes are recorded and a visible pickup explains the cut',()=>{
   const film=shots=>({scenes:[{environment:'Home',production:{id:'s',shots}}]});
   assert.equal(continuityLedger(film([first([]),second])).transitions[0].explained,false);
   assert.equal(continuityLedger(film([first([{kind:'pickup',object:'cup-1',subject:'nico'}]),second])).transitions[0].explained,true);
+});
+
+test('scene impact names later shots sharing explicit prop instances',()=>{
+  const shot=(id,instance)=>({id,stage:{props:[{instance,model:'cup',holder:null}]}});
+  const draft={scenes:[
+    {production:{id:'s1',shots:[shot('a','cup-1'),shot('b','cup-2')]}},
+    {production:{id:'s2',shots:[shot('c','cup-1'),shot('d','cup-3')]}}
+  ]};
+  assert.deepEqual(sceneRevisionImpact(draft,'s1'),{direct:['a','b'],review:['c']});
 });
