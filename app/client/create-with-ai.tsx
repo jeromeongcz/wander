@@ -56,4 +56,3 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
 </AiConfirmDialog>}
   </div>;
 }
-
