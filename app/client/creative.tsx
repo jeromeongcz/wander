@@ -968,7 +968,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)||tabBlocked(id)} title={navigationBlock(id)} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
     {speechGate&&<p className="message" role="status">Speech overflows a scene’s duration, so Visual Identity, Scene & Shot Planning and Review are locked. Speech & Timing and Script Writing stay open for corrections.</p>}
     {directorRequest&&(locked||scriptLocked)&&<p className="form message" role="status">Your requested change for this scene is saved here. Unlock the approved plan and script to open its AI refinement form; review the impact before sending it.</p>}
-    {navNotice&&<p className="muted" role="status">{navNotice}</p>
+    {navNotice&&<p className="muted" role="status">{navNotice}</p>}
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}
     {feedback&&<p role="status">{feedback}</p>}
