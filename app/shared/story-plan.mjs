@@ -38,6 +38,7 @@ export function readerConcerns(plan){
   const reader=plan?.reader??[],scenes=plan?.scenes??[],issues=[];
   for(const impression of reader){
     if(impression.bored?.trim())issues.push(`Scene ${impression.scene}: the first viewer lost interest. ${impression.bored.trim()}`);
+    if(impression.concern?.trim())issues.push(`Scene ${impression.scene}: the first viewer questions the story. ${impression.concern.trim()}`);
   }
   if(reader.length<scenes.length)issues.push(`First-viewer review covered ${reader.length} of ${scenes.length} scenes.`);
   return issues;
@@ -45,7 +46,8 @@ export function readerConcerns(plan){
 
 /** A rewrite is kept only after every scene was read and fewer scenes lost attention. */
 export function viewerImproved(before,after,scenes){
-  return after.length===scenes&&after.filter(r=>r.bored?.trim()).length<before.filter(r=>r.bored?.trim()).length;
+  const concerns=rows=>rows.reduce((n,r)=>n+!!r.bored?.trim()+!!r.concern?.trim(),0);
+  return after.length===scenes&&concerns(after)<concerns(before);
 }
 
 /** Explicit story knowledge, grounded in the outline rather than inferred from narration. */
