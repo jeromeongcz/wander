@@ -1,4 +1,4 @@
-import {coveredByTown,placesIn} from '../shared/worlds/spots.mjs';
+import {worldReferences} from '../shared/worlds/provided.mjs';
 import {follows} from './follows.ts';
 import {useEffect,useState} from 'react';
 import type {Creative,Routes,Provider} from '../shared/creative.ts';
@@ -20,14 +20,24 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   const document=saved&&saved.version>desk.document.version?saved:desk.document;
   // With a story town, the environments it already has are not asked for.
   const [towns,setTowns]=useState<{id:string;world:{name:string;items:object[]}}[]>([]),townId=document.config.town;
-  useEffect(()=>{if(townId)request<typeof towns>('/worlds').then(setTowns,()=>{});},[townId]);
-  const town=towns.find(t=>t.id===townId),inTown=town?coveredByTown(document.draft,document.config,placesIn(town.world)):undefined;
+  const [readingWorld,setReadingWorld]=useState(false),[worldError,setWorldError]=useState(''),[worldRetry,setWorldRetry]=useState(0);
+  useEffect(()=>{
+    if(!townId)return;
+    let live=true;setReadingWorld(true);setWorldError('');
+    void request<typeof towns>('/worlds').then(x=>{if(live)setTowns(x);},e=>{if(live)setWorldError(e.message);}).finally(()=>{if(live)setReadingWorld(false);});
+    return()=>{live=false;};
+  },[townId,worldRetry]);
+  const town=towns.find(t=>t.id===townId),projectWorld=(document.draft as (typeof document.draft & {projectTown?:{items:object[]}}))?.projectTown;
+  const world=townId==='built-in-isidro'&&projectWorld?projectWorld:town?.world;
+  const provided=worldReferences(document.draft,document.config,world);
+  const inTown=new Set(Object.keys(provided.environments));
   const job=desk.jobs.find(j=>j.project_id===project.id&&(j.state==='running'||j.state==='queued'));
   const send=(label:string,path:string,body:object)=>void runLifecycle({begin:()=>{setBusy(label);setError('');},fail:setError,end:()=>{setBusy('');desk.refresh();}},async()=>{
     const answer=await request<Creative>(`/projects/${project.id}/creative/${path}`,{version:document.version,...body});
     if(path==='draft')setSaved(answer);
   },'The references could not be updated.');
   const design=(designIds:string[],instruction:string,fresh=false,view=false)=>{
+    if(townId&&(readingWorld||worldError||!world)){setError('Load the 3D world references before designing.');return;}
     const route=desk.routes.overrides.identity??desk.routes.default;
     if(!online||!route||desk.limits.includes(route.provider)){setError('Choose an available AI route first.');return;}
     // A photo helps to draw something from nothing. Adjust changes a detail of the drawing there is.
@@ -41,10 +51,12 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   };
   if(!document.draft)return null;
   return <div className="form vi stick-references">
+    {readingWorld&&<Progress label="Reading 3D world references"/>}
+    {worldError&&<p role="alert" className="error">{worldError} <button type="button" onClick={()=>setWorldRetry(n=>n+1)}>Reload world references</button></p>}
     {busy&&<Progress label={busy}/>}{job&&<Progress label={job.stage||'Working'}/>}
     {error&&<p role="alert" className="error">{error}</p>}
-    {!!inTown?.size&&<p className="muted">{inTown.size===1?'One environment comes':inTown.size+' environments come'} from {town!.world.name}, so {inTown.size===1?'it is':'they are'} not listed.</p>}
-    <StickReferences inTown={inTown} designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
+    {!!inTown.size&&<p className="muted">World-provided references use the 3D world’s existing scenery and furnishings.</p>}
+    <StickReferences provided={provided} designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
     {asking&&!finding&&<AiConfirmDialog ask={asking.ask} confirmLabel={withPhoto?'Find photos':undefined} onCancel={()=>setAsking(undefined)} onConfirm={()=>{if(withPhoto){setFinding(true);return;}const {run}=asking;setAsking(undefined);run();}}>
       {asking.photoFor&&<label className="checkline"><input type="checkbox" checked={withPhoto} disabled={asking.ask.provider==='OpenRouter Free'} onChange={e=>setWithPhoto(e.target.checked)}/> <span>Search the internet for a reference<small className="muted">{asking.ask.provider==='OpenRouter Free'?'OpenRouter Free cannot look at pictures. Choose Codex or Claude Code for References.':'You choose a photo first, then the AI looks at it and draws. Searching uses no AI.'}</small></span></label>}</AiConfirmDialog>}
     {asking?.photoFor&&finding&&<ReferencePhotos projectId={project.id} target={asking.photoFor.id} name={asking.photoFor.name} route={asking.ask.route} close={()=>{setFinding(false);setAsking(undefined);}} draw={photo=>{const {run}=asking;setFinding(false);setAsking(undefined);run(photo);}}/>}

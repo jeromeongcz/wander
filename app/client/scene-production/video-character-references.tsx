@@ -11,6 +11,7 @@ import {settingOf} from '../../shared/stick/designs.mjs';
 import {tablesOf} from '../../shared/stick/tables.mjs';
 import {withCharacterLook} from '../../shared/stick/video-character-look.mjs';
 import {withModelLook} from '../../shared/stick/video-model-look.mjs';
+import {worldReferences} from '../../shared/worlds/provided.mjs';
 import {request} from '../api.ts';
 import {Progress} from '../progress.tsx';
 import {runLifecycle} from '../action-lifecycle.ts';
@@ -30,6 +31,7 @@ const groups=[{kind:'character' as const,title:'Characters',icon:Users},{kind:'e
 export function VideoCharacterReferences({production,references}:{production:Production;references?:ReferenceDesk}){
   const [data,setData]=useState<References>(),[error,setError]=useState(''),[picking,setPicking]=useState<{kind:Kind;item:Item}|null>(null),[open,setOpen]=useState(false);
   const [fallback,setFallback]=useState<Draft|null>(null),[retry,setRetry]=useState(0),[pending,setPending]=useState<Record<string,Change>>({});
+  const [worlds,setWorlds]=useState<{id:string;world:{items:object[]}}[]>([]);
   const {project,setWork,setPreview,refresh,busy,makePreview}=production,supplied=references?.document.draft;
   useEffect(()=>{
     if(!open)return;
@@ -38,10 +40,14 @@ export function VideoCharacterReferences({production,references}:{production:Pro
     const document=supplied?Promise.resolve():request<{creative:Record<string,Creative>}>('/state?project='+encodeURIComponent(project.id)).then(x=>{
       if(live){const d=x.creative[project.id]?.draft;if(d)setFallback(d);else setError('Scene references are unavailable.');}
     },e=>{if(live)setError(e.message);});
-    void Promise.all([looks,document]).finally(()=>{reading=false;if(live)setWork('');});
+    const worlds=references?.document.config?.town?request<{id:string;world:{items:object[]}}[]>('/worlds').then(x=>{if(live)setWorlds(x);},e=>{if(live)setError(e.message);}):Promise.resolve();
+    void Promise.all([looks,document,worlds]).finally(()=>{reading=false;if(live)setWork('');});
     return()=>{live=false;if(reading)setWork('');};
-  },[open,project.id,supplied,retry]);
+  },[open,project.id,supplied,references?.document.config?.town,retry]);
   const draft=supplied??fallback,style=production.sheet?.renderingStyle??'Cinematic Cartoon';
+  const config=references?.document.config,town=worlds.find(w=>w.id===config?.town);
+  const projectTown=(draft as (Draft&{projectTown?:{items:object[]}})|null|undefined)?.projectTown;
+  const provided=config?worldReferences(draft,config,config.town==='built-in-isidro'&&projectTown?projectTown:town?.world):{environments:{},objects:{}};
   const designs=useMemo(()=>({characters:[],models:[],movements:[],effects:[],approved:{},...draft?.stickDesigns,
     cast:draft?.characters.map(c=>c.identity?.id),hints:castHints(draft?.characters??[]),tables:tablesOf(draft?.environments??[]),
     people:peopleOf(style,draft?.characters??[])}) as Designs,[draft,style]);
@@ -70,6 +76,11 @@ export function VideoCharacterReferences({production,references}:{production:Pro
         <summary><i className="audio-group-icon" aria-hidden="true"><Icon size={17}/></i><strong>{title}</strong><span>{items[kind].length}</span></summary>
         <div className="ref-gallery">{!items[kind].length&&<p className="muted">No {title.toLowerCase()} in this plan.</p>}
           {items[kind].map(item=>{
+            const fromWorld=kind==='environment'?(provided.environments as Record<string,string>)[item.id]:kind==='object'?(provided.objects as Record<string,string>)[item.id]:undefined;
+            if(fromWorld)return <div className="ref-tile" key={item.id} role="group" aria-label={item.name}>
+              <span className="ref-kind">{kind}</span><strong>{item.name}</strong><span className="vi-pill approved">3D world provided {kind==='environment'?'Environment':'Object'}</span>
+              <small className="muted">{fromWorld}</small>
+            </div>;
             const key=keyOf(kind,item.id),change=pending[key],selected=change?change.selection:data?.selections[key];
             const shown=selected?(kind==='character'?withCharacterLook(designs,item.id,selected.bundle):withModelLook(designs,item.id,selected.bundle)):designs;
             return <div className="ref-tile" key={item.id} role="group" aria-label={item.name}>

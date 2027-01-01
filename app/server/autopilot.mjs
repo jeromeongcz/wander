@@ -1,7 +1,7 @@
 // Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
 import {worldById} from './worlds/library.mjs';
-import {coveredByTown,placesIn} from '../shared/worlds/spots.mjs';
+import {worldReferences} from '../shared/worlds/provided.mjs';
 import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
 import {cardSeconds} from './creative/speech-rebalance.mjs';
@@ -68,7 +68,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
 
   /** What the planned shots draw that nobody has designed yet. */
   function undesigned(draft,style,config={}){
-    const town=config.town&&worldById(store,config.town),inTown=town?coveredByTown(draft,config,placesIn(town)):new Set();
+    const town=config.town==='built-in-isidro'&&draft.projectTown?draft.projectTown:config.town&&worldById(store,config.town),provided=worldReferences(draft,config,town),inTown=new Set([...Object.keys(provided.environments),...Object.keys(provided.objects)]);
     const used=JSON.stringify(stagesOf(draft)),designs=draft.stickDesigns??{},targets=designTargets(draft);
     const places=new Set(draft.scenes.map(s=>draft.environments.find(e=>e.name===s.environment)?.identity?.id).filter(Boolean).map(id=>'place-'+id));
     const have=new Set([...(designs.characters??[]),...(designs.models??[])].map(d=>d.id));
@@ -76,7 +76,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       ...targets.models.filter(t=>!inTown.has(t.id)&&readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
   }
   /** Places and objects a person can still choose a saved design for. */
-  const choosable=(draft,config={})=>{const designs=draft.stickDesigns??{},world=config.town&&worldById(store,config.town),inTown=world?coveredByTown(draft,config,placesIn(world)):new Set();return designTargets(draft).models.map(t=>t.id).filter(id=>!inTown.has(id)&&!designs.models?.some(m=>m.id===id)&&readyPlaceOf(id,designs)===undefined);};
+  const choosable=(draft,config={})=>{const designs=draft.stickDesigns??{},world=config.town==='built-in-isidro'&&draft.projectTown?draft.projectTown:config.town&&worldById(store,config.town),provided=worldReferences(draft,config,world),inTown=new Set([...Object.keys(provided.environments),...Object.keys(provided.objects)]);return designTargets(draft).models.map(t=>t.id).filter(id=>!inTown.has(id)&&!designs.models?.some(m=>m.id===id)&&readyPlaceOf(id,designs)===undefined);};
   const asked=id=>JSON.parse(get('SELECT log FROM autopilot_runs WHERE project_id=?',id)?.log??'[]').some(l=>l.text===CHOOSE);
   /** How many AI requests a run may use, and anything that stops it from starting. `again` counts a new version, made from nothing but the brief. */
   function estimate(id,again=false){

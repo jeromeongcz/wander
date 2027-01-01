@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {stageTransform} from '../worlds/room-layout.mjs';
+import {suppliedInRoom} from '../worlds/provided.mjs';
 import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
@@ -41,7 +42,7 @@ export function townStick(stick){
   const {half}=town.at,walks=new Set((stage.actions??[]).filter(q=>q.kind==='walk').map(q=>q.subject));
   const out=a=>half&&!walks.has(a.id)&&!a.riding&&(a.x>half||a.x<-half);
   if(stage.actors?.some(out))stage={...stage,actors:stage.actors.map(a=>out(a)?{...a,x:Math.sign(a.x)*half}:a)};
-  if(have&&(stage.props??[]).some(p=>!have.test(names.get(p.model)??'')))stage={...stage,environment:'village',place:undefined,matchView:undefined};
+  if(have&&(stage.props??[]).some(p=>!have.test(names.get(p.model)??'')&&!suppliedInRoom(names.get(p.model),town.at.room)))stage={...stage,environment:'village',place:undefined,matchView:undefined};
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
 /**
@@ -63,7 +64,7 @@ export function townCutouts(town,cutouts,designs,stage,streetZ){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
-  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))))).map(c=>({...c,position:townStand(town,c.position,streetZ,c.of??c.id)}));
+  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))||suppliedInRoom(named(c),town.at.room)))).map(c=>({...c,position:townStand(town,c.position,streetZ,c.of??c.id)}));
 }
 /** A camera that would step back through the front wall stays inside it, with a wider lens that shows as much. */
 function held(town,cam,streetZ){
