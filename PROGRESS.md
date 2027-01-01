@@ -1,3 +1,10 @@
+## 2027-01-01: World hand contact and plate carrying - phase review
+
+- Supplied world plates stay at their assigned surface until pickup contact, follow the rendered hand during carry, and settle at the assigned destination on release. Preview and native export share the same pose and placement calculation.
+- The hand aims at the projected world contact point while preserving arm segment lengths. This is camera-plane contact for supplied plates. General physical collision, two-handed handling and other world objects remain open.
+- TypeScript and seven focused contact/navigation tests passed. A local native HyperFrames export produced 48 H.264 frames at 1280 x 720 and 24 fps. A frame montage was reviewed at `C:/Awesome/wander-hand-contact-check/contact.png`. Video is at `C:/Awesome/wander-hand-contact-check/render/result.mp4`.
+- The fixture uses local scene data. Full saved-project acceptance and physical reach validation remain unverified. No provider requests or new dependencies were used. This phase is based on the named-navigation work awaiting review.
+
 ## 2026-12-31: Named 3D action destinations — documentation
 
 - Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.

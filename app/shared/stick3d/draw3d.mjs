@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {worldOf} from './looks.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
+import {contactTargets} from '../worlds/contact.mjs';
 import {layout3d} from './layout.mjs';
 import {buildSet} from './sets/index.mjs';
 import {useLook} from './kit.mjs';
@@ -37,11 +38,20 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   })}:stage;
   const planned=cutoutsFor(townStick({...stick,stage:posedStage}),seconds,time,h,{aspect:w/h,solidFor:town?()=>null:solidFor,figureFps:stage.gateFigureFps}),{layout,solids}=planned;
   const walking=town?routedActors(planned.actors,stage,routes,time):planned.actors;
-  const cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ,time,walking):planned.cutouts,actors=town?walking.map(a=>{
+  let cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ,time,walking):planned.cutouts;
+  const actors=town?walking.map(a=>{
     const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ,a.id);
     return {...a,x:a.worldPosition?.[0]??x,z:a.worldPosition?.[1]??z};
   }):walking;
   const framed=stageCamera(stick,actors,seconds,time,w/h,adjust),cam=town?townCamera(town,framed,layout.streetZ,{stage:stick.stage,actors,seconds,time,vehicle:vehicleOf(stick.stage,cutouts)}):framed;
+  if(town){
+    const worldContacts=contactTargets(town,stage,actors,cam.position,layout.streetZ,time);
+    // The same pose supplies the visible hands and the carried world mesh.
+    const posed=Object.keys(worldContacts).length
+      ?cutoutsFor(townStick({...stick,stage:{...posedStage,worldContacts}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
+      :planned;
+    cutouts=townCutouts(town,posed.cutouts,stick.designs,stage,layout.streetZ,time,walking,posed.handPoints,actors,cam.position);
+  }
   const provided=new Map(Object.entries(town?.placement?.resting??{}).map(([id,p])=>[id,[p.x,p.y,layout.streetZ+p.z]]));
   for(const c of cutouts)if(c.worldAnchor)provided.set(c.worldAnchor,c.position);
   const visible=cutouts.filter(c=>!c.worldAnchor);

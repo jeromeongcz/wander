@@ -66,7 +66,7 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
     });
   }
   const figs=live.stands.map(f=>({id:f.id,x:f.x*S,z:layout.streetZ-deep(f.id)}));
-  return {layout,cutouts,things:things.flatMap(t=>t.thing??[]),actors:figs,solids};
+  return {layout,cutouts,things:things.flatMap(t=>t.thing??[]),actors:figs,solids,handPoints:Object.fromEntries(posed.map(f=>[f.id,f.handPoints]))};
 }
 
 /** The most pixels one picture may have, and the sizes it grows in: a slow zoom then redraws a picture a few times, not on every frame. */

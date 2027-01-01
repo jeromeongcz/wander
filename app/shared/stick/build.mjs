@@ -258,6 +258,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   for(const pose of met.poses)if(pose.lying>.6&&!pose.actor.head&&!['talk','smile','sad','fear','angry','surprised','cry','laugh','think','confused','worried','proud'].some(k=>pose.gesture[k]>.65))pose.blink=1;
   for(const pose of met.poses)if(calls.has(pose.actor.id))pose.phone=calls.get(pose.actor.id);
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
+  for(const pose of poses)if(stage.worldContacts?.[pose.actor.id])pose.worldContact=stage.worldContacts[pose.actor.id];
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
   const carried=new Set(),half=new Map();
   placedProps.props=placedProps.props.map((p,i)=>{
@@ -384,8 +385,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // `stands`: everybody in the shot, also whoever is drawn with a vehicle, so a camera can find them.
   if(figures)return {stands:poses.filter(p=>p.actor.id!==over?.id).map(p=>({id:p.actor.id,x:p.x})),figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id||saddles.has(pose.actor.id))return [];
-    const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,...(pose.lying>0&&pose.reach?.joins?{meets:{with:pose.reach.with,at:worldPoint({...pose,x:0},[pose.reach.x,pose.reach.y])}}:{}),...(pose.reach?.joins?{arm:(({neck,shoulder,arm:[u,l]},s)=>({neck:neck*s,shoulder:shoulder*s,length:(u+l)*s}))(pose.body??standard,pose.actor.scale)}:{}),bedside:bedside(pose),busy:busy(pose),grips:!!(pose.grasp&&(pose.eat||pose.holds)),...(pose.seat&&pose.sitting>0?{...(({left,right,p1,p2,hipY,torsoX})=>({hands:{left:left.hand,right:right.hand,leftElbow:left.elbow,rightElbow:right.elbow},joints:{left,right,hip:[torsoX,hipY],feet:[p1,p2],body:pose.body}}))(rigPose(pose)),sitting:pose.sitting}:{}),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
+    const alone={...pose,x:0},rig=rigPose(alone),
+      handPoints={left:worldPoint(alone,rig.left.hand),right:worldPoint(alone,rig.right.hand)},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,handPoints,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,...(pose.lying>0&&pose.reach?.joins?{meets:{with:pose.reach.with,at:worldPoint({...pose,x:0},[pose.reach.x,pose.reach.y])}}:{}),...(pose.reach?.joins?{arm:(({neck,shoulder,arm:[u,l]},s)=>({neck:neck*s,shoulder:shoulder*s,length:(u+l)*s}))(pose.body??standard,pose.actor.scale)}:{}),bedside:bedside(pose),busy:busy(pose),grips:!!(pose.grasp&&(pose.eat||pose.holds)),...(pose.seat&&pose.sitting>0?{...(({left,right,p1,p2,hipY,torsoX})=>({hands:{left:left.hand,right:right.hand,leftElbow:left.elbow,rightElbow:right.elbow},joints:{left,right,hip:[torsoX,hipY],feet:[p1,p2],body:pose.body}}))(rigPose(pose)),sitting:pose.sitting}:{}),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{

@@ -6,6 +6,7 @@ import {stageTransform} from '../worlds/room-layout.mjs';
 import {townStand} from '../worlds/stage-frame.mjs';
 export {townStand};
 import {suppliedInRoom} from '../worlds/provided.mjs';
+import {plateAtHand} from '../worlds/contact.mjs';
 import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
@@ -48,7 +49,7 @@ export function townStick(stick){
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
 /** The shot's cut-outs, standing in the town. */
-export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[]){
+export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6]){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
@@ -76,11 +77,13 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[])
       const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
       const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
       if(actor){
-        const feet=actor.worldPosition?[actor.worldPosition[0],0,actor.worldPosition[1]]:townStand(town,[actor.x,0,actor.z],streetZ,actor.id);
-        const hand=[feet[0]+Math.sign(home[0]-feet[0])*.3,1.15,feet[2]-.1];
-        const lift=pick?ease((time-pick.start)/pick.duration):1;
-        position=mix(home,hand,lift);
-        if(put&&dest)position=mix(position,end,ease((time-put.start)/put.duration));
+        const placedActor=worldActors.find(q=>q.id===who),hand=hands[who]?.right,
+          carried=placedActor&&plateAtHand(hand,placedActor,camera);
+        const pickP=pick?clamp((time-pick.start)/pick.duration,0,1):1;
+        // The plate stays on its surface until contact, then follows the hand.
+        const lift=ease((pickP-.46)/.10);
+        position=carried?mix(home,carried,lift):home;
+        if(put&&dest)position=mix(position,end,ease(((time-put.start)/put.duration-.46)/.12));
       }else position=landed?end:home;
     }
     return {...c,...(a?.providedId?{worldAnchor:a.providedId}:{}),position};

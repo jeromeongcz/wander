@@ -118,6 +118,21 @@ export function rigPose(asked){
   const hand=target.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],call.k));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],call.k));
  }
+ // A world contact is projected into this figure's picture plane. Keep both
+ // arm segments at their authored lengths while reaching toward it.
+ for(const side of ['left','right']){
+  const contact=poseState.worldContact?.[side];
+  if(!contact?.weight)continue;
+  const arm=side==='left'?left:right,raw=bodyPoint(poseState,[poseState.x+contact.point[0],contact.point[1]]),
+    S=arm.shoulder,dx=raw[0]-S[0],dy=raw[1]-S[1],d=Math.hypot(dx,dy)||1,
+    reach=Math.min(d,B.arm[0]+B.arm[1]-.003),to=[S[0]+dx/d*reach,S[1]+dy/d*reach],
+    bend=side==='left'?-1:1,elbow=kneeFor(S,to,...B.arm,bend);
+  const angle=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]),
+    turn=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*contact.weight,
+    upper=turn(angle(S,arm.elbow),angle(S,elbow)),lower=turn(angle(arm.elbow,arm.hand),angle(elbow,to));
+  arm.elbow=[S[0]+Math.sin(upper)*B.arm[0],S[1]-Math.cos(upper)*B.arm[0]];
+  arm.hand=[arm.elbow[0]+Math.sin(lower)*B.arm[1],arm.elbow[1]-Math.cos(lower)*B.arm[1]];
+ }
  // Whatever else moved the hand since, such as a hat on its way to the head, took the thing along.
  for(const [id,arm,was] of led||[])if(got.placed[id])got.placed[id].at=got.placed[id].at.map((v,i)=>v+arm.hand[i]-was[i]);
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
