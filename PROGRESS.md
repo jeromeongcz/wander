@@ -1,3 +1,8 @@
+## 2027-01-02: Autopilot recovery and manual render regression
+
+- Added a focused interrupted-run test: a temporary music failure stops the run after voice recording, Continue retries music without rerecording audio, and neither run starts rendering. The separate export-only action starts one render.
+- The focused recovery test passed locally. This is a stubbed production flow; it does not prove process-restart recovery, a live provider, a multi-scene project, or a native video export.
+
 ## 2027-01-02: Identity revision impact preview
 
 - Targeted AI visual identity refinement now shows the number of planned shots using the selected character or object ID. Project style refinement counts all planned shots. This is a review aid before dispatch, without touching approvals or saved media.
