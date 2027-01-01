@@ -2,3 +2,4 @@ export type StoryPlan={shape:string;question:string;people:{name:string;wants:st
 export const storyShapes:string[];
 export function planProblems(plan:StoryPlan,scenes?:number):string[];
 export function readerConcerns(plan:StoryPlan):string[];
+export function viewerImproved(before:{bored:string}[],after:{bored:string}[],scenes:number):boolean;
