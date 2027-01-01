@@ -9,7 +9,7 @@ export function planProblems(plan,scenes=plan?.scenes?.length??0){
   if(plan.scenes.some((s,i)=>s.scene!==i+1))out.push('Number the scenes consecutively starting at 1.');
   if(!secrets.length&&!quiet)out.push('Nothing is held back from the viewer.');
   for(const s of secrets){
-    const name=`��${s.question}��`;
+    const name=`“${s.question}”`;
     if(!(Number.isInteger(s.asked)&&Number.isInteger(s.answered)&&s.asked>=1&&s.answered<=count&&s.answered>s.asked)){out.push(`${name} is not asked before it is answered.`);continue;}
     if(count>=4&&s.answered-s.asked<2)out.push(`${name} is answered in scene ${s.answered}, right after it is asked in scene ${s.asked}. Leave it open longer.`);
     const valid=(s.clues??[]).filter(c=>Number.isInteger(c.scene)&&c.scene>=1&&c.scene<s.answered&&c.what?.trim());
