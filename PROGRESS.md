@@ -6048,3 +6048,10 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Create with AI now runs Video Fix after Check video and before approval. It applies local corrections, asks the configured AI to repair remaining blocking shots, and rechecks the result. Failed AI repairs can be retried with different staging instructions, up to three rounds and eight targeted requests within the agreed budget.
 - Unresolved blockers still prevent export. Export-only remains read-only and never asks AI. The progress display shows Video Fix as a separate step.
 - Targeted autopilot tests and TypeScript checks passed. A local two-second native 3D MP4 matched preview samples within 0.65% of pixels. Live provider repair and the V3 project export remain unverified. No paid requests were made.
+
+## 2026-12-31: Video Production character references
+
+- Added Character References in Video Production. Each character can use a scene character, a saved library design or a ready-made look. Choices are copied into the video and can be refreshed or restored without changing the scene references.
+- Preview, video checks and full-video export use the video selections. Changing a look requires composition review again. Uploaded clips retain their recorded appearance.
+- Focused character-reference and town-story tests passed, along with TypeScript and whitespace checks. A local native HyperFrames fixture exported an eight-second H.264 video at 1280 × 720, 24 fps, with 192 frames. A frame showing the changed look was reviewed at `C:/Awesome/wander-video-character-check-20261231/render/result.mp4`.
+- The browser controls and a full saved-project export through the UI still need interactive verification. No provider requests or new dependencies were used.

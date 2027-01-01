@@ -34,6 +34,9 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
   const seqCompose=idRoute('projects','/sequences/composition').exec(p);
   if(method==='GET'&&seqCompose)return reply(res,200,sequences.composition(seqCompose[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
   if(method==='POST'&&seqCompose)return reply(res,200,sequences.saveComposition(seqCompose[1],await jsonBody(req,160_000)));
+  const videoCharacters=idRoute('projects','/sequences/video-characters').exec(p);
+  if(method==='GET'&&videoCharacters)return reply(res,200,sequences.videoCharacters.read(videoCharacters[1]));
+  if(method==='POST'&&videoCharacters)return reply(res,200,sequences.videoCharacters.save(videoCharacters[1],await jsonBody(req,4_000)));
   const autoRoute=idRoute('projects','/autopilot(/cancel|/pause|/recreate|/made)?').exec(p);
   if(autoRoute?.[2]==='/made'&&method==='GET')return reply(res,200,autopilot.made(autoRoute[1]));
   if(autoRoute&&method==='GET'&&(!autoRoute[2]||autoRoute[2]==='/recreate'))return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));

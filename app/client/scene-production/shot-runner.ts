@@ -85,7 +85,7 @@ export async function checkVideo({base,format,fps,sheet,signs,shotIds,step,looks
     const own=sheet.shots.filter(q=>q.sceneId===sceneId&&wanted.has(q.id));if(!own.length)continue;
     const label=(id:string)=>`Scene ${i+1} · Shot ${sheet.shots.filter(q=>q.sceneId===sceneId).findIndex(q=>q.id===id)+1}`;
     step(label(own[0]!.id),done,wanted.size);await pause();
-    let data:Preview|null=null,failed='';try{data=await request<Preview>(base+'/preview',{sceneId,fps,visualOnly:true});}catch(e){failed=message(e,'This scene could not be played.');}
+    let data:Preview|null=null,failed='';try{data=await request<Preview>(base+'/preview',{sceneId,fps,visualOnly:true,videoLooks:true});}catch(e){failed=message(e,'This scene could not be played.');}
     for(const q of own){
       step(label(q.id),done,wanted.size);await pause();
       const shot=data?.shots.find(x=>x.id===q.id) as DrawnShot|undefined,found:Finding[]=[];let framing:VideoFinding[]=[];
