@@ -88,10 +88,10 @@ export function screenplayRewriteProblems(before,after,plan,affected=[]){
       ...(s.answered===number?[s.truth]:[]),
       ...(s.clues??[]).filter(c=>c.scene===number).map(c=>c.what)
     ]).map(normalize).filter(Boolean);
-    const oldWords=normalize(JSON.stringify([old.beat,old.narration,old.dialogue]));
-    const nextWords=normalize(JSON.stringify([next.beat,next.narration,next.dialogue]));
+    const oldWords=normalize(JSON.stringify([old.narration,old.dialogue]));
+    const nextWords=normalize(JSON.stringify([next.narration,next.dialogue]));
     for(const anchor of anchors)if(oldWords.includes(anchor)&&!nextWords.includes(anchor))
-      problems.push('Scene '+number+' removed a planned clue or answer: '+anchor+'.');
+      problems.push('Scene '+number+' removed a spoken clue or answer: '+anchor+'.');
   }
   return problems;
 }
