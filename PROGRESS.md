@@ -1,3 +1,8 @@
+## 2027-01-02: Environment revision impact
+
+- The visual identity impact preview now resolves the saved environment ID for each scene and counts its shots. Refining a location no longer reports zero affected shots merely because it is neither a character nor a prop.
+- Seven focused continuity tests and TypeScript passed. This reports impact before AI dispatch; saved media invalidation continues to rely on existing shot and composition fingerprints and has not been verified with a live location refinement.
+
 ## 2027-01-02: Explicit scene knowledge record
 
 - New story outlines ask which named character learns which fact in each scene and from what event or line. The derived ledger resolves names to saved character identity IDs after the script exists and accumulates only explicit learned facts.
