@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planProblems,readerConcerns,knowledgeLedger,viewerImproved} from '../app/shared/story-plan.mjs';
-import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
+import {readerPrompt,writeStoryPlan,planRule} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 
@@ -109,5 +109,6 @@ test('viewer and character knowledge accumulate without leaking a future reveal'
   assert.deepEqual(ledger[1].characters[0].knows,[{fact:'The receipt is forged.',source:'She reads the stamp.',scene:2}]);
   assert.equal(ledger[8].viewer.answers[0].question,'Where does he go?');
   assert.equal(ledger[0].characters[0].knows.length,0);
+  assert.match(planRule(plan),/must not act on a newly learned fact before the planned scene/);
   assert.match(planProblems({...plan,scenes:[{...plan.scenes[0],knowledge:[{person:'Stranger',learns:'A fact',source:'A letter'}]},...plan.scenes.slice(1)]}).join(' '),/unregistered person/);
 });
