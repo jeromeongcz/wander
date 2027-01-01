@@ -196,6 +196,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(!out.ok)throw new Stop('The story could not be written: '+out.detail);
     }
     if(read(ctx.id).approved)return;
+    const written=read(ctx.id).draft,viewer=written.stagedPlanning?.storyPlan;
+    if(viewer&&viewer.reader?.length!==written.scenes.length)throw new Stop('The first-viewer screenplay review did not finish. Check the provider limit and regenerate the script in Creative Studio before continuing.');
     for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
     fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
     note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
