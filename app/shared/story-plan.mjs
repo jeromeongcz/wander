@@ -23,6 +23,11 @@ export function planProblems(plan,scenes=plan?.scenes?.length??0){
     const first=Math.min(...secrets.map(s=>s.answered));
     if(first<=Math.floor(count*.4))out.push(`The first answer comes in scene ${first} of ${count}, before the viewer has had time to suspect anything.`);
   }
+  const people=new Set((plan.people??[]).map(p=>p.name));
+  for(const scene of plan.scenes??[])for(const item of scene.knowledge??[]){
+    if(!people.has(item.person))out.push(`Scene ${scene.scene} gives knowledge to an unregistered person: ${item.person}.`);
+    if(!item.learns?.trim()||!item.source?.trim())out.push(`Scene ${scene.scene}: ${item.person} needs a fact and a visible source for what they learned.`);
+  }
   const tension=(plan.scenes??[]).map(s=>s.tension);
   if(!quiet&&tension.length>=4&&Math.max(...tension.slice(Math.floor(tension.length*.55)))<Math.max(...tension))out.push('The tension peaks too early.');
   return out;
@@ -41,4 +46,23 @@ export function readerConcerns(plan){
 /** A rewrite is kept only after every scene was read and fewer scenes lost attention. */
 export function viewerImproved(before,after,scenes){
   return after.length===scenes&&after.filter(r=>r.bored?.trim()).length<before.filter(r=>r.bored?.trim()).length;
+}
+
+/** Explicit story knowledge, grounded in the outline rather than inferred from narration. */
+export function knowledgeLedger(plan,characters=[]){
+  const ids=new Map(characters.map(c=>[c.name,c.id]));
+  const known=new Map((plan?.people??[]).map(p=>[p.name,[]]));
+  return (plan?.scenes??[]).map(scene=>{
+    for(const item of scene.knowledge??[]){
+      if(!known.has(item.person)||!item.learns?.trim()||!item.source?.trim())continue;
+      const facts=known.get(item.person);
+      if(!facts.some(f=>f.fact===item.learns))facts.push({fact:item.learns,source:item.source,scene:scene.scene});
+    }
+    const secrets=plan.secrets??[];
+    const viewer={questions:secrets.filter(s=>s.asked<=scene.scene&&s.answered>scene.scene).map(s=>s.question),
+      clues:secrets.flatMap(s=>s.clues.filter(c=>c.scene<=scene.scene).map(c=>({question:s.question,what:c.what,scene:c.scene}))),
+      answers:secrets.filter(s=>s.answered<=scene.scene).map(s=>({question:s.question,truth:s.truth})),
+      suspects:plan.reader?.find(r=>r.scene===scene.scene)?.suspects??null};
+    return {scene:scene.scene,viewer,characters:[...known].map(([name,facts])=>({name,id:ids.get(name)??null,knows:facts.map(f=>({...f}))}))};
+  });
 }
