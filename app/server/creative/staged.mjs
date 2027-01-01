@@ -353,6 +353,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   'Each shot is drawn and animated from its stage: data for a stickman scene. No pictures are generated.',
   ...stageRules(draft),
   townRule(config,true),
+  ...(config.availableTownTargets?.length?['For a walk or run to a specific named door or place, set worldTarget to its exact listed id. For a sit or stand, use a seat id. Walk to the seat before sitting. Keep worldTarget null for other actions. Give walks enough time for the distance. Available targets: '+JSON.stringify(config.availableTownTargets)+'.']:[]),
   'If the story needs a movement that is not listed, define it once in movements (joint angles over time, in radians from an arm hanging straight down: 0 down, 1.57 level toward screen right, negative toward left, 3.14 straight up; for work at a table use upper arms near 0.3 and forearms near 1.4 and -1.4; keep lean and head within 0.3) and use kind custom with its id; otherwise return movements empty.',
   handsRule,
   'Direct it like a film. Choose wide, medium, close or shoulder framing for what the audience needs to see. Establish a new place when useful, go close for a strong feeling, and hold still when the silence matters. Use a slow zoom, pan or track where the feeling builds or someone moves. Give listeners a meaningful reaction when appropriate. Talking hands, nods and cuts to the speaker are added by the app, so do not plan them.',

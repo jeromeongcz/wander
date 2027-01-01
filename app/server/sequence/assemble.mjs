@@ -1,6 +1,9 @@
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
+import {worldRoutes} from '../../shared/worlds/navigation.mjs';
+import {townStand} from '../../shared/worlds/stage-frame.mjs';
+import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
@@ -201,6 +204,13 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
   const placementNames=placementModels(all.models,source.props??[]);
   const placements=placeWorldStages(worldPlaces,placementNames);
+  if(townWorld)for(const [i,shot] of shots.entries()){
+    if(!selected.has(shot.id)||!shot.stage?.actions?.some(a=>a.worldTarget))continue;
+    const here=townShot(shots,i,sceneOf,town);
+    if(!here)fail(shot.title+': choose a 3D world place for its movement targets.');
+    const plan=worldRoutes(townWorld,{...town,...here},shot.stage,layout3d(shot.stage),townStand);
+    if(plan.warnings.length)fail(shot.title+': '+plan.warnings.join(' '));
+  }
   const stickOf=shot=>{
     const here=town&&townShot(shots,shots.indexOf(shot),sceneOf,town,(source.characters??[]).map(c=>({id:c.identity?.id,name:c.name})),all.models);
     const stage=aimed(shot.stage),// Whoever is on a video call is drawn too.

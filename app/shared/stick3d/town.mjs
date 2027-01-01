@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {stageTransform} from '../worlds/room-layout.mjs';
+import {townStand} from '../worlds/stage-frame.mjs';
+export {townStand};
 import {suppliedInRoom} from '../worlds/provided.mjs';
 import {directedFocus} from '../stick/cinematic-direction.mjs';
 
@@ -45,20 +47,6 @@ export function townStick(stick){
   if(have&&(stage.props??[]).some(p=>!have.test(names.get(p.model)??'')&&!suppliedInRoom(names.get(p.model),town.at.room)))stage={...stage,environment:'village',place:undefined,matchView:undefined};
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
-/**
- * Where someone planned at `[x,y,z]` stands. Indoors the stage is drawn in to fit the room, and whoever walks off it
- * goes to the doorway on that side, never into a wall.
- */
-export function townStand(town,position,streetZ,id){
-  const {half,doors,key}=town.at,[x,y,z]=position;
-  if(id&&id===town.sink)return [AT_SINK[0],y,streetZ+AT_SINK[1]];
-  if(!half)return position;
-  // While the sink is mended everybody else keeps to the other side of it.
-  const wide=town.sink?Math.min(x*.75,-.5):x>0?x:x*.75,near=[clamp(wide,-half,half),y,streetZ+clamp((z-streetZ)*.45,-.85,0)],door=doors?.[wide>0?1:0],beyond=Math.abs(wide)-half*.8;
-  if(!door||beyond<=0)return near;
-  // Never nearer the camera than where they were, or they would stand in its way.
-  return mix([Math.sign(wide)*half*.8,y,near[2]],[door[0],y,Math.min(near[2],streetZ+door[1])],clamp(beyond/(half*.7),0,1));
-}
 /** The shot's cut-outs, standing in the town. */
 export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[]){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
@@ -76,6 +64,11 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[])
       const k=ease((time-put.start)/put.duration);
       position=mix(position,[dest.x,dest.y,streetZ+dest.z],k);
     }
+    const walker=actors.find(a=>a.id===(c.of??c.id.split(':')[0])&&a.worldPosition);
+    if(walker){
+      const [x,,z]=townStand(town,[walker.x,0,walker.z],streetZ,walker.id);
+      position=[position[0]+walker.worldPosition[0]-x,position[1],position[2]+walker.worldPosition[1]-z];
+    }
     // A supplied plate is real world geometry. Follow the hand in world
     // coordinates, including the reach and the return to its destination.
     if(a?.providedId){
@@ -83,7 +76,7 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[])
       const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
       const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
       if(actor){
-        const feet=townStand(town,[actor.x,0,actor.z],streetZ,actor.id);
+        const feet=actor.worldPosition?[actor.worldPosition[0],0,actor.worldPosition[1]]:townStand(town,[actor.x,0,actor.z],streetZ,actor.id);
         const hand=[feet[0]+Math.sign(home[0]-feet[0])*.3,1.15,feet[2]-.1];
         const lift=pick?ease((time-pick.start)/pick.duration):1;
         position=mix(home,hand,lift);

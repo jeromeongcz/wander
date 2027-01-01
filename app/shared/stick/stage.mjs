@@ -46,7 +46,7 @@ export const stageSchema=object({
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
-    targetAnchor:optional(string),distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
+    worldTarget:optional(string),targetAnchor:optional(string),distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
   props:array(object({model:string,instance:optional(string),anchor:optional(string),x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),reader:optional(string),side:optional(choice(phoneSides)),caller:optional(string),depth:optional(number)})),
   objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,view:optional(choice(objectViews)),riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
@@ -144,6 +144,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     // Work with the hands can also be done on a part of the drawn place, so a thing that is not here is no reason to lose the scene.
     else if(workKinds.includes(a.kind)){if(!actionProp(a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
     else if(handKinds.includes(a.kind)&&!actionProp(a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
+    if(a.worldTarget!==undefined&&(!['walk','run','sit','stand'].includes(a.kind)||!/^[\w:/%.-]{1,160}$/.test(a.worldTarget)))fail('Invalid world movement target.');
     if(a.targetAnchor!==undefined&&(a.kind!=='putdown'||!/^[\w:/.-]{1,160}$/.test(a.targetAnchor)))fail('Invalid placement destination.');
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}

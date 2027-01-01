@@ -22,7 +22,7 @@ import {isBook} from '../../shared/stick/treatment.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;targetAnchor?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;targetAnchor?:string;worldTarget?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
 export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;instance?:string;anchor?:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -72,7 +72,13 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     <div>{options.map(option=><button type="button" key={option} aria-pressed={value===option} disabled={busy} onClick={()=>set(option)}>{text(option)}</button>)}</div></div>;
   const number=(label:string,value:number|undefined,set:(value:number)=>void,step=.25)=><label>{label}<input type="number" step={step} value={value??0} disabled={busy} onChange={e=>set(Number(e.target.value))}/></label>;
   const actor=(at:number,x:number)=>setStage({...stage,actors:shown.map((a,i)=>({...stage.actors[i]!,x:i===at?x:a.x,fixed:true}))});
-  const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>i===at?{...a,...change}:a)});
+  const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>{
+    if(i!==at)return a;
+    const next={...a,...change};
+    if(change.kind&&!['walk','run','sit','stand'].includes(change.kind))delete next.worldTarget;
+    if(change.kind&&change.kind!=='putdown')delete next.targetAnchor;
+    return next;
+  })});
   return <section className="stick-stage-editor" aria-label="Shot staging">
     {missing.length>0&&<p role="status" className="message">Not drawn in this shot, because there is no design for it: {missing.join(', ')}. Regenerate the scenes, or design it in References.</p>}
     <section className="stage-card">
@@ -140,6 +146,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     <StickInsertsEditor inserts={(stage.inserts??[]) as never} seconds={shot.seconds} busy={busy} models={(sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]} review={shot.insertReview} onChange={inserts=>setStage({...stage,inserts:inserts as never})}/>
     <section className="stage-card">
       <h4><Zap size={16} aria-hidden="true"/>Actions</h4>
+      {(sheet?.navigationWarnings?.[shot.id]??[]).map(w=><p key={w} className="warn-text" role="status">{w}</p>)}
       {stage.actions.map((a,i)=><details className="stage-fold stage-action" key={i} open={openActions}>
         <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
@@ -147,7 +154,11 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
           {select('Action',a.kind,kindsOf(a.subject),kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:takes(kind)[0]}:{}),...(ofPlace(a.object)&&!thingActions.includes(kind)?{object:undefined}:{}),...(kind==='look'?{at:a.at??others(a.subject)[0]}:partnered.includes(kind)?{with:a.with??others(a.subject)[0]}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
-          {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
+          {sheet?.townTargets&&['walk','run','sit','stand'].includes(a.kind)&&select('World target',a.worldTarget??'',
+            ['',...sheet.townTargets.filter(t=>['sit','stand'].includes(a.kind)?t.kind==='seat':true).map(t=>t.id)],
+            worldTarget=>action(i,{worldTarget:worldTarget||undefined,...(['walk','run'].includes(a.kind)?{targetX:a.targetX??1}:{})}),
+            id=>sheet.townTargets?.find(t=>t.id===id)?.label??'Free staging')}
+          {travels.includes(a.kind)&&!a.worldTarget&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
           {a.kind==='look'&&select('Looks at',a.at??'',others(a.subject),at=>action(i,{at}),name)}
           {partnered.includes(a.kind)&&select(a.kind==='give'?'Gives it to':'With',a.with??'',others(a.subject),other=>action(i,{with:other}),name)}
           {(handKinds.includes(a.kind)||a.kind==='give'&&takes('give').length>0)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)||a.kind==='give'?['']:[]),...takes(a.kind)],object=>action(i,{object:object||undefined,onto:undefined,spot:undefined}),id=>id?thingName(id):workKinds.includes(a.kind)?'Part of the place':'Choose a thing')}

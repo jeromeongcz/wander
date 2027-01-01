@@ -1,6 +1,9 @@
 /** One frame of a 3D-world shot: the set from the shot's environment, time and look, the camera, weather, props, and each character as a cut-out in the shot's character style. */
 import * as THREE from 'three';
 import {worldOf} from './looks.mjs';
+import {builtInWorlds} from '../worlds/world.mjs';
+import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
+import {layout3d} from './layout.mjs';
 import {buildSet} from './sets/index.mjs';
 import {useLook} from './kit.mjs';
 import {applyLook} from './look-apply.mjs';
@@ -20,8 +23,24 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const world=worldOf(stick.world3d);
   if(!world)throw new Error('drawWorld needs a 3D world.');
   const cinema=stick.style===cinema3d,look=cinema?cinemaWorld(world):world;
-  const {stage,town}=stick,planned=cutoutsFor(townStick(stick),seconds,time,h,{aspect:w/h,solidFor:town?()=>null:solidFor,figureFps:stage.gateFigureFps}),{layout,solids}=planned;
-  const cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ,time,planned.actors):planned.cutouts,actors=town?planned.actors.map(a=>{const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ,a.id);return {...a,x,z};}):planned.actors;
+  const {stage,town}=stick;
+  const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
+  const routes=town?worldRoutes(townWorld,town,stage,layout3d(stage),townStand):{routes:{}};
+  // Give the flat pose renderer a horizontal step even for a depth-only route.
+  // The world route supplies the actual position in both preview and export.
+  const posedStage=Object.keys(routes.routes).length?{...stage,actions:stage.actions.map((a,i)=>{
+    const route=routes.routes[i];
+    if(!route?.points)return a;
+    const start=route.points[0],end=route.points.at(-1),actor=stage.actors.find(q=>q.id===a.subject);
+    const dir=Math.sign(end[0]-start[0])||1;
+    return {...a,targetX:Math.max(-12,Math.min(12,(actor?.x??0)+dir*Math.max(1,a.duration*1.8)))};
+  })}:stage;
+  const planned=cutoutsFor(townStick({...stick,stage:posedStage}),seconds,time,h,{aspect:w/h,solidFor:town?()=>null:solidFor,figureFps:stage.gateFigureFps}),{layout,solids}=planned;
+  const walking=town?routedActors(planned.actors,stage,routes,time):planned.actors;
+  const cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ,time,walking):planned.cutouts,actors=town?walking.map(a=>{
+    const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ,a.id);
+    return {...a,x:a.worldPosition?.[0]??x,z:a.worldPosition?.[1]??z};
+  }):walking;
   const framed=stageCamera(stick,actors,seconds,time,w/h,adjust),cam=town?townCamera(town,framed,layout.streetZ,{stage:stick.stage,actors,seconds,time,vehicle:vehicleOf(stick.stage,cutouts)}):framed;
   const provided=new Map(Object.entries(town?.placement?.resting??{}).map(([id,p])=>[id,[p.x,p.y,layout.streetZ+p.z]]));
   for(const c of cutouts)if(c.worldAnchor)provided.set(c.worldAnchor,c.position);

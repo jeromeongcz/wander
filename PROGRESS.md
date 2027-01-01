@@ -6099,3 +6099,12 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The resolver checks slot conflicts and invalid locations, preserves named instances across shots, and carries the final position of supplied plates into later shots. Existing kitchen plates move as world geometry during pickup and put-down.
 - This phase covers slot-based placement. General mesh collision, arbitrary fixed furniture manipulation, outdoor stall surfaces, and precise hand reach or path planning remain open. World-provided plates are the only movable supplied meshes in this phase.
 - TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.
+
+## 2027-01-01: Named world navigation — phase 1
+
+- Added named targets for house doors, existing seats and public places. Ordinary houses have front-door targets and require an assigned interior before entering.
+- Scene and Shot Planning can select a world target for walking, running, sitting or standing. The shot planner receives relevant target IDs and labels. The app resolves routes against the world walk map and rejects missing, blocked or overly fast routes before preview/export.
+- Preview and native export use the same route positions. Existing untargeted staging remains available. Sitting requires a reachable approach near the selected seat.
+- TypeScript and 20 focused navigation, placement, reference and 3D staging tests passed. The broader affected test run initially found a missing existing coverage-table entry for memory; it was added and the focused staging tests passed afterward.
+- Native HyperFrames exported 72 H.264 frames at 1280 × 720 and 24 fps. Sample frames were reviewed at C:/Awesome/wander-navigation-check-20270101/frames.png. Video is C:/Awesome/wander-navigation-check-20270101/render/result.mp4. No provider requests were made.
+- Remaining phases include precise hand contact, door and furniture manipulation, full object collision, outdoor surfaces, fixed world picture links, and a full saved-project acceptance run. Character-to-character avoidance and animated door opening are also pending. No live saved-project browser check was performed.

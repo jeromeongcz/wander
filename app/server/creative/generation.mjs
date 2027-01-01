@@ -1,5 +1,6 @@
 import {worldById} from '../worlds/library.mjs';
 import {placesIn} from '../../shared/worlds/spots.mjs';
+import {navigationTargets} from '../../shared/worlds/navigation.mjs';
 import {worldReferences} from '../../shared/worlds/provided.mjs';
 import {planProblems} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
@@ -154,8 +155,15 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     assertFree(id);
     const continuity=seriesContext(p);
-    const world=c.config.town&&worldById(store,c.config.town);
-    const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label)}:c.config;
+    const world=(c.config.town==='built-in-isidro'&&c.draft?.projectTown)||(c.config.town&&worldById(store,c.config.town));
+    const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label),
+      ...(stage==='scene-shots'?{availableTownTargets:navigationTargets(world,placesIn(world)).filter(t=>{
+        if(t.kind==='place')return true;
+        const house=world.items.find(i=>i.id&&t.id.startsWith(i.id+'/'));
+        const home=c.draft?.households?.find(h=>h.name===stageScene?.home?.family);
+        const words=JSON.stringify([stageScene?.title,stageScene?.beat,stageScene?.environment,stageScene?.narration,stageScene?.dialogue]).toLowerCase();
+        return house&&(house.id===home?.houseId||[house.address,house.label].some(n=>n&&words.includes(n.toLowerCase())));
+      }).map(({id,label,kind})=>({id,label,kind}))}:{})}:c.config;
     const work=design&&designWork(c.draft,design,{style:visual.renderingStyle,format:p.format,language:c.config.language});
     const prompt=work?work.prompt:stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,promptConfig):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // The reason the answer before this one was refused, so the AI does not make the same mistake. Not part of the saved request: a retry still matches it.
