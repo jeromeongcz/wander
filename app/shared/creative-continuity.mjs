@@ -32,3 +32,12 @@ export function continuityLedger(draft){
   }
   return {shots,problems,transitions};
 }
+
+/** Direct scene changes and later shots that reuse one of its explicit prop instances. */
+export function sceneRevisionImpact(draft,sceneId){
+  const shots=continuityLedger(draft).shots,direct=shots.filter(s=>s.sceneId===sceneId);
+  const ids=new Set(direct.flatMap(s=>s.instances.map(p=>p.id)));
+  const last=shots.findLastIndex(s=>s.sceneId===sceneId);
+  const review=shots.slice(last+1).filter(s=>s.instances.some(p=>ids.has(p.id)));
+  return {direct:direct.map(s=>s.shotId),review:review.map(s=>s.shotId)};
+}
