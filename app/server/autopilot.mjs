@@ -7,6 +7,7 @@ import {CreativeError} from './creative/providers.mjs';
 import {cardSeconds} from './creative/speech-rebalance.mjs';
 import {factualKinds} from '../shared/creative.ts';
 import {defaultExport} from '../shared/export.ts';
+import {continuityLedger} from '../shared/creative-continuity.mjs';
 import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
 import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
@@ -349,6 +350,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function check(ctx){
     const meant=new Set(kept(ctx.id)),bad=f=>!meant.has(findingKey(f));
+    const continuity=continuityLedger(read(ctx.id).draft);
+    if(continuity.problems.length)throw new Final(continuity.problems[0].text+' Open the named shot in Scene Production.');
     await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
     // Another framing or caption place changes only the scene it is in, and no recording.
     const again=async shotIds=>{const own=new Set(shotIds);result=await inspectShots(ctx,[...new Set(sheetOf(ctx).shots.filter(q=>own.has(q.id)).map(q=>q.sceneId))],result);};
