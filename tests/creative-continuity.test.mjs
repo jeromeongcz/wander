@@ -40,3 +40,16 @@ test('identity impact selects only shots that reference the identity',()=>{
   assert.deepEqual(identityRevisionImpact(draft,'nico'),[{sceneId:'s',shotId:'a'}]);
   assert.deepEqual(identityRevisionImpact(draft,'cup'),[{sceneId:'s',shotId:'b'}]);
 });
+
+test('a carried object keeps its identity and holder history across scenes',()=>{
+  const shot=(id,model,holder,actions=[])=>({id,stage:{props:[{instance:'bag-1',model,holder}],actions}});
+  const film=second=>({scenes:[
+    {production:{id:'arrival',shots:[shot('a','bag','nanay')]}},
+    {production:{id:'home',shots:[second]}}
+  ]});
+  const changed=continuityLedger(film(shot('b','bag','nico')));
+  assert.equal(changed.problems.length,0);
+  assert.deepEqual(changed.transitions.map(x=>[x.fromSceneId,x.sceneId,x.from,x.to,x.explained]),[['arrival','home','nanay','nico',false]]);
+  const wrong=continuityLedger(film(shot('b','bicycle','nico')));
+  assert.match(wrong.problems[0].text,/Keep one object identity across the film/);
+});
