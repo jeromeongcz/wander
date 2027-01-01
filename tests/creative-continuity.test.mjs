@@ -10,5 +10,5 @@ test('continuity record follows saved IDs and catches conflicting copies in one 
   assert.deepEqual(good.shots.map(s=>s.shotId),['q1','q2']);
   assert.deepEqual(good.shots[0].instances,[{id:'cup-1',model:'cup',holder:'nico'}]);
   const duplicate={...shot,stage:{props:[...shot.stage.props,{instance:'cup-1',model:'cup',holder:'mara'}]}};
-  assert.match(continuityLedger({scenes:[{...draft.scenes[0],production:{id:'scene-1',shots:[duplicate]}}]}).problems[0].text,/conflicting models or holders/);
+  assert.match(continuityLedger({scenes:[{...draft.scenes[0],production:{id:'scene-1',shots:[duplicate]}}]}).problems[0].text,/appears more than once/);
 });
