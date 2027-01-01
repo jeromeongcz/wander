@@ -74,3 +74,15 @@ test('environment identity impact includes every shot in that place only',()=>{
   assert.deepEqual(identityRevisionImpact(draft,'home-id'),[{sceneId:'s1',shotId:'a'},{sceneId:'s1',shotId:'b'}]);
   assert.deepEqual(identityRevisionImpact(draft,'market-id'),[{sceneId:'s2',shotId:'c'}]);
 });
+test('unique legacy prop models get a derived identity, while repeated copies need review',()=>{
+  const film=props=>({scenes:[
+    {production:{id:'a',shots:[{id:'first',stage:{props:[{model:'bag',holder:'nanay'}]}}]}},
+    {production:{id:'b',shots:[{id:'second',stage:{props}}]}}
+  ]});
+  const unique=continuityLedger(film([{model:'bag',holder:'nico'}]));
+  assert.equal(unique.transitions.length,1);
+  assert.equal(unique.transitions[0].instance,'inferred:model:bag');
+  assert.equal(unique.untracked.length,0);
+  const copies=continuityLedger(film([{model:'bag',holder:'nico'},{model:'bag',holder:'mara'}]));
+  assert.equal(copies.untracked.length,2);
+});
