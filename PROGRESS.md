@@ -1,3 +1,8 @@
+## 2027-01-01: Story reader concerns shown in review
+
+- Story Plan now opens and reports a first-viewer review that flagged a boring scene or did not cover every scene. These are review signals, not an automatic screenplay repair or an artistic pass.
+- TypeScript and three focused story plan tests passed. A separate older story prompt assertion still fails because its expected wording no longer matches the current prompt. Full browser and native video acceptance remain pending.
+
 ## 2027-01-01: Autopilot manual render boundary, first implementation slice
 
 - Autopilot now stops at Ready to Render by default after preparation, shot checks, Video Fix, and approvals. The Create with AI confirmation explains that the user starts the render later. The separate Render the video action retains export-only recheck and does not repeat creative AI work.
