@@ -1,3 +1,9 @@
+## 2027-01-01: Video character sidebar and reference connection
+
+- Moved Character References below Teaser as an expandable sidebar section. Sidebar headings now share a consistent style.
+- Connected Video Production to the same saved character descriptions, designs and settings used by Scene Production. Choose opens once the scene references are loaded, with a retry on failure.
+- TypeScript and focused reference tests passed. Desktop and mobile browser tests verified distinct character drawings, clickable Choose and restore, including a reference-loading fallback. The live saved project was not changed or tested in the browser.
+
 ## 2027-01-01: Video character picture cards
 
 - Video Production now shows character picture cards across the page. Each card offers Choose, which opens existing scene characters, saved designs and ready-made looks. Restoring the scene look is available in the picker.

@@ -6,13 +6,13 @@ import {chromium} from 'playwright-core';
 
 // Exercise the real card and picker with local reference responses, without a provider or project changes.
 test('video character cards show drawings and choose existing looks',async t=>{
-  const draft={characters:[{name:'Lia',identity:{id:'lia',fields:{}}},{name:'Noel',identity:{id:'noel',fields:{}}}],environments:[],scenes:[],
+  const draft={characters:[{name:'Lia',description:'A young woman',identity:{id:'lia',fields:{Age:'22',Hair:'Long brown hair',Clothing:'Yellow blouse and blue skirt'}}},{name:'Noel',description:'An elderly man',identity:{id:'noel',fields:{Age:'72',Hair:'Short gray hair',Clothing:'Green shirt and dark trousers'}}}],environments:[],scenes:[],
     stickDesigns:{characters:[],models:[],movements:[],effects:[],approved:{}}};
   const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';
       import {VideoCharacterReferences} from './app/client/scene-production/video-character-references.tsx';
       import './app/client/studio.css';import './app/client/scene-production/video-stage.css';
       const draft=${JSON.stringify(draft)};const production={project:{id:'p',format:'16:9'},sheet:{renderingStyle:'Cinematic Cartoon'},setWork:()=>{},setPreview:()=>{},refresh:()=>{},busy:false};
-      createRoot(document.getElementById('root')).render(React.createElement(VideoCharacterReferences,{production,references:{document:{draft}}}));`},
+      createRoot(document.getElementById('root')).render(React.createElement(VideoCharacterReferences,{production,references:location.search?undefined:{document:{draft}}}));`},
     bundle:true,write:false,outfile:'bundle.js',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
   const server=createServer((req,res)=>{const ext=req.url==='/bundle.js'?'js':req.url==='/bundle.css'?'css':null;
     if(ext){res.setHeader('Content-Type',ext==='js'?'text/javascript':'text/css');return res.end(bundle.outputFiles.find(f=>f.path.endsWith('.'+ext)).contents);}
@@ -22,6 +22,7 @@ test('video character cards show drawings and choose existing looks',async t=>{
   for(const width of [1280,390]){
     const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
     let selections={};
+    await page.route('**/api/state?project=p',route=>route.fulfill({json:{creative:{p:{draft}}}}));
     await page.route('**/api/projects/p/sequences/video-characters',async route=>{
       if(route.request().method()==='POST'){
         const body=route.request().postDataJSON();
@@ -29,8 +30,14 @@ test('video character cards show drawings and choose existing looks',async t=>{
       }
       await route.fulfill({json:{version:'v',characters:[{id:'lia',name:'Lia'},{id:'noel',name:'Noel'}],library:[],selections}});
     });
-    await page.goto('http://127.0.0.1:'+server.address().port+'/character-test',{waitUntil:'domcontentloaded',timeout:120000});
+    await page.goto('http://127.0.0.1:'+server.address().port+'/character-test'+(width===390?'?fallback=1':''),{waitUntil:'domcontentloaded',timeout:120000});
+    await page.getByText('Character References',{exact:true}).click();
     const card=page.getByRole('group',{name:'Lia',exact:true});await card.locator('canvas').waitFor();
+    const noel=page.getByRole('group',{name:'Noel',exact:true});
+    const pixels=locator=>locator.locator('canvas').evaluate(c=>c.toDataURL());
+    await page.waitForFunction(()=>[...document.querySelectorAll('.ref-tile canvas')].every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n!==0)));
+    assert.notEqual(await pixels(card),await pixels(noel),'different scene characters must have different drawings');
+    assert.equal(await card.getByRole('button',{name:'Choose for Lia'}).isEnabled(),true);
     assert.equal(await card.getByRole('button').count(),1);
     await card.getByRole('button',{name:'Choose for Lia'}).click();
     const dialog=page.getByRole('dialog',{name:'Choose a look for Lia'});
