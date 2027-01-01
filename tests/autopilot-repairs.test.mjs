@@ -7,7 +7,7 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},manualDefault=false,incompleteReview=false,things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},manualDefault=false,incompleteReview=false,sceneStale=()=>false,things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
@@ -27,7 +27,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
       speechRebalance:(_id,body)=>{if(body.scope==='all')throw Object.assign(new Error('This timing change would break the plan.'),{status:409});if(body.scope==='lengthen')body={...body,targets:[9]};if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x',config};},
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
-      read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
+      read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:sceneStale()?[{id:'s',title:'One',planned:false}]:[]},draft})},
     sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:things.use??'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
@@ -111,6 +111,19 @@ test('Continue retries a failed production step without repeating completed audi
   assert.equal(exported.seen.voices,1);
   assert.equal(exported.seen.music,3);
   assert.equal(exported.seen.renders,1);
+});
+test('a later stale scene plan blocks user-started full render',async t=>{
+  let stale=false;
+  const first=await project(t,{choice:{stopBeforeExport:true},sceneStale:()=>stale});
+  stale=true;
+  const blocked=await first.go({exportOnly:true});
+  assert.equal(blocked.run.state,'stopped');
+  assert.match(blocked.run.detail,/scene plan checked again/);
+  assert.equal(blocked.seen.renders,0);
+  stale=false;
+  const fixed=await first.go({exportOnly:true});
+  assert.equal(fixed.run.state,'completed',fixed.run.detail);
+  assert.equal(fixed.seen.renders,1);
 });
 test('a later prop edit must pass continuity again before the manual render',async t=>{
   const first=await project(t,{choice:{stopBeforeExport:true}});
