@@ -6099,3 +6099,8 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The resolver checks slot conflicts and invalid locations, preserves named instances across shots, and carries the final position of supplied plates into later shots. Existing kitchen plates move as world geometry during pickup and put-down.
 - This phase covers slot-based placement. General mesh collision, arbitrary fixed furniture manipulation, outdoor stall surfaces, and precise hand reach or path planning remain open. World-provided plates are the only movable supplied meshes in this phase.
 - TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.
+## Character asset workspace — 2027-01-01
+
+- Assets → Characters lists full character designs and saved characters on the left. Women, Men, Children & teens, and Older adults group the built-in designs. Hairstyles appear on the right for built-in characters.
+- The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.
+- TypeScript, the focused library tests and a desktop/mobile browser check passed. The browser check covers character selection, hairstyle changes, playback and horizontal overflow. A desktop screenshot was reviewed. No AI requests or new dependencies were used.

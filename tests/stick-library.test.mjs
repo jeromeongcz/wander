@@ -35,6 +35,15 @@ test('effects are saved and used by their kind',()=>{
   library.use(item.id,{projectId:'two',version:1});
   assert.equal(drafts.two.stickDesigns.effects[0].color,'#ff0000');
 });
+
+test('using a saved character replaces earlier appearance presets for that character only',()=>{
+  const {library,drafts}=setup();
+  drafts.two.stickDesigns={looks:{theo:7,other:8},hairs:{theo:9,other:10},heads:{theo:'round',other:'oval'}};
+  const item=library.save({projectId:'one',designId:'mira'});
+  library.use(item.id,{projectId:'two',targetId:'theo',version:1});
+  const d=drafts.two.stickDesigns;
+  assert.deepEqual([d.looks,d.hairs,d.heads],[{other:8},{other:10},{other:'oval'}]);
+});
 test('missing, mismatched and invalid requests are refused',()=>{
   const {library}=setup();
   assert.throws(()=>library.save({projectId:'one',designId:'nobody'}),/not found/);
