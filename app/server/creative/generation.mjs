@@ -424,11 +424,11 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           storyPlan.reader=reader;
           // One bounded rewrite before the draft is saved. Keep the first script if the
           // second fails validation, exceeds the provider budget, or reads no better.
-          const drift=reader.filter(r=>r.bored?.trim());
+          const drift=reader.filter(r=>r.bored?.trim()||r.concern?.trim());
           if(reader.length===draft.scenes.length&&drift.length){
             update('Improving screenplay pacing');
             try{
-              const feedback=drift.slice(0,4).map(r=>({scene:r.scene,reason:r.bored.trim()}));
+              const feedback=drift.slice(0,4).map(r=>({scene:r.scene,reason:[r.bored?.trim(),r.concern?.trim()].filter(Boolean).join(' ')}));
               const rewritePrompt=narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null,storyPlan)+
                 ' Rewrite the screenplay to address this first-viewer pacing feedback. Preserve the story outline, cast, clue order, reveals and intended silences. Return the same narrative schema. Feedback: '+JSON.stringify(feedback);
               if(Buffer.byteLength(rewritePrompt)>28_000)throw error(400,'The screenplay and feedback are too long for a safe rewrite request.');
