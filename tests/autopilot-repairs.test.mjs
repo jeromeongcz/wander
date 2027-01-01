@@ -7,7 +7,7 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},manualDefault=false,things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
@@ -31,8 +31,8 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
     sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:things.use??'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
-  return go(choice);
+  const go=(more={stopBeforeExport:false})=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
+  return go(manualDefault?choice:{stopBeforeExport:false,...choice});
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
 
@@ -83,7 +83,7 @@ test('scene lengths may only add up to a longer video when that is asked for',{t
 });
 test('it stops before the export when asked, and goes on to export the next time',async t=>{
   const first=await project(t,{choice:{stopBeforeExport:true}});
-  assert.equal(first.run.state,'completed',first.run.detail);assert.equal(first.run.exportId,null);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Stopped before the export/);
+  assert.equal(first.run.state,'completed',first.run.detail);assert.equal(first.run.exportId,null);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Ready to render/);
   const next=await first.go({stopBeforeExport:false});
   assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
   assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
@@ -96,14 +96,14 @@ test('a shot whose action is wrong is changed at once, one that is only unclear 
 const table=(low,more={})=>({id:'mesa',name:'Mesa',category:'object',parts:[],seats:[],shapes:[{type:'rect',color:'#a0602f',points:[-1,low,1,low+1],width:.1,glow:false}],...more});
 test('a drawing with a visible fault is drawn again once, and a worse one is not kept',async t=>{
   const good=await project(t,{things:{design:table(2),redraw:table(0)}});assert.equal(good.run.state,'completed',good.run.detail);
-  assert.deepEqual(good.seen.asked.map(b=>b.designIds),[['mesa']]);assert.match(good.seen.asked[0].instruction,/^Fix this: Mesa: It floats/);assert.match(good.said,/Drew “Mesa” again/);assert.deepEqual(good.draft.stickDesigns.models,[table(0)]);
+  assert.deepEqual(good.seen.asked.map(b=>b.designIds),[['mesa']]);assert.match(good.seen.asked[0].instruction,/^Fix this: Mesa: It floats/);assert.match(good.said,/Drew ��Mesa�� again/);assert.deepEqual(good.draft.stickDesigns.models,[table(0)]);
   const stuck=await project(t,{things:{design:table(2),redraw:table(2.5)}});assert.equal(stuck.seen.asked.length,1);await stuck.go({});assert.equal(stuck.seen.asked.length,1,'not asked for again on Continue');
   const huge=table(0,{shapes:[{type:'rect',color:'#a0602f',points:[-30,6,30,40],width:.1,glow:false}]}),worse=await project(t,{things:{design:table(2),redraw:huge}});
   assert.deepEqual(worse.draft.stickDesigns.models,[table(2)]);assert.match(worse.said,/old drawing was kept/);
 });
 test('a yard drawn as a room gets a drawing of its own, once, although it was drawn again before',async t=>{
   const yard=walls=>table(0,{id:'place-y',name:'Bakuran',views:[{id:'v',walls,items:[],floor:[],spots:[],aspect:1,eye:5,people:1,middle:0,ceiling:{color:'#ffffff'},ground:{color:'#999999'}}]}),things=made=>({place:'place-y',use:'place',design:yard([{}]),redraw:made}),stages=()=>({q:{place:'place-y',matchView:{view:'v'}}});
-  const good=await project(t,{things:things(yard([])),stages:stages()});assert.equal(good.seen.asked.length,1,good.said);assert.equal(good.seen.asked[0].instruction,'','not a change of the room');assert.deepEqual(good.draft.stickDesigns.models,[yard([])]);assert.match(good.said,/“Bakuran” is outdoors/);
+  const good=await project(t,{things:things(yard([])),stages:stages()});assert.equal(good.seen.asked.length,1,good.said);assert.equal(good.seen.asked[0].instruction,'','not a change of the room');assert.deepEqual(good.draft.stickDesigns.models,[yard([])]);assert.match(good.said,/��Bakuran�� is outdoors/);
   const still=await project(t,{things:things(yard([{}])),stages:stages()});assert.deepEqual(still.draft.stickDesigns.models,[yard([{}])]);assert.match(still.said,/the old one was kept/);const n=still.seen.asked.length;await still.go({});assert.equal(still.seen.asked.length,n,'not asked for again on Continue');
 });
 test('a bare place is drawn again instead of changing every shot in it, and people inside each other are moved',async t=>{
@@ -137,11 +137,11 @@ test('after captions move, only their scene is checked again, and what was found
 test('nothing is exported while Check video does not pass; what a person keeps is not asked about again',async t=>{
   const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},first=await project(t,{watched:()=>[big]});
   assert.equal(first.run.state,'stopped');assert.equal(first.run.step,'video-fix');assert.equal(first.seen.renders,0);assert.equal(first.seen.asked.length,3,'the AI stops after three attempts');
-  assert.match(first.run.detail,/Not exported: 1 thing needs you. “First”: The pot is bigger than the house. Open Check video in Video Production/);assert.equal(first.store.get('SELECT step FROM projects').step,2,'the project opens where it can be fixed');
+  assert.match(first.run.detail,/Not exported: 1 thing needs you. ��First��: The pot is bigger than the house. Open Check video in Video Production/);assert.equal(first.store.get('SELECT step FROM projects').step,2,'the project opens where it can be fixed');
   // Stopping before the export is no way around it.
   assert.equal((await first.go({stopBeforeExport:true})).run.state,'stopped');
   assert.throws(()=>first.auto.videoCheck.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.videoCheck.keep('nobody',[]),/not found/);
-  first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
+  first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({stopBeforeExport:false});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
 });
 
 test('Video Fix follows Check video and retries a failed AI repair before exporting',async t=>{
@@ -183,3 +183,14 @@ test('what a run saw of a shot goes along with every later question about it, an
   assert.deepEqual(told().slice(0,2),[['check',undefined],['video','check']]);
   seen.page.length=0;await go({});assert.equal(told()[0][1],undefined);
 });
+
+test('preparation stops before rendering by default and the owner can start export later',async t=>{
+  const first=await project(t,{manualDefault:true});
+  assert.equal(first.run.state,'completed',first.run.detail);
+  assert.match(first.run.detail,/Ready to render/);
+  assert.equal(first.seen.renders??0,0);
+  const result=await first.go({exportOnly:true});
+  assert.equal(result.run.state,'completed',result.run.detail);
+  assert.equal(result.seen.renders,1);
+});
+
