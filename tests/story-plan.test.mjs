@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems,readerConcerns,knowledgeLedger,viewerImproved} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,viewerImproved} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan,planRule} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
@@ -58,7 +58,7 @@ test('careful script generation counts each provider call and saved reuse keeps 
     });
     if(schema.properties.scenes?.items?.properties?.suspects){
       const excerpt=JSON.parse(prompt.slice(prompt.indexOf('Scenes: ')+8));
-      return reply({scenes:[{scene:excerpt.length,suspects:'She is going home.',bored:''}]});
+      return reply({scenes:[{scene:excerpt.length,suspects:'She is going home.',bored:'',concern:''}]});
     }
     return fixture.generate(...args);
   };
@@ -98,6 +98,14 @@ test('a screenplay rewrite is kept only after a complete viewer review improves 
   assert.equal(viewerImproved(before,[{bored:''},{bored:''}],2),true);
 });
 
+test('a first-viewer story concern is visible and can drive one bounded improvement',()=>{
+  const before=[{scene:1,suspects:'',bored:'',concern:'The answer appears before a clue.'}];
+  const after=[{scene:1,suspects:'',bored:'',concern:''}];
+  assert.match(readerConcerns({...good,reader:before})[0],/first viewer questions the story/);
+  assert.equal(viewerImproved(before,after,1),true);
+  assert.equal(viewerImproved(before,before,1),false);
+  assert.match(readerPrompt({scenes:[{beat:'',narration:'',dialogue:[]}]},1),/reveal feels unearned/);
+});
 test('viewer and character knowledge accumulate without leaking a future reveal',()=>{
   const plan={...good,people:[{name:'Mira',wants:'Help',hides:'The answer',changes:'Trusts him'}],
     scenes:scenes.map(s=>({...s,knowledge:s.scene===2?[{person:'Mira',learns:'The receipt is forged.',source:'She reads the stamp.'}]:[]}))};
