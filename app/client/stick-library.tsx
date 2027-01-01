@@ -6,6 +6,7 @@ import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from '../shared/saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
+import { CharacterPlatform } from './character-platform.tsx';
 import { portrait, StickPreview, useSavedDrawings, WhenNear, type Choice } from './stick-references.tsx';
 import { cinema3d, storybook, styles } from '../shared/stick/build.mjs';
 import { isBook } from '../shared/stick/treatment.mjs';
@@ -153,6 +154,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const whole=true,heads=false;
   const active=people.looks.find(l=>String(l.n)===selected)??people.looks[0],hair=hairChoice??active?.n;
   const resetCharacter=()=>{setSelected('');setHairChoice(null);setSide('Front');setMotion(idleAction);};
+  const turnCharacter=(view:Side)=>{setSide(view);if(motion.from&&!motion.from.includes(view))setMotion(idleAction);};
   const selectLook=(look:Choice)=>{setSelected(String(look.n));setHairChoice(null);setSide('Front');setDone('');setError('');};
   const useLook=()=>{
     if(!active)return;
@@ -168,6 +170,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const studio=()=>active&&<div className="character-studio">
     <aside className="character-studio-library" aria-label="Character library">
       <h3>Character library</h3>
+      <label className="character-studio-style">Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-groups" role="group" aria-label="Character categories">{groups.map(g=><button type="button" key={g.title} aria-pressed={g===people} onClick={()=>{setGroup(g.title);resetCharacter();}}>{g.title}</button>)}</div>
       <div className="character-studio-list" role="group" aria-label="Characters">{people.looks.map(look=><button type="button" key={look.n} className="character-studio-card" aria-label={look.name} aria-pressed={look===active} onClick={()=>selectLook(look)}>
         {characterPicture(look,{width:140})}<span>{look.name}</span>
@@ -175,7 +178,9 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </aside>
     <section className="character-studio-center" aria-label="Character preview">
       <div className="character-studio-stage"><span className="character-studio-caption">{active.name} · {artStyle}</span>
-        {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+        <CharacterPlatform key={active.n} side={side} onView={turnCharacter}>
+          {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+        </CharacterPlatform>
       </div>
       <div className="character-studio-transport">
         <div className="character-studio-play"><button type="button" aria-label={playing?'Pause preview':'Play preview'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={18}/>:<Play size={18}/>}</button><span>{playing?'Playing':'Paused'}</span>
@@ -185,7 +190,6 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </section>
     <aside className="character-studio-appearance" aria-label="Appearance">
       <h3>Appearance</h3>
-      <label>Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-views"><strong>View</strong><div role="group" aria-label="Character view">{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!!motion.from&&!motion.from.includes(s)} onClick={()=>setSide(s)}>{s}</button>)}</div></div>
       {active.saved?<p className="muted">This saved character keeps its own appearance.</p>:<div className="character-studio-hair"><strong>Hairstyles</strong><div role="group" aria-label="Hairstyles">{hairsFor(active.n).map(h=><button type="button" key={h.n} title={h.name} aria-pressed={h.n===hair} onClick={()=>setHairChoice(h.n)}>
         <Person n={active.n} hair={h.n} sheet={people.sheet} framing="close" label={h.name} width={140} style={artStyle}/><span>{h.name}</span>
