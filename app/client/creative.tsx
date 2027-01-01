@@ -193,7 +193,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const openSpeechTiming=(scene:number,shot?:string)=>{setSelected(scene);setChange('');setTimingFocus(x=>({scene,shot,n:(x?.n??0)+1}));setTab('timing');};
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
-  const [directorRequest,setDirectorRequest]=useState<{sceneId:string;shotId?:string;change:string}|null>(()=>{
+  const [directorRequest,setDirectorRequest]=useState<{sceneId:string;shotId?:string;narration?:boolean;change:string}|null>(()=>{
     try{const raw=JSON.parse(localStorage.getItem('wanderer.autopilot.feedback.'+project.id)??'null');return typeof raw?.sceneId==='string'&&typeof raw?.change==='string'?raw:null;}catch{return null;}
   });
 
@@ -262,7 +262,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [navNotice,setNavNotice]=useState('');
   const setTab=(next:Tab)=>{const reason=navigationBlock(next);if(reason){setNavNotice(reason);return;}setNavNotice('');setRememberedTab(next);};
   useEffect(()=>{
-    if(!directorRequest||directorRequest.shotId||!draft||locked||scriptLocked)return;
+    if(!directorRequest||(directorRequest.shotId||directorRequest.narration)||!draft||locked||scriptLocked)return;
     const index=draft.scenes.findIndex(scene=>scene.production?.id===directorRequest.sceneId);
     if(index>=0){setSelected(index);setChange(directorRequest.change);setRefineOpen(true);setRememberedTab('scenes');}
     try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{/* The edit can still proceed. */}
@@ -474,12 +474,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       ()=>void send('generate','Starting targeted refinement',{version:seenVersion,target},false));
   }
   useEffect(()=>{
-    if(!directorRequest?.shotId||!draft||locked||scriptLocked||genDisabled)return;
-    const shotRoute=routes.overrides.shot??routes.default;if(!shotRoute||limits.includes(shotRoute.provider))return;
+    if(!(directorRequest?.shotId||directorRequest?.narration)||!draft||locked||scriptLocked||genDisabled)return;
+    const shotRoute=routes.overrides[directorRequest.narration?'script':'shot']??routes.default;if(!shotRoute||limits.includes(shotRoute.provider))return;
     const index=draft.scenes.findIndex(scene=>scene.production?.id===directorRequest.sceneId);
-    if(index<0||!draft.scenes[index]?.production?.shots.some(shot=>shot.id===directorRequest.shotId)){setError('The selected shot changed. Choose a current shot to fix.');try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{}setDirectorRequest(null);return;}
+    if(index<0||directorRequest.shotId&&!draft.scenes[index]?.production?.shots.some(shot=>shot.id===directorRequest.shotId)||directorRequest.narration&&!draft.scenes[index]?.narration){setError('The selected scene or shot changed. Choose current material to fix.');try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{}setDirectorRequest(null);return;}
     setSelected(index);setRememberedTab('scenes');
-    refineTarget({type:'shot',sceneId:directorRequest.sceneId,shotId:directorRequest.shotId,instruction:directorRequest.change});
+    if(directorRequest.narration)refineTarget({type:'text',sceneId:directorRequest.sceneId,start:0,end:draft.scenes[index]!.narration.length,instruction:directorRequest.change});
+    else refineTarget({type:'shot',sceneId:directorRequest.sceneId,shotId:directorRequest.shotId!,instruction:directorRequest.change});
     try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{/* The confirmation remains open. */}
     setDirectorRequest(null);
   },[directorRequest,draft,locked,scriptLocked,genDisabled,project.id,setRememberedTab]);
