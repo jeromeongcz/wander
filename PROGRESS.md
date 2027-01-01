@@ -6102,6 +6102,7 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 ## Character asset workspace — 2027-01-01
 
 - The Art style selector sits inside Character library above the character categories. It remains limited to the two 3D styles.
+- The character preview has a draggable platform with mouse, touch and keyboard rotation. The existing four authored character views are selected as the platform turns.
 
 - Assets → Characters lists full character designs and saved characters on the left. Women, Men, Children & teens, and Older adults group the built-in designs. Hairstyles appear on the right for built-in characters.
 - The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.

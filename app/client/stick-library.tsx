@@ -6,6 +6,7 @@ import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from '../shared/saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
+import { CharacterPlatform } from './character-platform.tsx';
 import { portrait, StickPreview, useSavedDrawings, WhenNear, type Choice } from './stick-references.tsx';
 import { cinema3d, storybook, styles } from '../shared/stick/build.mjs';
 import { isBook } from '../shared/stick/treatment.mjs';
@@ -153,6 +154,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const whole=true,heads=false;
   const active=people.looks.find(l=>String(l.n)===selected)??people.looks[0],hair=hairChoice??active?.n;
   const resetCharacter=()=>{setSelected('');setHairChoice(null);setSide('Front');setMotion(idleAction);};
+  const turnCharacter=(view:Side)=>{setSide(view);if(motion.from&&!motion.from.includes(view))setMotion(idleAction);};
   const selectLook=(look:Choice)=>{setSelected(String(look.n));setHairChoice(null);setSide('Front');setDone('');setError('');};
   const useLook=()=>{
     if(!active)return;
@@ -176,7 +178,9 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </aside>
     <section className="character-studio-center" aria-label="Character preview">
       <div className="character-studio-stage"><span className="character-studio-caption">{active.name} · {artStyle}</span>
-        {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+        <CharacterPlatform key={active.n} side={side} onView={turnCharacter}>
+          {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+        </CharacterPlatform>
       </div>
       <div className="character-studio-transport">
         <div className="character-studio-play"><button type="button" aria-label={playing?'Pause preview':'Play preview'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={18}/>:<Play size={18}/>}</button><span>{playing?'Playing':'Paused'}</span>

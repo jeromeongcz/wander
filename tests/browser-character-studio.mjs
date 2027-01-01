@@ -9,7 +9,7 @@ test('character assets provide a responsive library, playback and appearance con
   const backend=await app(t),vite=await createServer({configFile:false,server:{host:'127.0.0.1',port:0,proxy:{'/api':backend.url()}}});
   await vite.listen();t.after(()=>vite.close());
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}`);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
   const library=page.getByRole('complementary',{name:'Character library'}),preview=page.getByRole('region',{name:'Character preview'}),appearance=page.getByRole('complementary',{name:'Appearance'});
@@ -24,6 +24,15 @@ test('character assets provide a responsive library, playback and appearance con
   assert.equal(await characters.getByRole('button',{name:'Long hair',exact:true}).count(),0,'hair stays out of the character list');
   await appearance.getByRole('group',{name:'Hairstyles'}).getByRole('button').nth(1).click();
   assert.equal(await characters.getByRole('button',{name:'Woman',exact:true}).getAttribute('aria-pressed'),'true','changing hair keeps the character');
+  const platform=preview.getByRole('button',{name:'Rotate character'}),views=appearance.getByRole('group',{name:'Character view'});
+  const boxAt=await platform.boundingBox();assert.ok(boxAt);
+  await page.mouse.move(boxAt.x+boxAt.width*.35,boxAt.y+boxAt.height*.55);
+  await page.mouse.down();await page.mouse.move(boxAt.x+boxAt.width*.35+112,boxAt.y+boxAt.height*.55,{steps:8});await page.mouse.up();
+  assert.equal(await views.getByRole('button',{name:'Right side'}).getAttribute('aria-pressed'),'true');
+  await platform.focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await views.getByRole('button',{name:'Back'}).getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Home');
+  assert.equal(await views.getByRole('button',{name:'Front'}).getAttribute('aria-pressed'),'true');
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/character-studio-desktop.png'});
   await preview.getByRole('button',{name:'Walk',exact:true}).click();
   assert.equal(await preview.getByRole('button',{name:'Walk',exact:true}).getAttribute('aria-pressed'),'true');
@@ -39,6 +48,12 @@ test('character assets provide a responsive library, playback and appearance con
   await page.getByRole('tab',{name:'Characters',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.character-studio-library select')?.value==='Cinematic Cartoon 3D');
   await page.setViewportSize({width:390,height:844});
+  await platform.scrollIntoViewIfNeeded();const touchBox=await platform.boundingBox();assert.ok(touchBox);
+  const cdp=await page.context().newCDPSession(page),x=touchBox.x+touchBox.width*.25,y=touchBox.y+touchBox.height*.55;
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+112,y}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+  assert.equal(await views.getByRole('button',{name:'Right side'}).getAttribute('aria-pressed'),'true','touch rotates the character');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390),'no horizontal page overflow');
   assert.deepEqual(errors,[]);
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/character-studio-mobile.png',fullPage:true});
