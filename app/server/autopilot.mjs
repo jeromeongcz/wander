@@ -681,7 +681,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   function made(id){
     if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');
     const {draft,staging}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
-    return {scenes:scenes.length,seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length};
+    const continuity=continuityLedger(draft);
+    return {scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
   }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
