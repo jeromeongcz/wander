@@ -767,3 +767,16 @@ test('an identity that is not registered for the scene is still refused',()=>{
  invented.shots[0].states[0].subjectStates=[{identityId:'a-stranger',pose:'Waving'}];
  assert.throws(()=>compileScene(invented,draft,scene,p,config,namespace),/distinct visible registered identities/);
 });
+
+test('a prop change selectively invalidates a later scene plan that reuses its instance',()=>{
+ const shot=(id,instance,holder)=>({id,stage:{props:[{instance,model:'bag',holder}]}});
+ const draft={scenes:[
+   {production:{id:'a',shots:[shot('a1','bag-1','nanay')]}},
+   {production:{id:'b',shots:[shot('b1','bag-1','nanay')]}},
+   {production:{id:'c',shots:[shot('c1','cup-1','nico')]}}
+ ],stagedPlanning:{planned:{a:'a',b:'b',c:'c'},approvedScenes:{a:'a',b:'b',c:'c'}}};
+ const changed=structuredClone(draft);changed.scenes[0].production.shots[0].stage.props[0].holder='nico';
+ const saved=retainStaging(draft,changed);
+ assert.deepEqual(saved.stagedPlanning.planned,{a:'a',c:'c'});
+ assert.deepEqual(saved.stagedPlanning.approvedScenes,{a:'a',c:'c'});
+});
