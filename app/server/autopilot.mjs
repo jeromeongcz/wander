@@ -183,7 +183,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(!c.staging.scriptApproved)c=creative.approveScript(ctx.id,{version:c.version});
     if(c.staging.scenes.some(s=>!s.planned))c=creative.confirmScenePlans(ctx.id,{version:c.version,confirm:true});
     const open=c.staging.scenes.find(s=>!s.planned);
-    if(open)throw new Stop(`The shots of ��${open.title}�� need planning again. Do that in Scene & Shot Planning, then press Continue.`);
+    if(open)throw new Stop(`The shots of “${open.title}” need planning again. Do that in Scene & Shot Planning, then press Continue.`);
     for(const s of c.staging.scenes)if(!s.approved)c=creative.approveScene(ctx.id,{version:c.version,sceneId:s.id});
     creative.approve(ctx.id,{version:c.version,continue:true});
   }
@@ -198,7 +198,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(read(ctx.id).approved)return;
     for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
     fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
-    note(ctx,`��${c.draft.title}�� �� ${c.draft.scenes.length} scenes`);
+    note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
     const quiet=quietScenes(c.draft.scenes);if(quiet.length)note(ctx,`Little is said in ${quiet.length===1?'one scene':quiet.length+' scenes'}, so there will be silence: ${quiet.map(q=>q.title).join(', ')}.`);
   }
   async function characters(ctx){
@@ -253,7 +253,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(step.pick&&!out.ok&&tried.get(key)>1)throw new Stop('Your saved designs could not be looked through: '+out.detail);
     }
     const c=read(ctx.id),left=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).length;
-    if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app��s own drawing is used.`);
+    if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app’s own drawing is used.`);
     edit(ctx,d=>{
       const s=d.stickDesigns;if(!s)return null;
       const approved=Object.fromEntries([...(s.characters??[]),...(s.models??[]),...(s.effects??[])].map(x=>[x.id,designKey(x)]));
@@ -318,7 +318,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function chooseMusic(ctx){
     say(ctx,'Choosing music');const m=await autoMusic.choose(ctx.id);
-    note(ctx,m.kept?`Kept the music already chosen: ${m.name}`:m.own?`No song of yours fits, so the app made its own beat: ${m.mood}${m.filipino?', harana style':''}`:`Music: ${m.name}${m.credit?' �� credit: '+m.credit:''}`);
+    note(ctx,m.kept?`Kept the music already chosen: ${m.name}`:m.own?`No song of yours fits, so the app made its own beat: ${m.mood}${m.filipino?', harana style':''}`:`Music: ${m.name}${m.credit?' · credit: '+m.credit:''}`);
   }
   const captionAt=(sheet,scope,targetId)=>sheet.captions?.styles?.find(s=>s.scope===scope&&s.targetId===targetId);
   const styleCaptions=(ctx,sheet,scope,targetId,change)=>{const now=captionAt(sheet,scope,targetId);sequences.saveCaptionStyle(ctx.id,{scope,targetId,revision:now?.revision??0,style:{...now?.style,...change}});};
@@ -394,7 +394,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const placesOf=ctx=>{const {draft}=read(ctx.id),models=draft.stickDesigns?.models??[];return new Map(sheetOf(ctx).shots.filter(q=>models.some(m=>m.id===q.stage?.place)).map(q=>[q.id,q.stage.place]));};
   /** Draws again what the check or the AI look found wrong with a drawing: each drawing once in the life of the project, however often the run is continued. */
   async function redraw(ctx,remarks,limit=MAX_FIXES/2){
-    const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew ��${things.get(id).name}�� again`,outside=id=>`��${things.get(id).name}�� is outdoors, so it is no longer drawn as a room`,once=id=>roomedIn(designOf(c.draft,id))?outside(id):said(id);
+    const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew “${things.get(id).name}” again`,outside=id=>`“${things.get(id).name}” is outdoors, so it is no longer drawn as a room`,once=id=>roomedIn(designOf(c.draft,id))?outside(id):said(id);
     const meant=kept(ctx.id).map(k=>k.slice(k.indexOf(' ')+1)),faults=planFindings(sheetOf(ctx),[]).filter(f=>f.line==='drawn'&&!meant.includes(f.text)&&c.draft.stickDesigns?.models?.some(m=>m.id===f.designId));
     const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(once(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,limit,ctx.budget-ctx.requests)));
     for(const i of todo){
@@ -437,7 +437,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(!t.offered.length){note(ctx,'No teaser: the video is too short for one');return;}
     if(ctx.requests>=ctx.budget){note(ctx,'No teaser: no AI requests are left');return;}
     say(ctx,'Picking a teaser');const out=await ai(ctx,1,()=>teaserPick.start(ctx.id,{confirm:true,route:t.route})),now=teaserPick.view(ctx.id);
-    note(ctx,now.shotId?`Teaser: ��${sheetOf(ctx).shots.find(q=>q.id===now.shotId).title}��. ${now.reason}`:'No teaser: '+out.detail);
+    note(ctx,now.shotId?`Teaser: “${sheetOf(ctx).shots.find(q=>q.id===now.shotId).title}”. ${now.reason}`:'No teaser: '+out.detail);
   }
   /** What the check says must be right before the video can be made. */
   // What somebody keeps as it is, in Check shots or Check video, does not stop the run. A missing file cannot be kept.
@@ -503,7 +503,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const openCheck=ctx=>run('UPDATE projects SET step=2,updated=? WHERE id=?',Date.now(),ctx.id);
   function refused(ctx,left){
     const titles=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.title]));
-    return new Final(`Not exported: ${left.length} ${left.length===1?'thing needs':'things need'} you. ${left.slice(0,3).map(f=>`��${titles.get(f.shotId)}��: ${f.text}`).join(' ')} Open Check video in Video Production and fix or keep ${left.length===1?'it':'them'}, then press Continue.`);
+    return new Final(`Not exported: ${left.length} ${left.length===1?'thing needs':'things need'} you. ${left.slice(0,3).map(f=>`“${titles.get(f.shotId)}”: ${f.text}`).join(' ')} Open Check video in Video Production and fix or keep ${left.length===1?'it':'them'}, then press Continue.`);
   }
   /** Before an export by itself: says what is wrong and changes nothing. */
   async function recheck(ctx){
