@@ -1,7 +1,8 @@
 ## 2027-01-02: Autopilot recovery and manual render regression
 
 - Added a focused interrupted-run test: a temporary music failure stops the run after voice recording, Continue retries music without rerecording audio, and neither run starts rendering. The separate export-only action starts one render.
-- The focused recovery test passed locally. This is a stubbed production flow; it does not prove process-restart recovery, a live provider, a multi-scene project, or a native video export.
+- The export-only path now rechecks duplicate prop instance IDs after later shot edits and stops before rendering until the conflict is fixed.
+- Three focused recovery and export tests plus TypeScript passed locally. These are stubbed flows; they do not prove process-restart recovery, a live provider, a multi-scene project, or a native video export.
 
 ## 2027-01-02: Identity revision impact preview
 
