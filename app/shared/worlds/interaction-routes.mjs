@@ -18,13 +18,14 @@ export function interactionRoutes(world,town,stage,layout,stand){
   if(!world||!town?.at||!town.placement)return {segments:{},warnings:[],blocked:[]};
   let byTown=plans.get(stage);if(!byTown){byTown=new WeakMap();plans.set(stage,byTown);}
   if(byTown.has(town.placement))return byTown.get(town.placement);
+  if(!(stage.actions??[]).some(a=>['pickup','putdown'].includes(a.kind)&&town.placement.bindings?.[a.object]))return {segments:{},warnings:[],blocked:[]};
   let map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}
   const segments={},warnings=[],blocked=[],last=new Map(),spot=town.at,Z=layout.streetZ;
   const ordered=[...(stage.actions??[])].sort((a,b)=>a.start-b.start);
   for(const a of ordered){
     if(!['pickup','putdown'].includes(a.kind))continue;
     const source=town.placement.bindings?.[a.object];
-    if(!source?.providedId)continue;
+    if(!source)continue;
     const target=a.kind==='pickup'?source:town.placement.destinations?.[a.object];
     if(!target)continue;
     const actor=layout.actors.find(q=>q.id===a.subject);
@@ -43,15 +44,15 @@ export function interactionRoutes(world,town,stage,layout,stand){
     }
     const goal=toWorld([target.x,Z+target.z]);
     let best=null;const candidates=[];
-    for(const radius of [.46,.55,.64,.73,.82,.9])for(let i=0;i<16;i++){
+    for(const radius of [.46,.55,.64,.73,.82,.9,1,1.08,1.16])for(let i=0;i<16;i++){
       const angle=i*Math.PI/8,local=[target.x+Math.cos(angle)*radius,Z+target.z+Math.sin(angle)*radius];
-      if(local[0]>target.x+.08)continue;
+      if(spot.half&&Math.abs(local[0])>spot.half-.45)continue;
       const candidate=toWorld(local);
       if(map.blocked(...candidate))continue;
       const frontPenalty=Math.max(0,local[1]-(Z+.55))*12;
       candidates.push({at:candidate,score:distance(previous.at,candidate)+Math.abs(radius-.52)*.6+frontPenalty});
     }
-    for(const candidate of candidates.sort((a,b)=>a.score-b.score).slice(0,16)){
+    for(const candidate of candidates.sort((a,b)=>a.score-b.score).slice(0,24)){
       const path=map.path(previous.at,candidate.at);
       if(!path)continue;
       const tail=path.at(-1),steps=Math.ceil(distance(tail,candidate.at)/.04);
@@ -110,7 +111,9 @@ export function interactionCamera(plan,spot,streetZ,aspect){
   if(!points.length)return null;
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),
     mid=(v)=>(Math.min(...v)+Math.max(...v))/2,
-    x=mid(xs),z=mid(zs),position=[x,1.75,streetZ+spot.front-.06],target=[x,1.0,z];
+    x=mid(xs),z=mid(zs),firstPart=Object.values(plan.segments)[0][0],
+    first=frame(spot,firstPart.points.at(-1),streetZ),
+    position=[first[0],1.75,streetZ+spot.front-.06],target=[x,1.0,z];
   const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),
     unit=a=>{const d=Math.hypot(...a)||1;return a.map(v=>v/d);},
     cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],

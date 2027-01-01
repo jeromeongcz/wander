@@ -1,3 +1,10 @@
+## 2027-01-01: Portable object grips - phase review
+
+- Corrected plate pickup by selecting the nearer hand at the approach endpoint, leaning toward the surface and drawing the reaching arms over the table when the character is behind it.
+- Bound portable objects now use their saved drawing and grip shape for pickup, carrying and placement. Handles, round objects and wide two-handed grips have separate grip points. A held object stays with its selected hand.
+- TypeScript and 18 focused tests passed. Native local exports for a world plate and a drawn cup each produced 144 H.264 frames at 1280 x 720 and 24 fps. Frame montages were reviewed and neither export contained a black interval. Outputs are at `C:/Awesome/wander-plate-contact-acceptance/render/result.mp4` and `C:/Awesome/wander-cup-contact-acceptance/render/result.mp4`.
+- These are local fixtures. Physical contact still uses the camera plane, and automatic approach does not yet combine with authored walking or sitting. Phone-to-ear and two-handed handling have not been verified in a native video. Doors, movable furniture, full collision, outdoor interactions and fixed world portraits remain open. Full saved-project acceptance is pending. No provider requests or dependencies were added.
+
 ## 2027-01-01: Correct supplied plate approaches
 
 - The earlier two-second fixture placed the actor about two metres from the plate. The plate slid to the hand and the camera could crop the actor during the transfer.

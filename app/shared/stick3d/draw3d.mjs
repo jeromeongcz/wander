@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {worldOf} from './looks.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
-import {contactTargets} from '../worlds/contact.mjs';
+import {contactTargets,objectGrips,gripSides} from '../worlds/contact.mjs';
 import {interactionRoutes,interactionActors,interactionWalks,interactionCamera} from '../worlds/interaction-routes.mjs';
 import {layout3d} from './layout.mjs';
 import {buildSet} from './sets/index.mjs';
@@ -52,12 +52,13 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const interactionFrame=town&&interactionCamera(interactions,town.at,layout.streetZ,w/h);
   if(interactionFrame)cam={...cam,...interactionFrame};
   if(town){
-    const worldContacts=contactTargets(town,stage,actors,cam.position,layout.streetZ,time,interactions.blocked);
+    const worldGrips=gripSides(town,stage,interactions,cam.position,layout.streetZ);
+    const worldContacts=contactTargets(town,stage,actors,cam.position,layout.streetZ,time,interactions.blocked,objectGrips(stage,stick.designs.models??[]),worldGrips);
     // The same pose supplies the visible hands and the carried world mesh.
-    const posed=Object.keys(worldContacts).length
-      ?cutoutsFor(townStick({...stick,stage:{...movingStage,worldContacts}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
+    const posed=Object.keys(worldGrips).length||Object.keys(worldContacts).length
+      ?cutoutsFor(townStick({...stick,stage:{...movingStage,worldContacts,worldGrips}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
       :planned;
-    cutouts=townCutouts(town,posed.cutouts,stick.designs,stage,layout.streetZ,time,walking,posed.handPoints,actors,cam.position,interactions.blocked);
+    cutouts=townCutouts(town,posed.cutouts,stick.designs,stage,layout.streetZ,time,walking,posed.handPoints,actors,cam.position,interactions.blocked,worldGrips);
   }
   const provided=new Map(Object.entries(town?.placement?.resting??{}).map(([id,p])=>[id,[p.x,p.y,layout.streetZ+p.z]]));
   for(const c of cutouts)if(c.worldAnchor)provided.set(c.worldAnchor,c.position);

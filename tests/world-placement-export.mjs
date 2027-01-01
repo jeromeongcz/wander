@@ -15,15 +15,19 @@ await mkdir(join(dir,'media'),{recursive:true});
 const decor={wall:wallColors[0],roof:roofColors[0],kitchen:[],living:[],bedroom:[]};
 const {world,households}=assignHouseholds(builtInWorlds[0].world,[{name:'Ben family',members:['Ben'],decor}]);
 const spot=placesIn(world).find(p=>p.houseId===households[0].houseId&&p.room==='kitchen');
-const first=spot.houseId+'/kitchen/dining-table/1',dest=spot.houseId+'/kitchen/counter/1';
+const cup=process.argv[3]==='cup';
+const first=spot.houseId+'/kitchen/dining-table/'+(cup?'5':'1'),dest=spot.houseId+'/kitchen/counter/1';
 const stage={environment:'room',effect:'none',camera:'static',shot:'medium',
   actors:[{id:'ben',x:0,face:1,scale:1,color:'#d5a64e'}],
-  props:[{model:'plate',instance:'p',anchor:first,x:0,y:0,scale:1,front:false}],objects:[],
+  props:[{model:cup?'cup':'plate',instance:'p',anchor:first,x:0,y:0,scale:1,front:false}],objects:[],
   actions:[{subject:'ben',kind:'pickup',object:'p',start:1.3,duration:1.3},
     {subject:'ben',kind:'putdown',object:'p',targetAnchor:dest,start:4.4,duration:1.3}],comic:[]};
-const models=[{id:'plate',name:'Plate',category:'object',shapes:[{type:'ellipse',color:'#f4f0e4',points:[-.25,0,.25,.16],width:0,glow:false}],parts:[],seats:[]}];
+const models=[{id:cup?'cup':'plate',name:cup?'Cup':'Plate',category:'object',shapes:cup?
+  [{type:'rect',color:'#6aadd4',points:[-.18,0,.18,.42],width:0,glow:false},{type:'ellipse',color:'#a5d4eb',points:[0,.42,.18,.05],width:0,glow:false}]:
+  [{type:'ellipse',color:'#f4f0e4',points:[0,.08,.25,.16],width:0,glow:false}],parts:[],seats:[]}];
 const placement=placeWorldStages([{id:'shot',stage,world,spot}],models).get('shot');
-assert.equal(placement.bindings.p.providedId,first);
+assert.equal(placement.bindings.p.id,first);
+if(!cup)assert.equal(placement.bindings.p.providedId,first);
 assert.equal(placement.destinations.p.id,dest);
 const route=interactionRoutes(world,{at:spot,placement},stage,layout3d(stage),townStand);
 assert.deepEqual(route.warnings,[]);

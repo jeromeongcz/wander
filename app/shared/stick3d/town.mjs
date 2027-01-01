@@ -6,7 +6,7 @@ import {stageTransform} from '../worlds/room-layout.mjs';
 import {townStand} from '../worlds/stage-frame.mjs';
 export {townStand};
 import {suppliedInRoom} from '../worlds/provided.mjs';
-import {plateAtHand} from '../worlds/contact.mjs';
+import {objectAtHand} from '../worlds/contact.mjs';
 import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
@@ -49,7 +49,7 @@ export function townStick(stick){
   return stage===stick.stage?stick:{...stick,stage,designs};
 }
 /** The shot's cut-outs, standing in the town. */
-export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6],blocked=[]){
+export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],hands={},worldActors=[],camera=[0,2,6],blocked=[],sides={}){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
@@ -70,22 +70,20 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
       const [x,,z]=townStand(town,[walker.x,0,walker.z],streetZ,walker.id);
       position=[position[0]+walker.worldPosition[0]-x,position[1],position[2]+walker.worldPosition[1]-z];
     }
-    // A supplied plate is real world geometry. Follow the hand in world
-    // coordinates, including the reach and the return to its destination.
-    if(a?.providedId){
-      const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home;
-      if(blocked.includes(id))return {...c,worldAnchor:a.providedId,position:home};
-      const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
-      const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
-      if(actor){
-        const placedActor=worldActors.find(q=>q.id===who),hand=hands[who]?.right,
-          carried=placedActor&&plateAtHand(hand,placedActor,camera);
+    // Portable objects use the same grip for the reach and the carried image.
+    if(a&&(a.providedId||c.staticPicture)){
+      const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home,
+        pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id),
+        who=c.of??pick?.subject??p?.holder,actor=worldActors.find(q=>q.id===who),
+        side=sides[id]??1,hand=hands[who]?.[side<0?'left':'right'],
+        carried=actor&&objectAtHand(hand,actor,camera,c.grip,side,!!a.providedId);
+      if(blocked.includes(id))position=home;
+      else if(actor&&carried){
         const pickP=pick?clamp((time-pick.start)/pick.duration,0,1):1;
-        // The plate stays on its surface until contact, then follows the hand.
-        const lift=ease((pickP-.46)/.10);
-        position=carried?mix(home,carried,lift):home;
+        position=mix(home,carried,ease((pickP-.46)/.10));
         if(put&&dest)position=mix(position,end,ease(((time-put.start)/put.duration-.46)/.12));
       }else position=landed?end:home;
+      if(!a.providedId)return {...c,...c.staticPicture,position};
     }
     return {...c,...(a?.providedId?{worldAnchor:a.providedId}:{}),position};
   });

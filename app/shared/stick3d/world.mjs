@@ -50,11 +50,22 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
       // Whoever sits high on a vehicle is in its picture, with the head above it, and a long one is in it from end to end.
       tall=thing.aboard?THING.height*1.4:THING.height,long=Math.max(THING.width,(thing.half??0)*2),w=Math.round(long*zoom),hh=Math.round(tall*zoom);
     if(thing.holder)front.set(thing.holder,Math.max(front.get(thing.holder)??-Infinity,layout.streetZ-depth));
-    things.push({id:thing.id,thing:thing.model,of:thing.holder,position:[thing.x*S,0,layout.streetZ-depth],width:long*S,height:tall*S,foot:THING.foot*S,
+    things.push({id:thing.id,thing:thing.model,of:thing.holder,grip:thing.grip,staticPicture:thing.staticPicture,position:[thing.x*S,0,layout.streetZ-depth],width:long*S,height:tall*S,foot:THING.foot*S,
+      ...(thing.grip?{grip:thing.grip,staticPicture:{key:[style,'static',thing.staticKey].join('|'),width:long*S,height:tall*S,foot:THING.foot*S,
+        picture:{w,h:hh,zoom,centerY:THING.centerY+(tall-THING.height)/2,nodes:thing.staticNodes}}}:{}),
       key:[style,'thing',w,thing.key].join('|'),picture:{w,h:hh,zoom,centerY:THING.centerY+(tall-THING.height)/2,nodes:thing.nodes}});
   }
   // Fingers around a thing, or a spoon, once more in front of it.
   live.figures.forEach((f,i)=>{if(posed[i].grips){const c=cutouts[i],near=Math.max(layout.streetZ-deep(f.id)+.09,(front.get(f.id)??-Infinity)+.04);things.push({...c,id:f.id+':grip',of:f.id,key:c.key+'|grip',position:[c.position[0],c.position[1],near],picture:{...c.picture,nodes:()=>partOf(posed[i].nodes(),'grip')}});}});
+  // A reaching hand can be in front of a table even when the character's
+  // picture plane is behind it. Draw the reaching arms over the table.
+  live.figures.forEach((f,i)=>{
+    const contact=posed[i].worldContact;
+    if(!contact||!Object.values(contact).some(q=>q.weight>0))return;
+    const c=cutouts[i];
+    things.push({...c,id:f.id+':contact',of:f.id,frontContact:true,key:c.key+'|contact',
+      picture:{...c.picture,nodes:()=>['arms','grip'].flatMap(part=>partOf(posed[i].nodes(),part))}});
+  });
   cutouts.unshift(...things);
   if(live.crowd){
     const tf=figureFps?Math.floor(time*figureFps)/figureFps:time,crowd=figureFps?buildStage(stage,designs,style,tf,seconds,speech,16,9,true).crowd:live.crowd;
