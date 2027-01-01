@@ -65,3 +65,12 @@ test('only later scenes reusing a changed prop instance become dependencies',()=
   assert.deepEqual(dependentScenesAfterPropChange(before,after),['b']);
   assert.deepEqual(dependentScenesAfterPropChange(before,before),[]);
 });
+
+test('environment identity impact includes every shot in that place only',()=>{
+  const draft={environments:[{name:'Home',identity:{id:'home-id'}},{name:'Market',identity:{id:'market-id'}}],scenes:[
+    {environment:'Home',production:{id:'s1',shots:[{id:'a'},{id:'b'}]}},
+    {environment:'Market',production:{id:'s2',shots:[{id:'c'}]}}
+  ]};
+  assert.deepEqual(identityRevisionImpact(draft,'home-id'),[{sceneId:'s1',shotId:'a'},{sceneId:'s1',shotId:'b'}]);
+  assert.deepEqual(identityRevisionImpact(draft,'market-id'),[{sceneId:'s2',shotId:'c'}]);
+});
