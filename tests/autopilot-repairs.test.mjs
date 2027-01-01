@@ -83,7 +83,7 @@ test('scene lengths may only add up to a longer video when that is asked for',{t
 });
 test('it stops before the export when asked, and goes on to export the next time',async t=>{
   const first=await project(t,{choice:{stopBeforeExport:true}});
-  assert.equal(first.run.state,'completed',first.run.detail);assert.deepEqual({scenes:first.auto.made('p').scenes,shots:first.auto.made('p').shots,seconds:first.auto.made('p').seconds,continuityBlockers:first.auto.made('p').continuityBlockers},{scenes:1,shots:1,seconds:4,continuityBlockers:0});assert.equal(first.run.exportId,null);assert.deepEqual(first.auto.made('p').storyboard.map(s=>[s.title,s.shots.map(q=>q.title)]),[['One',[undefined]]]);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Ready to render/);
+  assert.equal(first.run.state,'completed',first.run.detail);assert.deepEqual({scenes:first.auto.made('p').scenes,shots:first.auto.made('p').shots,seconds:first.auto.made('p').seconds,continuityBlockers:first.auto.made('p').continuityBlockers},{scenes:1,shots:1,seconds:4,continuityBlockers:0});assert.equal(first.run.exportId,null);assert.equal(first.auto.made('p').audioCheck?.blockers,0);assert.deepEqual(first.auto.made('p').storyboard.map(s=>[s.title,s.shots.map(q=>q.title)]),[['One',[undefined]]]);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Ready to render/);
   const next=await first.go({stopBeforeExport:false});
   assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
   assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
