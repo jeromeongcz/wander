@@ -37,3 +37,8 @@ export function readerConcerns(plan){
   if(reader.length<scenes.length)issues.push(`First-viewer review covered ${reader.length} of ${scenes.length} scenes.`);
   return issues;
 }
+
+/** A rewrite is kept only after every scene was read and fewer scenes lost attention. */
+export function viewerImproved(before,after,scenes){
+  return after.length===scenes&&after.filter(r=>r.bored?.trim()).length<before.filter(r=>r.bored?.trim()).length;
+}
