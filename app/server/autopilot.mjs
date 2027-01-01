@@ -692,7 +692,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       const blocking=allFindings.filter(isMust).map(f=>f.text).concat(continuity.problems.map(p=>p.text));
       preflight={blockers:blocking.length,findings:blocking.slice(0,5)};
       audioCheck={blockers:findings.filter(isMust).length,notes:findings.filter(f=>!isMust(f)).length,findings:findings.slice(0,5).map(f=>f.text)};
-    }catch{/* An unfinished draft may have no production sheet. */}
+    }catch{/* An unfinished draft may have no production sheet. */
+      preflight={blockers:1,findings:['The production sheet is unavailable. Open Check shots and finish the scene plan before rendering.']};
+    }
     let renderHistory=null;
     try{
       const prior=get("SELECT result,options FROM export_jobs WHERE project_id=? AND state='completed' ORDER BY updated DESC LIMIT 1",id);
@@ -701,7 +703,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
         renderHistory={seconds:Math.round(result.quality.wallSeconds),videoSeconds:Math.round(result.seconds),resolution:settings?.resolution??'unknown'};
     }catch{/* Saved older jobs may lack readable measurements. */}
     const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,narration:scene.narration??'',shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length}))}));
-    return {storyboard,audioCheck,preflight,renderHistory,approved:!!approved,staleScenes:plans.filter(s=>!s.planned).length,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
+    return {storyboard,audioCheck,preflight,renderHistory,disk:exporter.capacity?.()??null,approved:!!approved,staleScenes:plans.filter(s=>!s.planned).length,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length,continuityBlockers:continuity.problems.length};
   }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
