@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
@@ -83,4 +83,10 @@ test('careful script generation counts each provider call and saved reuse keeps 
   assert.equal(reused.body.cached,true);
   assert.deepEqual((await doc()).draft.stagedPlanning.storyPlan,saved);
   assert.equal(requests.length,4);
+});
+
+test('first-viewer drift and incomplete coverage remain visible for review',()=>{
+  const p={...good,reader:[{scene:1,suspects:'A neighbor knows.',bored:'The scene repeats itself.'}]};
+  assert.deepEqual(readerConcerns(p),['Scene 1: the first viewer lost interest. The scene repeats itself.','First-viewer review covered 1 of 10 scenes.']);
+  assert.deepEqual(readerConcerns({...good,reader:scenes.map(s=>({scene:s.scene,suspects:'',bored:''}))}),[]);
 });
