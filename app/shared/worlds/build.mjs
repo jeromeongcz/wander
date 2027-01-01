@@ -113,7 +113,7 @@ export function buildWorld(scene,world,designs={},options={}){
   function house(it,store){
     const {w=4,d=3.4,wall='#c8a86a',roof:top='#7a62a8',inside}=it,outer=designs[it.front],inner=designs[it.room],h=outer||inner?3:it.tall?4.7:2.7,g=new THREE.Group();g.position.set(it.x,0,it.z);g.rotation.y=it.turn??0;scene.add(g);
     // The story's house is drawn on its own.
-    if(hasRooms(it)){const base=new THREE.Group();base.position.y=.18;g.add(base);const size=roomSize(it),{hide,overhead,rooms}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,size.w,size.d,3,it.old,it.decor);homes.push({group:g,hide,overhead,eave:3.18,rooms});return;}
+    if(hasRooms(it)){const base=new THREE.Group();base.position.y=.18;g.add(base);const size=roomSize(it),{hide,overhead,rooms}=storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,size.w,size.d,3,it.old,it.decor,it.id);homes.push({group:g,hide,overhead,eave:3.18,rooms});return;}
     box(g,w+.3,.18,d+.3,'#8d857a',0,.09,0,2);
     const base=new THREE.Group();base.position.y=.18;g.add(base);
     for(const a of [-1,1])for(const b of [-1,1])box(base,.18,h,.18,'#5a3418',a*w/2,h/2,b*d/2);
@@ -400,7 +400,9 @@ export function buildWorld(scene,world,designs={},options={}){
   };
   const under=set=>o=>{for(;o;o=o.parent)if(set.has(o))return true;return false;};
   for(const r of rides)join(r.group,o=>{for(;o&&o!==r.group;o=o.parent)if(o.userData.apart)return true;return false;});
-  join(scene,under(new Set([...homes.flatMap(h=>[...h.hide,...h.overhead]),...rides.map(r=>r.group)])));
+  const apart=o=>{for(let p=o;p;p=p.parent)if(p.userData.apart)return true;return false;};
+  const keep=under(new Set([...homes.flatMap(h=>[...h.hide,...h.overhead]),...rides.map(r=>r.group)]));
+  join(scene,o=>apart(o)||keep(o));
   const makeTag=it=>{
     const c=document.createElement('canvas');c.width=512;c.height=80;const x=c.getContext('2d');x.font='700 38px system-ui,sans-serif';
     const w=Math.min(500,x.measureText(it.label).width+36);x.fillStyle='rgba(255,253,246,.94)';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.roundRect((512-w)/2,10,w,60,14);x.fill();x.stroke();

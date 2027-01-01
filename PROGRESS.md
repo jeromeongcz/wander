@@ -6092,3 +6092,10 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Memory labels distinguish past and present in the renderer and continuity checks. Phone readers see the screen facing them, and linked full-frame phone inserts retain the held device and its color while showing its contents. Intentional holds are respected by pacing notes.
 - Focused tests cover prompt guidance, phone orientation, linked inserts, memory continuity and performance. TypeScript passed. Native HyperFrames exports of a memory and a linked phone insert matched sampled preview frames within 0.49% and 0.21% of pixels respectively.
 - No paid requests or new dependencies were used. A fresh Create with AI story and a human review of its full export remain unverified. Existing saved shots are unchanged until replanned or edited.
+
+## 2027-01-01: World-aware object placement
+
+- Added stable placement slots for kitchen, living room and bedroom surfaces and floors, plus ground slots for outdoor locations. Shot staging offers automatic placement and a world location selector. Put-down actions can select a destination.
+- The resolver checks slot conflicts and invalid locations, preserves named instances across shots, and carries the final position of supplied plates into later shots. Existing kitchen plates move as world geometry during pickup and put-down.
+- This phase covers slot-based placement. General mesh collision, arbitrary fixed furniture manipulation, outdoor stall surfaces, and precise hand reach or path planning remain open. World-provided plates are the only movable supplied meshes in this phase.
+- TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.

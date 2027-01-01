@@ -60,11 +60,38 @@ export function townStand(town,position,streetZ,id){
   return mix([Math.sign(wide)*half*.8,y,near[2]],[door[0],y,Math.min(near[2],streetZ+door[1])],clamp(beyond/(half*.7),0,1));
 }
 /** The shot's cut-outs, standing in the town. */
-export function townCutouts(town,cutouts,designs,stage,streetZ){
+export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[]){
   const names=new Map((designs.models??[]).map(m=>[m.id,m.name??''])),have=town.at.half&&roomOf(town);
   // A thing's name comes from its own drawing, or from the prop it is in the shot's plan; the stand drawn under loose props is furniture too.
   const named=c=>names.get(c.thing)??names.get(stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.model)??'';
-  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))||suppliedInRoom(named(c),town.at.room)))).map(c=>({...c,position:townStand(town,c.position,streetZ,c.of??c.id)}));
+  const binding=c=>{const p=stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]];return p&&town.placement?.bindings[p.instance??p.model];};
+  return cutouts.filter(c=>!(town.at.half&&c.id==='crowd')&&(binding(c)||(!stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]]?.anchor&&!(have&&!c.of&&(/^table\d+$/.test(c.id)||have.test(named(c))||suppliedInRoom(named(c),town.at.room)))))).map(c=>{
+    const a=binding(c),p=stage.props?.[/^prop(\d+)$/.exec(c.id)?.[1]],id=p&&(p.instance??p.model);
+    const dest=id&&town.placement?.destinations?.[id];
+    const put=(stage.actions??[]).find(q=>q.kind==='putdown'&&q.object===id&&q.targetAnchor);
+    const landed=dest&&put&&time>=put.start+put.duration;
+    const pos=landed?dest:a;
+    let position=pos&&!c.of?[pos.x,pos.y,streetZ+pos.z]:townStand(town,c.position,streetZ,c.of??c.id);
+    if(dest&&put&&c.of&&time>=put.start){
+      const k=ease((time-put.start)/put.duration);
+      position=mix(position,[dest.x,dest.y,streetZ+dest.z],k);
+    }
+    // A supplied plate is real world geometry. Follow the hand in world
+    // coordinates, including the reach and the return to its destination.
+    if(a?.providedId){
+      const home=[a.x,a.y,streetZ+a.z],end=dest?[dest.x,dest.y,streetZ+dest.z]:home;
+      const pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id);
+      const who=c.of??pick?.subject??p?.holder,actor=actors.find(q=>q.id===who);
+      if(actor){
+        const feet=townStand(town,[actor.x,0,actor.z],streetZ,actor.id);
+        const hand=[feet[0]+Math.sign(home[0]-feet[0])*.3,1.15,feet[2]-.1];
+        const lift=pick?ease((time-pick.start)/pick.duration):1;
+        position=mix(home,hand,lift);
+        if(put&&dest)position=mix(position,end,ease((time-put.start)/put.duration));
+      }else position=landed?end:home;
+    }
+    return {...c,...(a?.providedId?{worldAnchor:a.providedId}:{}),position};
+  });
 }
 /** A camera that would step back through the front wall stays inside it, with a wider lens that shows as much. */
 function held(town,cam,streetZ){
@@ -158,6 +185,9 @@ export function townSet(town,time,streetZ){
   const aligned=stageTransform(town.at,streetZ);
   group.rotation.y=aligned.angle;
   group.position.set(aligned.x,aligned.y,aligned.z);
+  const anchors=new Map();
+  group.traverse(o=>{if(o.userData.worldAnchor)anchors.set(o.userData.worldAnchor,o);});
+  group.userData.anchorMeshes=anchors;
   clearView(group,town,streetZ);
   return group;
 }

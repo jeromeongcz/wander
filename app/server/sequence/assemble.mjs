@@ -1,4 +1,6 @@
 import {townShot} from '../../shared/worlds/spots.mjs';
+import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
+import {builtInWorlds} from '../../shared/worlds/world.mjs';
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
@@ -195,6 +197,10 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     return shown(right)!==shown(stage)||right.over!==stage.over?right:stage;
   };
   const portraits=portraitLinks(source);
+  const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
+  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
+  const placementNames=placementModels(all.models,source.props??[]);
+  const placements=placeWorldStages(worldPlaces,placementNames);
   const stickOf=shot=>{
     const here=town&&townShot(shots,shots.indexOf(shot),sceneOf,town,(source.characters??[]).map(c=>({id:c.identity?.id,name:c.name})),all.models);
     const stage=aimed(shot.stage),// Whoever is on a video call is drawn too.
@@ -202,7 +208,13 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     for(const [model,people] of Object.entries(portraits))if(used.has(model))for(const person of people)actors.add(person);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(portraits).length?{portraits}:{}),...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
+    const placement=placements.get(shot.id);
+    const supplied=(stage.props??[]).flatMap(p=>{
+      const bound=placement?.bindings[p.instance??p.model];
+      return bound?.providedId&&!(all.models??[]).some(m=>m.id===p.model)
+        ?[suppliedPlateModel(p.model,placementNames.find(m=>m.id===p.model)?.name??'Plate')]:[];
+    });
+    return inSisterRoom({stage,style,...(world3d?{world3d}:{}),...(here?{town:{id:town.id,...here,placement:placements.get(shot.id),revision:town.revision,...(Object.keys(town.designs??{}).length?{designs:town.designs}:{}),...(town.world?{world:town.world}:{})}}:{}),designs:{cast,...(Object.keys(portraits).length?{portraits}:{}),...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,inShots?.get(shot.id)?.[id]??people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:[...(all.models??[]).filter(m=>used.has(m.id)),...supplied],movements:cleanMovements(all.movements),effects:all.effects??[]}},all.picks,roomOf);
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];
