@@ -6101,6 +6101,8 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - TypeScript and seven focused tests passed. A native 2-second H.264 export at 1280 × 720, 24 fps produced 48 frames. Sample frames were reviewed at C:/Awesome/wander-placement-check-20270101/frames.png. Video is C:/Awesome/wander-placement-check-20270101/render/result.mp4. The fixture used local designs and no provider requests. Full saved-project browser acceptance remains unverified.
 ## Character asset workspace — 2027-01-01
 
+- The preview platform is drawn behind the character at floor level. Desktop and mobile screenshots show the feet and legs unobscured. Rotation remains available through the preview and drag control.
+
 - The Art style selector sits inside Character library above the character categories. It remains limited to the two 3D styles.
 - The character preview has a draggable platform with mouse, touch and keyboard rotation. The existing four authored character views are selected as the platform turns.
 
