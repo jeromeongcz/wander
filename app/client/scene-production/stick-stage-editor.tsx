@@ -9,6 +9,8 @@ import {hasScreen,isPhone,callerOf,onScreen,onVideo,phoneScreens,thingSides} fro
 import {spaced} from '../../shared/stick/placement.mjs';
 import {homeViews,readyPlaceOf,readyPlaces} from '../../shared/stick/ready-places.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
+import {smartKind} from '../../shared/worlds/smart-objects.mjs';
+import {worldCameraKinds} from '../../shared/worlds/camera-kinds.mjs';
 import {worldWarnings} from '../../shared/stick3d/world.mjs';
 import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
@@ -23,9 +25,9 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;targetAnchor?:string;worldTarget?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;instance?:string;anchor?:string;caller?:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean;worldStart?:string}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};worldCamera?:{kind:string;target?:string};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;instance?:string;anchor?:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
-const title=(text:string)=>text==='moveFurniture'?'Move furniture':text.charAt(0).toUpperCase()+text.slice(1);
+const title=(text:string)=>text.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 const cameraName=(camera:string)=>({push:'Strong move in',reveal:'Pull back'})[camera]??title(camera);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
@@ -42,7 +44,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const places=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).filter(m=>m.id.startsWith('place-'));
   // Whoever is on a video call can speak and show feelings on the screen.
   const people=(sheet?.stickCast??[]).map(c=>c.id),callers=(stage.props??[]).flatMap(p=>p.side==='video'&&p.caller?[p.caller]:[]);
-  const subjects=[...new Set([...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id),...callers])],kindsOf=(id:string)=>callers.includes(id)&&!stage.actors.some(a=>a.id===id)?onScreen:actionKinds;
+  const subjects=[...new Set([...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id),...callers])],kindsOf=(id:string)=>callers.includes(id)&&!stage.actors.some(a=>a.id===id)?onScreen:
+    actionKinds.filter(kind=>!smartKind(kind)||(sheet?.townSmartTargets?.[place]??[]).some(t=>t.actions.includes(kind)));
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   const home=readyPlaces[readyPlaceOf(stage.place,sheet?.stickDesigns,stage.homeView)??-1];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
@@ -62,6 +65,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const view=(key:'angle'|'height'|'distance'|'fov',value:number|undefined)=>setStage({...stage,view3d:{...stage.view3d,...(value===undefined?{}:{[key]:value})}});
   const scene=sheet?.townScenes?.find(s=>s.id===shot.sceneId),place=scene?.chosen||scene?.auto||'';
   const anchors=sheet?.townAnchors?.[place]??[];
+  const cameraDoors=(sheet?.townTargets??[]).filter(t=>t.kind==='door'&&/\/door\/(kitchen|living)$/.test(t.id));
+  const cameraFocus=stage.actors.find(a=>a.id===stage.focus)?.id??stage.actors[0]?.id;
+  const cameraTargets=[...stage.actors.filter(a=>a.id!==cameraFocus).map(a=>a.id),...cameraDoors.map(d=>d.id)];
   const placementWarnings=!dirty?(sheet?.townPlacementWarnings?.[shot.id]??[]):anchors.length?placeWorldStages([{id:shot.id,stage,spot:{x:0,y:0,z:0},anchors}],
     placementModels((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[],Object.entries(sheet?.townObjectNames??{}).map(([id,name])=>({id,name})))).get(shot.id)?.warnings??[]:[];
   const anchorLabel=(id:string)=>anchors.find(a=>a.id===id)?.label??(id||'Automatic');
@@ -75,7 +81,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>{
     if(i!==at)return a;
     const next={...a,...change};
-    if(change.kind&&!['walk','run','sit','stand','moveFurniture'].includes(change.kind))delete next.worldTarget;
+    if(change.kind&&(!['walk','run','sit','stand','moveFurniture'].includes(change.kind)||smartKind(a.kind)))delete next.worldTarget;
     if(change.kind&&!['putdown','moveFurniture'].includes(change.kind))delete next.targetAnchor;
     return next;
   })});
@@ -108,6 +114,11 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??cinematic}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage} share={dirty||!shot.sceneId?undefined:()=>void act('Seating the scene','/stick-stage',{sceneId:shot.sceneId,seatsFrom:shot.id})}/>
     {!matched&&<section className="stage-card">
       <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
+      {sheet?.townTargets&&stage.actors.map((a,i)=><div className="stage-fields" key={'spot-'+a.id}>
+        {select(name(a.id)+' standing spot',a.worldStart??'',['',...sheet.townTargets!.filter(t=>['spot','door'].includes(t.kind)).map(t=>t.id)],
+          worldStart=>setStage({...stage,actors:stage.actors.map((b,j)=>j===i?{...b,worldStart:worldStart||undefined}:b)}),
+          id=>sheet.townTargets?.find(t=>t.id===id)?.label??'Previous shot or stage position')}
+      </div>)}
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
     </section>}
@@ -134,6 +145,20 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     </section>
     {world&&<section className="stage-card" aria-label="3D staging">
       <h4><MapPin size={16} aria-hidden="true"/>3D depth and camera <small className="muted">{world.name}</small></h4>
+      <div className="stage-fields">
+        {select('World camera',stage.worldCamera?.kind??'', ['',...worldCameraKinds],kind=>{
+          const {worldCamera,...rest}=stage;
+          const target=kind==='doorPeek'?cameraDoors[0]?.id:kind==='pov'?cameraTargets[0]:undefined;
+          setStage(kind?{...rest,worldCamera:{kind,...(target?{target}:{})}}:rest);
+        },kind=>({ '':'Shot camera',low:'Low angle',high:'High angle',pov:'Point of view',sideFollow:'Side follow',orbit:'Slow orbit',doorPeek:'Door peek'}[kind]??kind))}
+        {stage.worldCamera&&stage.actors.length>1&&select('Camera character',cameraFocus??'',stage.actors.map(a=>a.id),
+          focus=>setStage({...stage,focus,worldCamera:stage.worldCamera?.kind==='pov'?{kind:'pov',target:stage.actors.find(a=>a.id!==focus)?.id??cameraDoors[0]?.id}:stage.worldCamera}),name)}
+        {stage.worldCamera&&['pov','doorPeek'].includes(stage.worldCamera.kind)&&select('Look toward',stage.worldCamera.target??'',
+          ['',...(stage.worldCamera.kind==='doorPeek'?cameraDoors.map(d=>d.id):cameraTargets)],
+          target=>setStage({...stage,worldCamera:{kind:stage.worldCamera!.kind,target}}),
+          id=>cameraDoors.find(d=>d.id===id)?.label??(id?name(id):'Choose a target'))}
+      </div>
+      {stage.worldCamera&&<small className="muted">World views check walls and furniture. If no clear view fits, the shot camera is used. Side follow needs a walking route.</small>}
       {stage.actors.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)} depth<output>{depthOf(a.id).toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' depth'} min={-2} max={10} step={.25} value={depthOf(a.id)} disabled={busy}
           onChange={e=>setStage({...stage,actors:stage.actors.map((b,j)=>j===i?{...b,depth:Number(e.target.value)}:b)})}/></label>)}
@@ -155,12 +180,17 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {sheet?.townTargets&&['walk','run','sit','stand'].includes(a.kind)&&select('World target',a.worldTarget??'',
-            ['',...sheet.townTargets.filter(t=>['sit','stand'].includes(a.kind)?t.kind==='seat':true).map(t=>t.id)],
+            ['',...sheet.townTargets.filter(t=>['sit','stand'].includes(a.kind)?t.kind==='seat':t.kind!=='smart'||sheet.townSmartTargets?.[place]?.some(q=>q.id===t.id)).map(t=>t.id),
+              ...(['walk','run'].includes(a.kind)?others(a.subject).map(id=>'person:'+id):[])],
             worldTarget=>action(i,{worldTarget:worldTarget||undefined,...(['walk','run'].includes(a.kind)?{targetX:a.targetX??1}:{})}),
-            id=>sheet.townTargets?.find(t=>t.id===id)?.label??'Free staging')}
+            id=>id.startsWith('person:')?'Walk to '+name(id.slice(7)):sheet.townTargets?.find(t=>t.id===id)?.label??'Free staging')}
           {a.kind==='moveFurniture'&&sheet?.townFurniture&&select('Furniture',a.worldTarget??'',
             ['',...sheet.townFurniture.filter(f=>anchors.some(q=>q.id.startsWith(f.houseId+'/'+f.room+'/floor/'))).map(f=>f.id)],
             worldTarget=>action(i,{worldTarget:worldTarget||undefined}),id=>sheet.townFurniture?.find(f=>f.id===id)?.label??'Choose furniture')}
+          {smartKind(a.kind)&&select('Room object',a.worldTarget??'',
+            ['',...(sheet?.townSmartTargets?.[place]??[]).filter(t=>t.actions.includes(a.kind)).map(t=>t.id)],
+            worldTarget=>action(i,{worldTarget:worldTarget||undefined}),
+            id=>sheet?.townSmartTargets?.[place]?.find(t=>t.id===id)?.label??'Choose a room object')}
           {a.kind==='moveFurniture'&&select('Move to floor spot',a.targetAnchor??'',['',...anchors.filter(q=>q.kind==='furniture'&&q.furnitureId===a.worldTarget||q.kind==='floor').map(q=>q.id)],
             targetAnchor=>action(i,{targetAnchor:targetAnchor||undefined}),anchorLabel)}
           {travels.includes(a.kind)&&!a.worldTarget&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
