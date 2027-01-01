@@ -1,4 +1,5 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
+import {directedFocus} from './cinematic-direction.mjs';
 import {stepOf,actorPose,ease} from './motion.mjs';
 import {withCarried} from './carried.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
@@ -174,7 +175,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(checking==='bodies')return new Map(actors.map(a=>{const look=lookOf(a.id);return [a.id,{scale:a.scale??1,body:look?cast.body(look):standard,child:!!look?.child}];}));
   // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
   const calls=new Map((stage.props??[]).flatMap((p,i)=>{const who=callerOf(p,actions),a=who&&isPhone(designs.models?.find(m=>m.id===p.model))&&actors.find(a=>a.id===who);return a&&!a.head?[[who,{object:p.model,at:i,side:a.face<0?1:-1}]]:[];}));
-  const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:stage.focus,refocus:stage.refocus,book:isBook(style),environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
+  const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:directedFocus(stage),intent:stage.intent,readers:(stage.props??[]).map(p=>p.reader).filter(Boolean),refocus:stage.refocus,book:isBook(style),environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(id=>id&&!(calls.get(id)?.side<0))};
   scene.lines=linesOf({...scene,cues});
   let things=countedThings(resolveProps((stage.props??[]).map(p=>({...p,asked:p.instance??p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked)));

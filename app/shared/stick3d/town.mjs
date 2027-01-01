@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
 import {stageTransform} from '../worlds/room-layout.mjs';
+import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
 const HAVE={kitchen:/table|chair|stool|plate|chicken|pot\b|stove|sink|fridge|refrigerator|shelf|counter|cabinet|window|rice cooker|lamp/i,living:/sofa|armchair|chair|table|tv\b|television|shelf|fan\b|rug|lamp|window/i,bedroom:/\bbed\b|cabinet|pillow|blanket|desk|stool|lamp|window/i};
@@ -101,7 +102,7 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
     closer(null,1-.09*progress);
     let felt=(stage.actions??[]).filter(q=>FEELING.includes(q.kind)&&actors.some(a=>a.id===q.subject)).sort((p,q)=>FEELING.indexOf(p.kind)-FEELING.indexOf(q.kind))[0];
     // A reaction shot goes to the face even when no feeling is written down.
-    if(!felt&&why==='react'&&actors.length)felt={subject:actors.find(a=>a.id===stage.focus)?.id??actors[0].id,start:seconds*.3};
+    if(!felt&&why==='react'&&actors.length)felt={subject:actors.find(a=>a.id===directedFocus(stage))?.id??actors[0].id,start:seconds*.3};
     if(felt){
       // Snaps in on the face, and lets go gently.
       const from=Math.min(felt.start+.4,Math.max(0,seconds-2)),k=ease((time-from)/.18)*(1-ease((time-from-1.9)/.6)),who=actors.find(a=>a.id===felt.subject);

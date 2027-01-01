@@ -27,8 +27,15 @@ export function continuityProblems(shots,name=id=>id){
     const stage=shot.stage;if(!stage)return;
     const say=(text,blocking=false)=>out.push({shotId:shot.id,text,...(blocking?{blocking}: {})}),actors=stage.actors??[],here=new Set([...actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)]),actions=stage.actions??[];
     for(const id of new Set(actions.map(a=>a.subject)))if(!here.has(id))say(`${name(id)} does something but is not in the shot.`);
-    const prev=shots[i-1];
+    let prev=shots[i-1];
     if(!prev?.stage)return;
+    // A memory is a separate moment. Props and positions need not match the
+    // present across that boundary. Continuity still applies inside the memory.
+    if((stage.memory??'')!==(prev.stage.memory??'')){
+      if(stage.memory)return;
+      prev=shots.slice(0,i-1).findLast(q=>q.stage&&!q.stage.memory&&q.sceneId===shot.sceneId);
+      if(!prev?.stage)return;
+    }
     const samePlace=stage.place&&stage.place===prev.stage.place&&stage.time===prev.stage.time&&(stage.transition??'Cut')==='Cut';
     if(prev.sceneId!==shot.sceneId&&!samePlace)return;
     const before=endOfShot(prev.stage),props=stage.props??[];

@@ -35,7 +35,7 @@ test('the plan request asks for varied shots, hands on things, close-ups of key 
   const scene=(id,shots=[])=>({title:id,seconds:8,beat:'B',narration:'She reads.',dialogue:[],characters:[],environment:'Road',sourceIds:[],production:{id,shots}});
   const draft={title:'T',logline:'L',storyArc:'A',characters:[],environments:[{name:'Road',description:'R',identity:{id:'e',fields:{}}}],props:[],scenes:[scene('a',[{stage:{time:'night'}}]),scene('b')],artDirection:{fields:{}}};
   const ask=s=>scenePlanningPrompt(draft,s,{title:'T',kind:'Original short story',format:'9:16',premise:'P'},{...configDefault,duration:16,renderingStyle:'Cinematic Cartoon'});
-  const p=ask(draft.scenes[1]);for(const want of [/more than two shots in a row/,/pickup, putdown, open and write/,/ended at night/,/key figures/])assert.match(p,want);
+  const p=ask(draft.scenes[1]);for(const want of [/framing for what the audience needs to see/,/hold still when the silence matters/,/pickup, putdown, open and write/,/ended at night/,/key figures/])assert.match(p,want);
   assert.doesNotMatch(ask(draft.scenes[0]),/ended at/);
 });
 import {validateStage} from '../app/shared/stick/stage.mjs';

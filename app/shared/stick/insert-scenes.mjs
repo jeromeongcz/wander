@@ -70,7 +70,7 @@ export function live(o,wide,t){
   return [-1,1].map(s=>{const x=s<0?-1:w+1;return [{d:`M${x} ${h*.72} Q${x+s*17} ${h*.92} ${x+s*9} ${h*1.6}`,s:INK,w:5.2},{e:[x,h*.72,6.4,7],f:INK},{d:`M${x} ${h*.7} L${x-s*5.4} ${h*.655}`,s:INK,w:4.6},{d:`M${x-3} ${h*.72-3} q2 -2.4 4.6 -2`,s:'#6b4a62',w:.8}];});
 }
 /** A ringing phone trembles; a page or calendar is slowly leaned towards. */
-export const lean=(o,t)=>({scale:.95+.05*Math.min(1,t/Math.max(1,o.duration)),turn:o.preset==='phone'&&t%1.6<.8?.012*Math.sin(t*46):o.preset==='notebook'?-.02:0});
+export const lean=(o,t)=>({scale:.95+.05*Math.min(1,t/Math.max(1,o.duration)),turn:o.preset==='phone'&&o.layout==='call'&&t%1.6<.8?.012*Math.sin(t*46):o.preset==='notebook'?-.02:0});
 /** The surface behind a full-frame page or calendar. */
 export function behind(ctx,w,h,o){
   if(o.preset==='phone'){ctx.fillStyle='#1a0f22';ctx.globalAlpha*=.62;ctx.fillRect(0,0,w,h);return;}

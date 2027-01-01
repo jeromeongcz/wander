@@ -61,6 +61,7 @@ export function validateInserts(raw,{seconds,title='',modelIds}={}){
     if(r.app!==undefined&&r.app!==null&&r.app!=='')o.app=chatApps.includes(r.app)?r.app:fail(`${where} has unknown messaging app "${r.app}".`);
     if(r.style!==undefined&&r.style!==null)o.style=signStyles.includes(r.style)?r.style:fail(`${where} has unknown sign style "${r.style}".`);
     if(r.model)o.model=text(r.model,80);
+    if(r.device)o.device=text(r.device,80);
     const lines=list(r.lines).slice(0,4).map(x=>text(x,60)).filter(Boolean);if(lines.length)o.lines=lines;
     const rows=list(r.rows).slice(0,7).map(x=>({label:text(x?.label,40),value:text(x?.value,80)}));if(rows.length)o.rows=rows;
     if(list(r.rows).length>6)fail(`${where} has too many rows (6 at most).`);
@@ -278,14 +279,14 @@ function paint(ctx,item,renderModel){
 export function drawInserts(ctx,w,h,inserts,time,renderModel){
   for(const o of inserts??[]){
     const p=phase(o,time);if(!p)continue;
-    const {x,y,s:fit,cw,ch}=placement(o,w,h),{items}=expand(o,w>=h),full=o.presentation==='fullFrame',scene=isScene(o),moved=scene?lean(o,time-o.start):{scale:1,turn:0},s=fit*(.92+.08*p)*moved.scale;
+    const {x,y,s:fit,cw,ch}=placement(o,w,h),{items}=expand(o,w>=h),full=o.presentation==='fullFrame',linkedPhone=o.preset==='phone'&&!!o.device,scene=isScene(o)||linkedPhone,moved=scene?lean(o,time-o.start):{scale:1,turn:0},s=fit*(.92+.08*p)*moved.scale;
     ctx.save();
     if(scene&&full){ctx.globalAlpha=p;behind(ctx,w,h,o);}
     else{ctx.fillStyle=full?'#0b0b10':'#000000';ctx.globalAlpha=(full?.92:.5)*p;ctx.fillRect(0,0,w,h);}
     ctx.globalAlpha=p;ctx.translate(x+cw*fit/2-cw*s/2,y+ch*fit/2-ch*s/2+(1-p)*h*.05);ctx.scale(s,s);
     if(moved.turn){ctx.translate(cw/2,ch/2);ctx.rotate(moved.turn);ctx.translate(-cw/2,-ch/2);}
     ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.shadowOffsetY=4;
-    for(const item of items){paint(ctx,item,renderModel);ctx.shadowColor='transparent';}
+    for(const item of items){paint(ctx,linkedPhone&&o.frameColor&&item.kind==='rect'&&item.x===0&&item.y===0?{...item,fill:o.frameColor}:item,renderModel);ctx.shadowColor='transparent';}
     if(scene)drawLive(ctx,o,w>=h,time-o.start);
     ctx.restore();
   }
