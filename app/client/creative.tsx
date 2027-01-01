@@ -1,4 +1,4 @@
-import {sceneRevisionImpact} from '../shared/creative-continuity.mjs';
+import {sceneRevisionImpact,identityRevisionImpact} from '../shared/creative-continuity.mjs';
 import {StoryPlanView} from './story-plan-view.tsx';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {characterStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
@@ -458,7 +458,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     const process=target.type==='text'?'script':target.type==='shot'||target.type==='action'?'shot':target.kind==='style'?'direction':'identity';
     const model=routes.overrides[process]??routes.default;
     if(genDisabled||!model||limits.includes(model.provider)){setError('Save the plan and choose an available AI route first.');return;}
-    confirmAi(model,'Refine only this section with AI?',['Only the selected text, shot, or visual identity and its necessary context are sent.','The rest of the draft and all existing media are kept.'],'Refine section',
+    const affected=target.type==='identity'&&draft?(target.kind==='style'?draft.scenes.flatMap(s=>s.production?.shots??[]):identityRevisionImpact(draft,target.id)):[];
+    confirmAi(model,'Refine only this section with AI?',['Only the selected text, shot, or visual identity and its necessary context are sent.',...(target.type==='identity'?[`${affected.length} planned shots use this identity or project style. Review their appearance after refinement.`]:[]),'The rest of the draft and all existing media are kept.'],'Refine section',
       ()=>void send('generate','Starting targeted refinement',{version:seenVersion,target},false));
   }
   const refineLimited=refinement&&limits.includes(refinement.provider);
