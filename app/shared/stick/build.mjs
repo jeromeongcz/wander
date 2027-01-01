@@ -188,7 +188,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const rides=new Map(objects.flatMap(({object,model})=>(object.riders??[]).map(r=>[r.actor,at=>seatPoint(object,model,objectPose(object,model,actions,at),r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,// A child stays a child, also where the plan or a look chosen by hand would make it as tall as a grown-up.
-    ...(cast?.child&&lookOf(actor.id)?.child?{scale:cast.child(lookOf(actor.id))}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:faceOf(cast,lookOf(actor.id))}:{})}));
+    ...(cast?.child&&lookOf(actor.id)?.child?{scale:(actor.scale??1)*cast.child(lookOf(actor.id))*(stage.worldPeople&&!lookOf(actor.id).baby&&!lookOf(actor.id).toddler?1.15:1)}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:faceOf(cast,lookOf(actor.id))}:{})}));
   // How everybody here is built, for whoever works out where their hands can get to.
   if(checking==='bodies')return new Map(actors.map(a=>{const look=lookOf(a.id);return [a.id,{scale:a.scale??1,body:look?cast.body(look):standard,child:!!look?.child}];}));
   // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
@@ -257,12 +257,29 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // Whoever lies there sleeps, unless they say or feel something just then.
   for(const pose of met.poses)if(pose.lying>.6&&!pose.actor.head&&!['talk','smile','sad','fear','angry','surprised','cry','laugh','think','confused','worried','proud'].some(k=>pose.gesture[k]>.65))pose.blink=1;
   for(const pose of met.poses)if(calls.has(pose.actor.id))pose.phone=calls.get(pose.actor.id);
-  const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
+  const workAlias={washDishes:'wipe',knock:'tap',openDoor:'tap',wipeSurface:'wipe',sweepFloor:'sweep'};
+  // World work already supplies both hand targets. Running the generic hand
+  // solver as well can bend the body toward an unrelated drawn prop.
+  const handActions=actions.filter(a=>opening?.action!==a&&!['peek','waitDoor'].includes(a.kind)&&!(a.kind in workAlias));
+  const poses=lying?handle(met.poses,handActions,t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
+  for(const pose of poses){
+    const work=actions.find(a=>a.subject===pose.actor.id&&t>=a.start&&t<a.start+a.duration&&a.kind in workAlias);
+    if(work){
+      pose.stoop=work.kind==='sweepFloor'?.22:.12;
+      if(work.kind==='washDishes')pose.tool=undefined;
+      else if(work.kind==='wipeSurface')pose.tool='cloth';
+      else if(work.kind==='sweepFloor')pose.tool='broom';
+    }
+    const peek=stage.worldPeeks?.[pose.actor.id];if(peek){
+      pose.peekLean=peek.lean;pose.actor={...pose.actor,y:(pose.actor.y??0)+(peek.rise??0)/.55};
+    }
+    if(stage.worldWorkViews?.[pose.actor.id])pose.actor={...pose.actor,view:stage.worldWorkViews[pose.actor.id]};
+  }
   for(const pose of poses)if(stage.worldContacts?.[pose.actor.id]){
     pose.worldContact=stage.worldContacts[pose.actor.id];
     const reach=Math.max(...Object.values(pose.worldContact).map(c=>c.weight));
     if(!pose.sitting&&!pose.lying){
-      pose.stoop=Math.max(pose.stoop??0,.55*reach);
+      pose.stoop=Math.max(pose.stoop??0,(actions.some(a=>a.subject===pose.actor.id&&a.worldTarget?.includes('/smart/'))?.12:.55)*reach);
       const aim=pose.worldContact.left??pose.worldContact.right;
       if(aim)pose.face=mix(pose.face,Math.sign(aim.point[0])||1,reach);
     }
