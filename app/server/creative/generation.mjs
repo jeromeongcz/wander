@@ -4,7 +4,7 @@ import {anchorsAt} from '../../shared/worlds/anchors.mjs';
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {navigationTargets} from '../../shared/worlds/navigation.mjs';
 import {worldReferences} from '../../shared/worlds/provided.mjs';
-import {planProblems} from '../../shared/story-plan.mjs';
+import {planProblems,viewerImproved} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
 import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema,viewShape} from './stick-design.mjs';
@@ -444,7 +444,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
                 if(!impression)break;
                 second.push(impression);
               }
-              if(second.length===candidate.scenes.length&&second.filter(r=>r.bored?.trim()).length<drift.length){
+              if(viewerImproved(reader,second,candidate.scenes.length)){
                 parsed=revised.result;
                 draft=candidate;
                 storyPlan.reader=second;
