@@ -1,6 +1,6 @@
 # AI Story Director plan
 
-Status: documentation proposal, 2027-01-01. No runtime implementation or video acceptance is claimed. This plan extends [the story pipeline review](STORY-PIPELINE-PLAN.md) and preserves the existing renderer, Autopilot, approvals, versions, audio, and 3D place work. Start with story and screenplay quality. Implement one phase at a time with review at each boundary.
+Status: partially implemented on `feature/wander-autopilot` as of 2027-01-02. The default Autopilot flow stops before rendering; first-viewer screenplay review, a bounded pacing rewrite, an initial continuity ledger, targeted revision impact previews, and export-time prop conflict checks have focused coverage. The full director's plan, dependency invalidation, post-render review, and a real multi-scene native video acceptance remain unverified or unimplemented. See [PROGRESS.md](../PROGRESS.md) for the exact scope. This plan extends [the story pipeline review](STORY-PIPELINE-PLAN.md) and preserves the existing renderer, Autopilot, approvals, versions, audio, and 3D place work.
 
 ## Product goal
 
