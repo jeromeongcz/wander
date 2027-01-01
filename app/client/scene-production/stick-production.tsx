@@ -69,7 +69,7 @@ export function StickProduction({production,references}:{production:Production;r
       catch(e){failure=e instanceof Error?e.message:'This change cannot be drawn.';return q;}
       const town=stick.town,anchors=town&&sheet?.townAnchors?.[town.at.key];
       const placement=town&&anchors?placeWorldStages([{id:q.id,stage:draft,spot:town.at,anchors}],stick.designs.models??[]).get(q.id):undefined;
-      return {...q,stick:{...stick,stage:draft,...(town&&placement?{town:{...town,placement:{...placement,resting:town.placement?.resting??{}}}}:{})}};
+      return {...q,stick:{...stick,stage:draft,...(town&&placement?{town:{...town,placement:{...town.placement,...placement,resting:town.placement?.resting??{}}}}:{})}};
     });
     return {failure,data:{...data,shots:next}};
   },[play.data,drafts,sheet]);
