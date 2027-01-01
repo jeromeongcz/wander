@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
-import {createAutopilot} from '../app/server/autopilot.mjs';
+import {autopilotSteps,createAutopilot} from '../app/server/autopilot.mjs';
 import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
@@ -136,12 +136,24 @@ test('after captions move, only their scene is checked again, and what was found
 });
 test('nothing is exported while Check video does not pass; what a person keeps is not asked about again',async t=>{
   const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},first=await project(t,{watched:()=>[big]});
-  assert.equal(first.run.state,'stopped');assert.equal(first.run.step,'video');assert.equal(first.seen.renders,0);assert.equal(first.seen.asked.length,1,'the AI may try once');
+  assert.equal(first.run.state,'stopped');assert.equal(first.run.step,'video-fix');assert.equal(first.seen.renders,0);assert.equal(first.seen.asked.length,3,'the AI stops after three attempts');
   assert.match(first.run.detail,/Not exported: 1 thing needs you. “First”: The pot is bigger than the house. Open Check video in Video Production/);assert.equal(first.store.get('SELECT step FROM projects').step,2,'the project opens where it can be fixed');
   // Stopping before the export is no way around it.
   assert.equal((await first.go({stopBeforeExport:true})).run.state,'stopped');
   assert.throws(()=>first.auto.videoCheck.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.videoCheck.keep('nobody',[]),/not found/);
   first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
+});
+
+test('Video Fix follows Check video and retries a failed AI repair before exporting',async t=>{
+  assert.equal(autopilotSteps[autopilotSteps.indexOf('video')+1],'video-fix');
+  const issue={line:'people',shotId:'q',text:'Lia speaks, but is not in view.'};
+  const {run,seen,said}=await project(t,{watched:s=>s.asked.length<2?[issue]:[]});
+  assert.equal(run.state,'completed',run.detail);
+  assert.equal(seen.asked.length,2);assert.equal(seen.renders,1);
+  assert.match(seen.asked[1].target.instruction,/previous fix did not pass/);
+  assert.match(seen.asked[1].target.instruction,/Lia speaks/);
+  assert.match(said,/Check video found 1 blocking issues/);
+  assert.ok(run.requests<=run.budget);
 });
 test('what somebody kept is asked about again after the shot changed, and choices saved before still count',async t=>{
   const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},p=await project(t,{watched:()=>[big]}),check=p.auto.videoCheck;

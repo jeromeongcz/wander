@@ -24,7 +24,7 @@ import {createVideoCheck} from './video-check.mjs';
 import {roomedIn} from '../shared/stick/design-check.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
 
-export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','approve','export'];
+export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','video-fix','approve','export'];
 /** The export of a video that is finished: nothing is changed, so it only looks again when something was. */
 const exportSteps=['video','approve','export'];
 /** Shots and drawings the AI may change after its look in one run. */
@@ -32,7 +32,7 @@ const MAX_FIXES=8;
 /** Videos made at the same time. The AI answers them together; everything else takes turns on this computer. */
 const MAX_RUNS=2;
 /** The steps that begin with work on this computer; the others begin by asking the AI. */
-const localSteps=new Set(['voices','trim','music','captions','check','look','video','approve','export']);
+const localSteps=new Set(['voices','trim','music','captions','check','look','video','video-fix','approve','export']);
 const error=(status,message)=>new CreativeError(status,message);
 /** The run cannot go on by itself; the message says what a person has to do. */
 class Stop extends Error{}
@@ -393,10 +393,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** The designed place each shot shows. A ready-made place cannot be drawn again. */
   const placesOf=ctx=>{const {draft}=read(ctx.id),models=draft.stickDesigns?.models??[];return new Map(sheetOf(ctx).shots.filter(q=>models.some(m=>m.id===q.stage?.place)).map(q=>[q.id,q.stage.place]));};
   /** Draws again what the check or the AI look found wrong with a drawing: each drawing once in the life of the project, however often the run is continued. */
-  async function redraw(ctx,remarks){
+  async function redraw(ctx,remarks,limit=MAX_FIXES/2){
     const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew “${things.get(id).name}” again`,outside=id=>`“${things.get(id).name}” is outdoors, so it is no longer drawn as a room`,once=id=>roomedIn(designOf(c.draft,id))?outside(id):said(id);
     const meant=kept(ctx.id).map(k=>k.slice(k.indexOf(' ')+1)),faults=planFindings(sheetOf(ctx),[]).filter(f=>f.line==='drawn'&&!meant.includes(f.text)&&c.draft.stickDesigns?.models?.some(m=>m.id===f.designId));
-    const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(once(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,ctx.budget-ctx.requests)));
+    const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(once(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,limit,ctx.budget-ctx.requests)));
     for(const i of todo){
       say(ctx,'Drawing '+things.get(i.designId).name+' again');const old=designOf(read(ctx.id).draft,i.designId);
       // Changing such a drawing would leave its walls, so it is made from the front of the house instead.
@@ -492,11 +492,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {changed,all:true};
   }
   /** One request for each shot or drawing that is still wrong. False when nothing could be asked. */
-  async function askFixes(ctx,left){
+  async function askFixes(ctx,left,limit=MAX_FIXES,round=1){
     const sceneOf=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.sceneId])),items=fixItems(left.filter(f=>!['sound','captions'].includes(f.line)).map(f=>forAi(f,sceneOf.get(f.shotId))));
-    const drawn=await redraw(ctx,items.filter(i=>i.designId).map(i=>({line:'framed',look:true,tab:'References',designId:i.designId,text:i.text})));
-    const todo=items.filter(i=>i.shotId).slice(0,Math.max(0,Math.min(MAX_FIXES-drawn,ctx.budget-ctx.requests)));
-    if(todo.length)await redo(ctx,todo.map(i=>({shotId:i.shotId,sceneId:i.sceneId,instruction:'Put this right and keep what happens in the shot: '+i.text})));
+    const drawn=await redraw(ctx,items.filter(i=>i.designId).map(i=>({line:'framed',look:true,tab:'References',designId:i.designId,text:i.text})),limit);
+    const todo=items.filter(i=>i.shotId).slice(0,Math.max(0,Math.min(limit-drawn,ctx.budget-ctx.requests)));
+    if(todo.length)await redo(ctx,todo.map(i=>({shotId:i.shotId,sceneId:i.sceneId,instruction:(round>1?'The previous fix did not pass. Use a different staging or camera solution. ':'')+'Put this right and keep what happens in the shot: '+i.text})));
     return drawn+todo.length>0;
   }
   function passed(ctx){videoCheck.pass(ctx.id,videoCheck.signatureOf(sheetOf(ctx)));}
@@ -514,13 +514,30 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const left=blocking(await watch(ctx,new Map()));if(left.length){openCheck(ctx);throw refused(ctx,left);}
     passed(ctx);note(ctx,'Every shot passed');
   }
-  /** Check video has to pass before there is a video: what it finds is put right on this computer first, then by the AI once. */
+  /** Check video and hand the findings to the next step. */
   async function video(ctx){
-    await repair(ctx);
-    const seen=new Map(),tried=new Set();let left=await watch(ctx,seen),asked=false;const found=left.length;
-    for(let round=0;left.length&&round<8;round++){
+    const seen=new Map(),left=await watch(ctx,seen);
+    ctx.videoReview={seen,left};
+    note(ctx,`Check video found ${blocking(left).length} blocking issues`);
+  }
+  /** Fix only affected shots, recheck after each change and stop at the agreed budget. */
+  async function videoFix(ctx){
+    if(!ctx.videoReview)await video(ctx);
+    const {seen}=ctx.videoReview,tried=new Set();
+    let left=ctx.videoReview.left,aiRounds=0,used=0;
+    const found=left.length,needsRepair=mustFix(ctx).length>0;
+    if(needsRepair){await repair(ctx);left=await watch(ctx,seen);}
+    for(let round=0;left.length&&round<16;round++){
       let next=await fixHere(ctx,left,tried);
-      if(!next){if(asked||!await askFixes(ctx,blocking(left)))break;asked=true;await repair(ctx);next={all:true};}
+      if(!next){
+        if(used>=MAX_FIXES||ctx.requests>=ctx.budget||aiRounds>=3)break;
+        const before=ctx.requests;
+        say(ctx,`Video Fix: asking AI to repair ${blocking(left).length} blocking issues`);
+        if(!await askFixes(ctx,blocking(left),MAX_FIXES-used,aiRounds+1))break;
+        aiRounds++;
+        used+=ctx.requests-before;
+        await repair(ctx);next={all:true};
+      }
       left=await watch(ctx,seen,next.all?null:next.changed);
     }
     const fixed=found-left.length;left=blocking(left);
@@ -555,7 +572,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(row?.state!=='completed')throw new Final('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
     run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
   }
-  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,video,approve,export:render};
+  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,video,'video-fix':videoFix,approve,export:render};
 
   /** One step. Every step looks at what is already there, so after an error it can simply go on from that point, once. */
   async function attempt(ctx,step){
