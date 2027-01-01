@@ -1,4 +1,4 @@
-import {localPoint,roomViews} from './room-layout.mjs';
+import {localPoint,roomViews,DINING_X} from './room-layout.mjs';
 import {furnitureIn} from './furniture.mjs';
 import {planFurniture} from './furniture-motion.mjs';
 import {layout3d} from '../stick3d/layout.mjs';
@@ -11,7 +11,7 @@ import {countOf} from '../stick/counted.mjs';
 const d=4.4, x1=-6.2, x0=-9.5, living=(x1-2.7)/2, bedroom=(x0+x1)/2;
 const surfaces={
   kitchen:[
-    ['dining-table','Dining table',-1.44,.17,.864,[[-.6768,.12],[-.2256,.12],[.2256,.12],[.6768,.12],[-.55,-.2],[.50,-.2]]],
+    ['dining-table','Dining table',DINING_X,.17,.864,[[-.6768,.12],[-.2256,.12],[.2256,.12],[.6768,.12],[-.55,-.2],[.50,-.2]]],
     ['counter','Kitchen counter',.1,-d/2+.42,.90,[[-1.25,0],[-.90,0],[-.55,0],[-.20,0]]],
   ],
   living:[
