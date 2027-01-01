@@ -6136,3 +6136,9 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - TypeScript and 20 focused navigation, placement, reference and 3D staging tests passed. The broader affected test run initially found a missing existing coverage-table entry for memory; it was added and the focused staging tests passed afterward.
 - Native HyperFrames exported 72 H.264 frames at 1280 × 720 and 24 fps. Sample frames were reviewed at C:/Awesome/wander-navigation-check-20270101/frames.png. Video is C:/Awesome/wander-navigation-check-20270101/render/result.mp4. No provider requests were made.
 - Remaining phases include precise hand contact, door and furniture manipulation, full object collision, outdoor surfaces, fixed world picture links, and a full saved-project acceptance run. Character-to-character avoidance and animated door opening are also pending. No live saved-project browser check was performed.
+## Character asset workspace — 2027-01-01
+
+- Assets → Characters lists full character designs and saved characters on the left. Women, Men, Children & teens, and Older adults group the built-in designs. Hairstyles appear on the right for built-in characters.
+- The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.
+- The character workspace offers only Cinematic Cartoon 3D and Storybook Cartoon 3D. Opening a 2D project or switching from another asset tab cannot switch the character workspace to 2D. Existing projects and other asset tabs retain their settings.
+- TypeScript, the focused library tests and a desktop/mobile browser check passed. The browser check covers character selection, hairstyle changes, playback and horizontal overflow. A desktop screenshot was reviewed. No AI requests or new dependencies were used.

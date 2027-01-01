@@ -50,6 +50,10 @@ export function createStickLibrary({store,creative}){
       if(!copy)fail(400,'This library item can no longer be read.');
       const approved={...designs.approved};delete approved[id];
       const next={...draft,stickDesigns:{...designs,approved,[key]:[...designs[key].filter(d=>d.id!==id),copy]}};
+      // A saved character owns its appearance. Earlier preset choices must not override it.
+      if(row.kind==='character')for(const field of ['looks','hairs','heads']){
+        if(next.stickDesigns[field]){const {[id]:_,...others}=next.stickDesigns[field];next.stickDesigns[field]=others;}
+      }
       return creative.saveDraft(projectId,{version,draft:next});
     },
     remove(itemId){
