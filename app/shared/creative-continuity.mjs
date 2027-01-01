@@ -25,7 +25,7 @@ export function continuityLedger(draft){
         }
         lastSeen.set(id,{...now,sceneId:scene.production.id,shotId:shot.id,actions:stage.actions});
       }
-      shots.push({sceneId:scene.production.id,shotId:shot.id,environment:scene.environment,
+      shots.push({sceneId:scene.production.id,shotId:shot.id,environment:scene.environment,environmentId:draft.environments?.find(e=>e.name===scene.environment)?.identity?.id??null,
         characterIds:[...(shot.characterIds??[])],objectIds:[...(shot.objectIds??[])],
         instances:[...instances].map(([id,state])=>({id,...state}))});
     }
@@ -44,7 +44,7 @@ export function sceneRevisionImpact(draft,sceneId){
 /** Shots whose saved character or object references use a selected identity. */
 export function identityRevisionImpact(draft,id){
   return continuityLedger(draft).shots.filter(s=>
-    s.characterIds.includes(id)||s.objectIds.includes(id)||s.instances.some(p=>p.model===id))
+    s.characterIds.includes(id)||s.environmentId===id||s.objectIds.includes(id)||s.instances.some(p=>p.model===id))
     .map(s=>({sceneId:s.sceneId,shotId:s.shotId}));
 }
 
