@@ -13,7 +13,8 @@ test('character assets provide a responsive library, playback and appearance con
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}`);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
   const library=page.getByRole('complementary',{name:'Character library'}),preview=page.getByRole('region',{name:'Character preview'}),appearance=page.getByRole('complementary',{name:'Appearance'});
-  const style=appearance.getByLabel('Art style');
+  const style=library.getByLabel('Art style');
+  assert.equal(await appearance.getByLabel('Art style').count(),0);
   assert.deepEqual(await style.locator('option').allTextContents(),['Cinematic Cartoon 3D','Storybook Cartoon 3D']);
   assert.equal(await style.inputValue(),'Cinematic Cartoon 3D');
   await library.getByRole('button',{name:'Women',exact:true}).waitFor();
@@ -31,12 +32,12 @@ test('character assets provide a responsive library, playback and appearance con
   await library.getByRole('button',{name:'Men',exact:true}).click();
   await characters.getByRole('button',{name:'Man',exact:true}).click();
   await appearance.getByRole('group',{name:'Hairstyles'}).getByRole('button').first().click();
-  await appearance.getByLabel('Art style').selectOption('Storybook Cartoon 3D');
+  await style.selectOption('Storybook Cartoon 3D');
   await library.getByRole('button').first().waitFor();
   await page.getByRole('tab',{name:'Objects',exact:true}).click();
   await page.locator('.media-bar').getByLabel('Art style').selectOption('Cinematic Cartoon');
   await page.getByRole('tab',{name:'Characters',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('.character-studio-appearance select')?.value==='Cinematic Cartoon 3D');
+  await page.waitForFunction(()=>document.querySelector('.character-studio-library select')?.value==='Cinematic Cartoon 3D');
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390),'no horizontal page overflow');
   assert.deepEqual(errors,[]);

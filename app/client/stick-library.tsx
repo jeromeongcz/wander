@@ -168,6 +168,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const studio=()=>active&&<div className="character-studio">
     <aside className="character-studio-library" aria-label="Character library">
       <h3>Character library</h3>
+      <label className="character-studio-style">Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-groups" role="group" aria-label="Character categories">{groups.map(g=><button type="button" key={g.title} aria-pressed={g===people} onClick={()=>{setGroup(g.title);resetCharacter();}}>{g.title}</button>)}</div>
       <div className="character-studio-list" role="group" aria-label="Characters">{people.looks.map(look=><button type="button" key={look.n} className="character-studio-card" aria-label={look.name} aria-pressed={look===active} onClick={()=>selectLook(look)}>
         {characterPicture(look,{width:140})}<span>{look.name}</span>
@@ -185,7 +186,6 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </section>
     <aside className="character-studio-appearance" aria-label="Appearance">
       <h3>Appearance</h3>
-      <label>Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-views"><strong>View</strong><div role="group" aria-label="Character view">{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!!motion.from&&!motion.from.includes(s)} onClick={()=>setSide(s)}>{s}</button>)}</div></div>
       {active.saved?<p className="muted">This saved character keeps its own appearance.</p>:<div className="character-studio-hair"><strong>Hairstyles</strong><div role="group" aria-label="Hairstyles">{hairsFor(active.n).map(h=><button type="button" key={h.n} title={h.name} aria-pressed={h.n===hair} onClick={()=>setHairChoice(h.n)}>
         <Person n={active.n} hair={h.n} sheet={people.sheet} framing="close" label={h.name} width={140} style={artStyle}/><span>{h.name}</span>

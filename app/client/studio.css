@@ -3809,6 +3809,7 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .character-studio-library,.character-studio-appearance,.character-studio-transport{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:12px;min-width:0}
 .character-studio h3{font-size:16px;margin:0 0 4px;color:var(--fg)}
 .character-studio-library,.character-studio-appearance,.character-studio-center{display:grid;gap:12px;min-width:0}
+.character-studio-style{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}
 .character-studio-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .character-studio button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--control) 76%,var(--accent));color:var(--fg)}
 .character-studio-groups button,.character-studio-views button,.character-studio-actions button{font-size:12px;min-width:0;min-height:36px;padding:6px 8px;white-space:normal;text-align:center;justify-content:center}
