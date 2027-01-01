@@ -1,10 +1,11 @@
+import {furnitureIn} from './furniture.mjs';
 import {walkMap} from './walk.mjs';
 import {placesIn} from './spots.mjs';
 import {localPoint} from './room-layout.mjs';
 import {WORLD_SCALE} from '../stick3d/layout.mjs';
 
 const targetsCache=new WeakMap(),routesCache=new WeakMap(),maps=new WeakMap();
-const C=4.4, x1=-5.4, x0=-8.7, living=(x1-2.7)/2;
+const C=4.4, x1=-6.2, x0=-9.5, living=(x1-2.7)/2;
 /** Named destinations use the same local coordinates as the house geometry. */
 export function navigationTargets(world,places){
   if(!world)return [];
@@ -18,7 +19,7 @@ export function navigationTargets(world,places){
     };
     add('door/kitchen','Kitchen door','door',1.45,C/2-.45);
     add('door/living','Living room door','door',(x1-2.7)/2+.85,C/2-.45);
-    add('seat/kitchen-chair','Kitchen chair','seat',-1.44-1.88/2-.35,.17,-2.55,.98);
+    add('seat/kitchen-chair','Kitchen chair','seat',-1.95,1.25,-1.15,1.35);
     add('seat/living-sofa','Living room sofa','seat',living-.1,-C/2+.6,living-.1,-.85);
     add('seat/living-armchair','Living room armchair','seat',x1+.55,.25,x1+1.15,.9);
     add('seat/bedroom-bed','Bedroom bed','seat',(x0+x1)/2-.35,-C/2+1.3,(x0+x1)/2+.7,1.45);
@@ -42,15 +43,27 @@ export function worldRoutes(world,town,stage,layout,stand){
   if(!world||!town?.at||!stage?.actions?.some(a=>a.worldTarget))return {routes:{},warnings:[]};
   let cache=routesCache.get(world);if(!cache){cache=new WeakMap();routesCache.set(world,cache);}
   let bySpot=cache.get(stage);if(!bySpot){bySpot=new Map();cache.set(stage,bySpot);}
-  const key=town.at.key+'|'+layout.streetZ;
+  const key=town.at.key+'|'+layout.streetZ+'|'+JSON.stringify(town.placement?.furniture?.initial??{});
   if(bySpot.has(key))return bySpot.get(key);
   const targets=new Map(navigationTargets(world,town.places).map(t=>[t.id,t]));
-  let map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}
+  const positions=town.placement?.furniture?.initial??{};
+  let map;
+  if(Object.keys(positions).length)map=walkMap(world,{furniturePositions:positions});
+  else {map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}}
   const routes={},warnings=[],last=new Map(),starts={};
   const toWorld=([x,z])=>localPoint(town.at,x,z-layout.streetZ);
   for(const a of [...stage.actions].sort((p,q)=>p.start-q.start)){
     if(!a.worldTarget||!['walk','run','sit','stand'].includes(a.kind))continue;
-    const actor=layout.actors.find(p=>p.id===a.subject),target=targets.get(a.worldTarget);
+    const actor=layout.actors.find(p=>p.id===a.subject);
+    let target=targets.get(a.worldTarget);
+    if(target?.kind==='seat'){
+      const f=furnitureIn(world).find(f=>f.houseId+'/'+({chair:'seat/kitchen-chair',sofa:'seat/living-sofa',armchair:'seat/living-armchair'}[f.kind]??'')===target.id);
+      const p=f&&positions[f.id],h=f&&world.items.find(i=>i.id===f.houseId);
+      if(p&&h){
+        const old=localPoint(h,f.x,f.z),next=localPoint(h,p.x,p.z),dx=next[0]-old[0],dz=next[1]-old[1];
+        target={...target,x:target.x+dx,z:target.z+dz,approach:[target.approach[0]+dx,target.approach[1]+dz]};
+      }
+    }
     if(!actor||!target||(['sit','stand'].includes(a.kind)&&target.kind!=='seat')){
       warnings.push(a.subject+': the world target is missing or incompatible.');continue;
     }

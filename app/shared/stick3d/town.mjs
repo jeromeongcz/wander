@@ -66,6 +66,11 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
       const k=ease((time-put.start)/put.duration);
       position=mix(position,[dest.x,dest.y,streetZ+dest.z],k);
     }
+    const table=town.placement?.furniture?.moves?.find(m=>m.id.endsWith('/living/furniture/coffee-table'));
+    if(table&&a?.surface==='coffee-table'&&!c.of&&!dest){
+      const t=clamp((time-table.contact)/(table.end-table.contact),0,1);
+      position=[position[0]+(table.goal[0]-table.center[0])*t,position[1],position[2]+(table.goal[1]-table.center[1])*t];
+    }
     const walker=actors.find(a=>a.id===(c.of??c.id.split(':')[0])&&a.worldPosition);
     if(walker){
       const [x,,z]=townStand(town,[walker.x,0,walker.z],streetZ,walker.id);
@@ -190,6 +195,25 @@ export function townSet(town,time,streetZ){
   const doors=new Map();
   group.traverse(o=>{const id=o.userData.worldDoor;if(id){if(!doors.has(id))doors.set(id,[]);doors.get(id).push(o);}});
   group.userData.doorMeshes=doors;
+  const furniture=new Map();
+  group.traverse(o=>{if(o.userData.worldFurniture)furniture.set(o.userData.worldFurniture,o);});
+  group.userData.furnitureMeshes=furniture;
+  // The room cutaway removes the front wall. Furniture in the selected
+  // room must remain solid even when it sits inside that cutaway volume.
+  const furnitureMaterials=new Map();
+  if(town.at.houseId&&town.at.room)for(const [id,part] of furniture){
+    if(!id.startsWith(town.at.houseId+'/'+town.at.room+'/furniture/'))continue;
+    part.traverse(o=>{
+      if(!o.isMesh)return;
+      const original=o.material;
+      if(!furnitureMaterials.has(original)){
+        const copy=original.clone();copy.clippingPlanes=[];copy.clipIntersection=false;
+        furnitureMaterials.set(original,copy);
+      }
+      o.material=furnitureMaterials.get(original);
+    });
+  }
+  group.userData.dispose=()=>{for(const m of furnitureMaterials.values())m.dispose();built.dispose();};
   clearView(group,town,streetZ);
   return group;
 }

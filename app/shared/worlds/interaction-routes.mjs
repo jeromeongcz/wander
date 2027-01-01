@@ -20,7 +20,10 @@ export function interactionRoutes(world,town,stage,layout,stand){
   let byTown=plans.get(stage);if(!byTown){byTown=new WeakMap();plans.set(stage,byTown);}
   if(byTown.has(town.placement))return byTown.get(town.placement);
   if(!(stage.actions??[]).some(a=>['pickup','putdown'].includes(a.kind)&&town.placement.bindings?.[a.object]))return {segments:{},warnings:[],blocked:[]};
-  let map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}
+  const positions=town.placement?.furniture?.initial??{};
+  let map;
+  if(Object.keys(positions).length)map=walkMap(world,{furniturePositions:positions});
+  else {map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}}
   const segments={},warnings=[],blocked=[],last=new Map(),spot=town.at,Z=layout.streetZ;
   const ordered=[...(stage.actions??[])].sort((a,b)=>a.start-b.start);
   for(const a of ordered){

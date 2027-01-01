@@ -1,8 +1,10 @@
 /** Where people and vehicles can go in a world: never through walls, furniture or water; through doors, up steps, over bridges. */
+import {furnitureIn} from './furniture.mjs';
 import {curve,footprints} from './footprints.mjs';
 import {BEDROOM,LIVING,hasRooms,roomSize} from './room-layout.mjs';
 
 const CELL=.3;
+function localPosition(it,x,z){const a=it.turn??0;return [it.x+x*Math.cos(a)+z*Math.sin(a),it.z-x*Math.sin(a)+z*Math.cos(a)];}
 /** A rectangle given by its middle and size in a thing's own frame, as a box in the world. */
 function box(it,x,z,w,d){
   const c=Math.cos(it.turn??0),s=Math.sin(it.turn??0),cx=it.x+x*c+z*s,cz=it.z-x*s+z*c,hw=(Math.abs(c)*w+Math.abs(s)*d)/2,hd=(Math.abs(s)*w+Math.abs(c)*d)/2;
@@ -11,7 +13,7 @@ function box(it,x,z,w,d){
   return bounds;
 }
 /** The story house: walls with their doorways, and the furniture in its four rooms. */
-function storyHouse(it){
+function storyHouse(it,options={}){
   const {w,d}=roomSize(it),x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b)=>out.push(box(it,x,z,a,b));
   const wall=(from,to,z)=>add((from+to)/2,z,to-from,.14);
   wall(x0,w/2,-d/2);
@@ -22,16 +24,23 @@ function storyHouse(it){
   // Table, counter and fridge; sofa, low table, television and shelf; bed, cabinet and desk.
   add(-1.44,.17,1.9,.9);add(0,-d/2+.42,5.2,.68);add(2.22,-d/2+.45,.76,.64);
   const s=(x1-w/2)/2,b=(x0+x1)/2;
-  add(s-.1,-d/2+.6,1.9,.72);add(x1+.55,.25,.72,.85);add(s,.15,1,.55);add(-w/2-.34,-.55,.52,1.1);
+  for(const f of furnitureIn({items:[{...it,id:it.id??'__house'}]})){
+    if(f.id===options.ignoreFurniture)continue;
+    const p=options.furniturePositions?.[f.id]??f;
+    addBox(f,p);
+  }
+  function addBox(f,p){
+    const [cx,cz]=localPosition(it,p.x,p.z);out.push(box({x:cx,z:cz,turn:(it.turn??0)+f.turn},0,0,f.w,f.d));}
+  add(-w/2-.34,-.55,.52,1.1);
   add(b-.35,-d/2+1.3,1.8,2.3);add(x1-.38,-.35,.66,1.22);add(x0+.42,.7,.6,.95);
   // The porch rail, open before both doors.
   wall(x0,x1,d/2+1.4);wall(x1,sala-.6,d/2+1.4);wall(sala+.6,.6,d/2+1.4);
   return out;
 }
 /** What stands solid for one thing in the world. */
-function solidsOf(it){
+function solidsOf(it,options={}){
   const all=(...rows)=>rows.map(r=>box(it,...r));
-  if(hasRooms(it))return storyHouse(it);
+  if(hasRooms(it))return storyHouse(it,options);
   if(it.type==='house'||it.type==='store')return all([0,0,it.w??4,it.d??3.4]);
   if(it.type==='place')return all([0,0,it.w??8,it.d??6]);
   if(it.type==='stall')return all([0,0,2,1.2]);
@@ -92,7 +101,7 @@ export function worldFloor(world,x,z){
   return floor(x,z);
 }
 
-export function walkMap(world){
+export function walkMap(world,options={}){
   const items=world.items,xs=items.map(i=>i.x),zs=items.map(i=>i.z),X=Math.min(-20,...xs)-8,Z=Math.min(-30,...zs)-8,cols=Math.ceil((Math.max(20,...xs)+8-X)/CELL),rows=Math.ceil((Math.max(12,...zs)+8-Z)/CELL);
   const water=items.filter(i=>i.type==='water'&&i.points).map(i=>({w:i.w,line:curve(i.points,.5)}));
   const decks=items.filter(i=>i.kind==='bridge'||i.kind==='footbridge').map(i=>i.kind==='bridge'?{box:box(i,0,0,(i.w??5)-.3,(i.d??19)+5),y:.74}:{box:box(i,0,0,4.6,1.5),y:.5});
@@ -102,7 +111,7 @@ export function walkMap(world){
     const g=new Uint8Array(cols*rows),each=([a,b,c,d],fn)=>{for(let j=Math.max(0,Math.ceil((b-Z)/CELL));j<rows&&Z+j*CELL<=d;j++)for(let i=Math.max(0,Math.ceil((a-X)/CELL));i<cols&&X+i*CELL<=c;i++)fn(j*cols+i,X+i*CELL,Z+j*CELL);};
     for(const river of water)for(const [x,z] of river.line){const h=river.w/2+r;each([x-h,z-h,x+h,z+h],(k,px,pz)=>{if(Math.hypot(px-x,pz-z)<h)g[k]=1;});}
     for(const deck of decks)each(deck.box,(k,x,z)=>{if(inside(deck.box,x,z,-r*.5))g[k]=0;});
-    for(const it of items)for(const shape of solidsOf(it)){const [a,b,c,d]=shape;if(c>a||d>b)each([a-r,b-r,c+r,d+r],(k,px,pz)=>{if(!shape.contains||shape.contains(px,pz,r))g[k]=1;});}
+    for(const it of items)for(const shape of solidsOf(it,options)){const [a,b,c,d]=shape;if(c>a||d>b)each([a-r,b-r,c+r,d+r],(k,px,pz)=>{if(!shape.contains||shape.contains(px,pz,r))g[k]=1;});}
     return g;
   };
   const feet=grid(.22),wheels=grid(.85);
@@ -153,7 +162,7 @@ export function walkMap(world){
   }
   // Continuous clearance is used to check the ends of paths and the
   // space between grid cells. The grid remains the route-search accelerator.
-  const obstacles=items.flatMap(solidsOf).filter(([a,b,c,d])=>c>a||d>b);
+  const obstacles=items.flatMap(it=>solidsOf(it,options)).filter(([a,b,c,d])=>c>a||d>b);
   function blockedAt(x,z,r=.22){
     const inDeck=decks.some(deck=>inside(deck.box,x,z,-r*.5));
     if(!inDeck)for(const river of water)for(let i=0;i<river.line.length-1;i++){

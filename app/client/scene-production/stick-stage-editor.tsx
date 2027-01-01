@@ -25,7 +25,7 @@ import './stick-stage-editor.css';
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;targetAnchor?:string;worldTarget?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
 export type Stage={environment:string;effect:string;camera:string;shot?:string;focus?:string;refocus?:{to:string;start:number};time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;instance?:string;anchor?:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
-const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
+const title=(text:string)=>text==='moveFurniture'?'Move furniture':text.charAt(0).toUpperCase()+text.slice(1);
 const cameraName=(camera:string)=>({push:'Strong move in',reveal:'Pull back'})[camera]??title(camera);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
@@ -75,8 +75,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>{
     if(i!==at)return a;
     const next={...a,...change};
-    if(change.kind&&!['walk','run','sit','stand'].includes(change.kind))delete next.worldTarget;
-    if(change.kind&&change.kind!=='putdown')delete next.targetAnchor;
+    if(change.kind&&!['walk','run','sit','stand','moveFurniture'].includes(change.kind))delete next.worldTarget;
+    if(change.kind&&!['putdown','moveFurniture'].includes(change.kind))delete next.targetAnchor;
     return next;
   })});
   return <section className="stick-stage-editor" aria-label="Shot staging">
@@ -116,7 +116,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       <small className="muted">Choose a location in this scene’s world. Automatic uses a free surface or floor slot.</small>
       {(stage.props??[]).map((p,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
-        return <div className="stage-fields" key={i}>{select(model?.name??sheet?.townObjectNames?.[p.model]??p.model,p.anchor??'',['',...anchors.map(a=>a.id)],anchor=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,anchor:anchor||undefined}:q)}),anchorLabel)}</div>;
+        return <div className="stage-fields" key={i}>{select(model?.name??sheet?.townObjectNames?.[p.model]??p.model,p.anchor??'',['',...anchors.filter(a=>a.kind!=='furniture').map(a=>a.id)],anchor=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,anchor:anchor||undefined}:q)}),anchorLabel)}</div>;
       })}
       {placementWarnings.map(w=><p className="warn-text" role="status" key={w}>{w}</p>)}
     </section>}
@@ -158,11 +158,16 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
             ['',...sheet.townTargets.filter(t=>['sit','stand'].includes(a.kind)?t.kind==='seat':true).map(t=>t.id)],
             worldTarget=>action(i,{worldTarget:worldTarget||undefined,...(['walk','run'].includes(a.kind)?{targetX:a.targetX??1}:{})}),
             id=>sheet.townTargets?.find(t=>t.id===id)?.label??'Free staging')}
+          {a.kind==='moveFurniture'&&sheet?.townFurniture&&select('Furniture',a.worldTarget??'',
+            ['',...sheet.townFurniture.filter(f=>anchors.some(q=>q.id.startsWith(f.houseId+'/'+f.room+'/floor/'))).map(f=>f.id)],
+            worldTarget=>action(i,{worldTarget:worldTarget||undefined}),id=>sheet.townFurniture?.find(f=>f.id===id)?.label??'Choose furniture')}
+          {a.kind==='moveFurniture'&&select('Move to floor spot',a.targetAnchor??'',['',...anchors.filter(q=>q.kind==='furniture'&&q.furnitureId===a.worldTarget||q.kind==='floor').map(q=>q.id)],
+            targetAnchor=>action(i,{targetAnchor:targetAnchor||undefined}),anchorLabel)}
           {travels.includes(a.kind)&&!a.worldTarget&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
           {a.kind==='look'&&select('Looks at',a.at??'',others(a.subject),at=>action(i,{at}),name)}
           {partnered.includes(a.kind)&&select(a.kind==='give'?'Gives it to':'With',a.with??'',others(a.subject),other=>action(i,{with:other}),name)}
           {(handKinds.includes(a.kind)||a.kind==='give'&&takes('give').length>0)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)||a.kind==='give'?['']:[]),...takes(a.kind)],object=>action(i,{object:object||undefined,onto:undefined,spot:undefined}),id=>id?thingName(id):workKinds.includes(a.kind)?'Part of the place':'Choose a thing')}
-          {a.kind==='putdown'&&anchors.length>0&&select('World destination',a.targetAnchor??'',['',...anchors.filter(q=>!q.provided).map(q=>q.id)],targetAnchor=>action(i,{targetAnchor:targetAnchor||undefined}),anchorLabel)}
+          {a.kind==='putdown'&&anchors.length>0&&select('World destination',a.targetAnchor??'',['',...anchors.filter(q=>!q.provided&&q.kind!=='furniture').map(q=>q.id)],targetAnchor=>action(i,{targetAnchor:targetAnchor||undefined}),anchorLabel)}
           {a.kind==='putdown'&&ofPlace(a.object)&&select('Puts it',a.onto??'',['',...(things.find(t=>t.id===a.object)?.kind==='food'?plates.map(t=>t.id):[])],onto=>action(i,{onto:onto||undefined,spot:undefined}),id=>id?'On '+thingName(id):a.spot?'Where you dragged it':'Back where it was')}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom',...(moves?['push','reveal']:[])],camera=>action(i,{camera:camera||undefined}),camera=>camera?cameraName(camera):sameAsShot(camera))}

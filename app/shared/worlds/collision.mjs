@@ -67,7 +67,10 @@ export function worldMotionWarnings(world,town,stage,layout,stand,navigation,int
   if(!world||!town?.at||!stage?.actors?.length)return [];
   const nav=navigation?.routes??{},parts=interactions?.segments??{};
   if(!Object.keys(nav).length&&!Object.keys(parts).length)return [];
-  let map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}
+  const positions=town.placement?.furniture?.initial??{};
+  let map;
+  if(Object.keys(positions).length)map=walkMap(world,{furniturePositions:positions});
+  else {map=maps.get(world);if(!map){map=walkMap(world);maps.set(world,map);}}
   const toWorld=([x,z])=>localPoint(town.at,x,z-layout.streetZ);
   const tracks={},radii={},warnings=[],duration=Math.max(0,...(stage.actions??[]).map(a=>a.start+a.duration));
   for(const actor of layout.actors){

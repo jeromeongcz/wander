@@ -1,5 +1,7 @@
 import {worldById} from '../worlds/library.mjs';
 import {placesIn} from '../../shared/worlds/spots.mjs';
+import {anchorsAt} from '../../shared/worlds/anchors.mjs';
+import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {navigationTargets} from '../../shared/worlds/navigation.mjs';
 import {worldReferences} from '../../shared/worlds/provided.mjs';
 import {planProblems} from '../../shared/story-plan.mjs';
@@ -156,8 +158,13 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
     assertFree(id);
     const continuity=seriesContext(p);
     const world=(c.config.town==='built-in-isidro'&&c.draft?.projectTown)||(c.config.town&&worldById(store,c.config.town));
+    const home=c.draft?.households?.find(h=>h.name===stageScene?.home?.family);
+    const furniture=stage==='scene-shots'&&world&&home?.houseId?furnitureIn(world).filter(f=>f.houseId===home.houseId).map(f=>{
+      const spot=placesIn(world).find(s=>s.houseId===f.houseId&&s.room===f.room);
+      return {id:f.id,label:f.label,destinations:spot?anchorsAt(world,spot).filter(a=>a.furnitureId===f.id).map(a=>a.id):[]};
+    }):[];
     const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label),
-      ...(stage==='scene-shots'?{availableTownTargets:navigationTargets(world,placesIn(world)).filter(t=>{
+      ...(stage==='scene-shots'?{availableFurniture:furniture,availableTownTargets:navigationTargets(world,placesIn(world)).filter(t=>{
         if(t.kind==='place')return true;
         const house=world.items.find(i=>i.id&&t.id.startsWith(i.id+'/'));
         const home=c.draft?.households?.find(h=>h.name===stageScene?.home?.family);

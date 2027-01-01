@@ -211,7 +211,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     const here={at:entry.spot,placement:placements.get(entry.id)},layout=layout3d(entry.stage),
       plan=interactionRoutes(townWorld,here,entry.stage,layout,townStand),
       nav=worldRoutes(townWorld,here,entry.stage,layout,townStand),
-      warnings=[...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan)];
+      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan)];
     if(warnings.length)fail(warnings.join(' '));
   }
   if(townWorld)for(const [i,shot] of shots.entries()){

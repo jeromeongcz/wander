@@ -6167,3 +6167,12 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.
 - The character workspace offers only Cinematic Cartoon 3D and Storybook Cartoon 3D. Opening a 2D project or switching from another asset tab cannot switch the character workspace to 2D. Existing projects and other asset tabs retain their settings.
 - TypeScript, the focused library tests and a desktop/mobile browser check passed. The browser check covers character selection, hairstyle changes, playback and horizontal overflow. A desktop screenshot was reviewed. No AI requests or new dependencies were used.
+
+## 2027-01-01: Movable world furniture
+
+- Added named kitchen chairs, sofas, armchairs, coffee tables and stools in furnished story houses. Scene and Shot Planning offers Move furniture with a piece and floor destination.
+- The planner approaches the piece, checks its swept footprint and the character's route, and moves the same world geometry. The coffee table's decorations and placement slots follow it. Final positions carry into later shots and affect walking routes.
+- The room cutaway keeps selected-room furniture visible. The camera frames the approach and push from the side.
+- Movement is a straight slide within one room. Blocked paths, insufficient time and incompatible destinations are reported. Lifting, rotating, multiple people moving one piece and arbitrary mesh collision remain outside this phase.
+- TypeScript and 84 focused tests passed. A native HyperFrames H.264 export produced 216 frames at 1280 × 720, 24 fps, 9 seconds. Reviewed sampled frames including the push at C:/Awesome/wander-furniture-check-20270101-final/frames.png. Video is C:/Awesome/wander-furniture-check-20270101-final/render/result.mp4.
+- No provider requests or new dependencies were used. Full saved-project browser acceptance and broader collision and outdoor interaction phases remain open.

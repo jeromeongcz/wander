@@ -1,3 +1,4 @@
+import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
 import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {worldById,worldDesigns} from '../worlds/library.mjs';
@@ -473,7 +474,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const plan=worldRoutes(world,{at:e.spot,places:town.places},e.stage,layout3d(e.stage),townStand);
       return [e.id,plan.warnings];
     }));
-    return {town:town.id,townTargets,navigationWarnings,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
+    return {town:town.id,townTargets,townFurniture:furnitureIn(world).map(({id,label,houseId,room})=>({id,label,houseId,room})),navigationWarnings,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{
     const version=r.byVersion.get(key+':'+v.original_id);

@@ -5,6 +5,8 @@ import {builtInWorlds} from '../worlds/world.mjs';
 import {worldRoutes,routedActors} from '../worlds/navigation.mjs';
 import {contactTargets,objectGrips,gripSides} from '../worlds/contact.mjs';
 import {interactionRoutes,interactionActors,interactionWalks,interactionCamera} from '../worlds/interaction-routes.mjs';
+import {furnitureContacts,furnitureCamera} from '../worlds/furniture-motion.mjs';
+import {furnitureOffsets} from '../worlds/furniture.mjs';
 import {doorOpenings,doorAmount} from '../worlds/doors.mjs';
 import {walkingViews} from '../worlds/walk-facing.mjs';
 import {layout3d} from './layout.mjs';
@@ -33,8 +35,12 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   // Give the flat pose renderer a horizontal step even for a depth-only route.
   // The world route supplies the actual position in both preview and export.
   const interactions=town?interactionRoutes(townWorld,town,stage,layout3d(stage),townStand):{segments:{},blocked:[]};
-  const doors=town?doorOpenings(townWorld,town,stage,layout3d(stage),routes,interactions):{};
-  const extraWalks=town?interactionWalks(interactions,town.at,layout3d(stage).streetZ):[];
+  const furniture=town?.placement?.furniture;
+  const movement=furniture?.moves?.length?{...interactions,segments:{...interactions.segments}}:interactions;
+  if(movement!==interactions)for(const [id,parts] of Object.entries(furniture.segments))
+    movement.segments[id]=[...(movement.segments[id]??[]),...parts].sort((a,b)=>a.start-b.start);
+  const doors=town?doorOpenings(townWorld,town,stage,layout3d(stage),routes,movement):{};
+  const extraWalks=town?interactionWalks(movement,town.at,layout3d(stage).streetZ):[];
   const posedStage=Object.keys(routes.routes).length?{...stage,actions:stage.actions.map((a,i)=>{
     const route=routes.routes[i];
     if(!route?.points)return a;
@@ -44,7 +50,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   })}:stage;
   const movingStage=extraWalks.length?{...posedStage,actions:[...posedStage.actions,...extraWalks]}:posedStage;
   const planned=cutoutsFor(townStick({...stick,stage:movingStage}),seconds,time,h,{aspect:w/h,solidFor:town?()=>null:solidFor,figureFps:stage.gateFigureFps}),{layout,solids}=planned;
-  const walking=town?interactionActors(routedActors(planned.actors,stage,routes,time),interactions,town.at,layout.streetZ,time):planned.actors;
+  const walking=town?interactionActors(routedActors(planned.actors,stage,routes,time),movement,town.at,layout.streetZ,time):planned.actors;
   let cutouts=town?townCutouts(town,planned.cutouts,stick.designs,stage,layout.streetZ,time,walking):planned.cutouts;
   const actors=town?walking.map(a=>{
     const [x,,z]=townStand(town,[a.x,0,a.z],layout.streetZ,a.id);
@@ -52,10 +58,12 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   }):walking;
   const framed=stageCamera(stick,actors,seconds,time,w/h,adjust);
   let cam=town?townCamera(town,framed,layout.streetZ,{stage:stick.stage,actors,seconds,time,vehicle:vehicleOf(stick.stage,cutouts)}):framed;
-  const interactionFrame=town&&interactionCamera(interactions,town.at,layout.streetZ,w/h);
+  const interactionFrame=town&&interactionCamera(movement,town.at,layout.streetZ,w/h);
   if(interactionFrame)cam={...cam,...interactionFrame};
+  const furnitureFrame=town&&furnitureCamera(furniture,town.at,layout.streetZ,w/h);
+  if(furnitureFrame)cam={...cam,...furnitureFrame};
   if(town){
-    const views=walkingViews(town,layout,stage,routes,interactions,cam,time);
+    const views=walkingViews(town,layout,stage,routes,movement,cam,time);
     // The cut-out must face the direction of travel, including a walk into
     // the scene. Its position still comes from the same world route.
     const viewStage=Object.keys(views).length?{...movingStage,
@@ -64,6 +72,8 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
     }:movingStage;
     const worldGrips=gripSides(town,stage,interactions,cam.position,layout.streetZ);
     const worldContacts=contactTargets(town,stage,actors,cam.position,layout.streetZ,time,interactions.blocked,objectGrips(stage,stick.designs.models??[]),worldGrips);
+    const furnitureHands=furnitureContacts(furniture,town.at,actors,cam.position,layout.streetZ,time);
+    for(const [id,hands] of Object.entries(furnitureHands))worldContacts[id]={...worldContacts[id],...hands};
     // The same pose supplies the visible hands and the carried world mesh.
     const posed=Object.keys(worldGrips).length||Object.keys(worldContacts).length||viewStage!==movingStage
       ?cutoutsFor(townStick({...stick,stage:{...viewStage,worldContacts,worldGrips}}),seconds,time,h,{aspect:w/h,solidFor:()=>null,figureFps:stage.gateFigureFps})
@@ -82,6 +92,15 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
         const amount=doorAmount(doors[id],time);
         for(const leaf of leaves)leaf.rotation.y=leaf.userData.side*1.45*amount;
       }
+      const meshes=scene.userData.worldFurniture;
+      if(meshes){
+        const positions=furnitureOffsets(furniture,time);
+        for(const [id,mesh] of meshes){
+          mesh.position.copy(mesh.userData.home);
+          const initial=furniture?.initial?.[id],p=positions[id]??(initial?[initial.x,initial.z]:null);
+          if(p){mesh.position.x=p[0];mesh.position.z=p[1];}
+        }
+      }
       const anchors=scene.userData.worldAnchors;
       if(!anchors)return;
       for(const [id,mesh] of anchors){
@@ -95,7 +114,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
     },
     setup:scene=>{
       // The town brings its own sky and light.
-      if(town){const set=townSet(town,stage.time,layout.streetZ);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;scene.userData.worldDoors=set.userData.doorMeshes;return;}
+      if(town){const set=townSet(town,stage.time,layout.streetZ);scene.add(set);scene.userData.worldAnchors=set.userData.anchorMeshes;scene.userData.worldDoors=set.userData.doorMeshes;scene.userData.worldFurniture=set.userData.furnitureMeshes;return;}
       buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop,{environment:stage.environment,time:stage.time??'day',look}))});
       if(fog&&scene.fog)Object.assign(scene.fog,fog);
       useLook(look);

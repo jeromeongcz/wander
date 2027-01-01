@@ -21,10 +21,10 @@ function followed({with:whom,...a},actors,actions,cast,fail){
   const goes=actions.findLast(q=>q.subject===whom&&(q.kind==='walk'||q.kind==='run')&&Number.isFinite(q.targetX))?.targetX??them.x;
   return {...a,kind:'walk',targetX:goes+(me.x<=goes?-1.4:1.4)};
 }
-export const actionKinds=['idle','walk','run','follow','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','kneel',...handKinds,'drive','sail','path','custom'];
+export const actionKinds=['idle','walk','run','follow','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','moveFurniture','look','kneel',...handKinds,'drive','sail','path','custom'];
 const choices={environment:environments,camera:['static','track','pan','zoom','push','reveal'],shot:['wide','medium','close','shoulder'],time:dayTimes,life:['still','gentle','lively'],transition:transitionKinds};
-export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,write:1};
-const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
+export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,moveFurniture:1.2,write:1};
+const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],moveFurniture:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
 const objectKinds=['drive','sail','path','fly'];
 
 /** 3D world limits. Depth is in world units: 0 is the street line, larger is farther from the camera. Ignored when the 3D world is Off. */
@@ -144,8 +144,9 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     // Work with the hands can also be done on a part of the drawn place, so a thing that is not here is no reason to lose the scene.
     else if(workKinds.includes(a.kind)){if(!actionProp(a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
     else if(handKinds.includes(a.kind)&&!actionProp(a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
-    if(a.worldTarget!==undefined&&(!['walk','run','sit','stand'].includes(a.kind)||!/^[\w:/%.-]{1,160}$/.test(a.worldTarget)))fail('Invalid world movement target.');
-    if(a.targetAnchor!==undefined&&(a.kind!=='putdown'||!/^[\w:/.-]{1,160}$/.test(a.targetAnchor)))fail('Invalid placement destination.');
+    if(a.kind==='moveFurniture'&&(!a.worldTarget||!a.targetAnchor))fail('moveFurniture needs a furniture ID and floor destination.');
+    if(a.worldTarget!==undefined&&(!['walk','run','sit','stand','moveFurniture'].includes(a.kind)||!/^[\w:/%.-]{1,160}$/.test(a.worldTarget)))fail('Invalid world movement target.');
+    if(a.targetAnchor!==undefined&&(!['putdown','moveFurniture'].includes(a.kind)||!/^[\w:/.-]{1,160}$/.test(a.targetAnchor)))fail('Invalid placement destination.');
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}
     return {...a,...(a.targetX!==undefined?{targetX:within(a.targetX,-12,12,0)}:{}),...(a.height!==undefined?{height:within(a.height,a.kind==='jump'?.2:0,a.kind==='jump'?2:6,1)}:{}),
