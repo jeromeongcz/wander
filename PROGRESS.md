@@ -1,3 +1,8 @@
+## 2027-01-02: Bounded screenplay pacing rewrite
+
+- Careful script generation now offers one additional screenplay rewrite when a complete first-viewer review reports boredom. It preserves the story outline and checks every scene of the candidate again. The candidate is retained only if the full review has fewer bored scenes; otherwise the original draft is saved with an explanation. The Autopilot budget reserves up to one rewrite plus a second viewer pass.
+- TypeScript, syntax, a pure selection check, and focused Autopilot tests passed. The rewrite has not been exercised with a live provider or a native export. Attention signals are subjective and a no-boredom reading is not artistic acceptance.
+
 ## 2027-01-01: Incomplete screenplay review blocks Autopilot approval
 
 - Autopilot checks whether the saved first-viewer review covered every scripted scene before approving the script. An interrupted review now stops with the provider-limit and regeneration action stated, preserving the draft and skipping render.
