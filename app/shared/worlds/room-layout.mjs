@@ -1,5 +1,6 @@
 /** Shared geometry for every house with the standard three-room floor plan. */
 export const KITCHEN=5.4,LIVING=3.5,BEDROOM=3.3,DEPTH=4.4;
+export const DINING_X=-.99,KITCHEN_CHAIR_X=-1.5;
 export const hasRooms=house=>house?.type==='house'&&(house.rooms===true||house.story===true);
 export const roomSize=house=>hasRooms(house)?{w:KITCHEN,d:DEPTH}:{w:house.w??4,d:house.d??3.4};
 export const roomSpan=house=>{const {w,d}=roomSize(house);return {w:w+LIVING+BEDROOM,d,centerX:-(LIVING+BEDROOM)/2};};
