@@ -1,3 +1,8 @@
+## 2027-01-02: Identity revision impact preview
+
+- Targeted AI visual identity refinement now shows the number of planned shots using the selected character or object ID. Project style refinement counts all planned shots. This is a review aid before dispatch, without touching approvals or saved media.
+- TypeScript and four focused continuity tests passed. The existing plan fingerprint and Check video signature mechanisms were inspected; end-to-end invalidation through an actual saved project remains unverified. No native export or provider request was made.
+
 ## 2027-01-02: Scene revision impact preview
 
 - The derived continuity record now identifies the shots directly in a selected scene and later shots that reuse its explicit prop instance IDs. Creative Studio's scene AI refinement confirmation shows those counts and asks for review of shared-prop shots. This is a preview, not automatic invalidation or regeneration.
