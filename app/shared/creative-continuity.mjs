@@ -1,12 +1,13 @@
 /** Derived from the approved scene data. IDs stay stable across redraws and revisions. */
 export function continuityLedger(draft){
-  const shots=[],problems=[],transitions=[],lastSeen=new Map();
+  const shots=[],problems=[],transitions=[],untracked=[],lastSeen=new Map();
   for(const scene of draft?.scenes??[]){
     for(const shot of scene.production?.shots??[]){
-      const stage=shot.stage??{},instances=new Map();
+      const stage=shot.stage??{},instances=new Map(),counts=new Map();
+      for(const prop of stage.props??[])counts.set(prop.model,(counts.get(prop.model)??0)+1);
       for(const prop of stage.props??[]){
-        const id=prop.instance?.trim();
-        if(!id)continue;
+        const id=prop.instance?.trim()||(counts.get(prop.model)===1?'inferred:model:'+prop.model:null);
+        if(!id){untracked.push({sceneId:scene.production.id,shotId:shot.id,model:prop.model});continue;}
         const previous=instances.get(id);
         if(previous)
           problems.push({sceneId:scene.production.id,shotId:shot.id,instance:id,text:`The same object instance ${id} appears more than once in one shot.`});
@@ -30,7 +31,7 @@ export function continuityLedger(draft){
         instances:[...instances].map(([id,state])=>({id,...state}))});
     }
   }
-  return {shots,problems,transitions};
+  return {shots,problems,transitions,untracked};
 }
 /** Direct scene changes and later shots that reuse one of its explicit prop instances. */
 export function sceneRevisionImpact(draft,sceneId){
