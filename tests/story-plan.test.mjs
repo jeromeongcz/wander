@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems,readerConcerns,viewerImproved} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns,knowledgeLedger,viewerImproved} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
@@ -54,7 +54,7 @@ test('careful script generation counts each provider call and saved reuse keeps 
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:2,reasoning:null}});
     if(schema.properties.secrets)return reply({
       shape:'quiet story',question:'Where is Mira going?',people:[],secrets:[],
-      scenes:[1,2].map(scene=>({scene,happens:'Mira walks.',feeling:'Calm',tension:1,silence:''})),
+      scenes:[1,2].map(scene=>({scene,happens:'Mira walks.',feeling:'Calm',tension:1,silence:'',knowledge:[]})),
     });
     if(schema.properties.scenes?.items?.properties?.suspects){
       const excerpt=JSON.parse(prompt.slice(prompt.indexOf('Scenes: ')+8));
@@ -96,4 +96,18 @@ test('a screenplay rewrite is kept only after a complete viewer review improves 
   assert.equal(viewerImproved(before,[{bored:''}],2),false);
   assert.equal(viewerImproved(before,[{bored:'still slow'},{bored:''}],2),false);
   assert.equal(viewerImproved(before,[{bored:''},{bored:''}],2),true);
+});
+
+test('viewer and character knowledge accumulate without leaking a future reveal',()=>{
+  const plan={...good,people:[{name:'Mira',wants:'Help',hides:'The answer',changes:'Trusts him'}],
+    scenes:scenes.map(s=>({...s,knowledge:s.scene===2?[{person:'Mira',learns:'The receipt is forged.',source:'She reads the stamp.'}]:[]}))};
+  const ledger=knowledgeLedger(plan,[{name:'Mira',id:'person-mira'}]);
+  assert.deepEqual(ledger[0].viewer.clues,[]);
+  assert.deepEqual(ledger[1].viewer.clues.map(c=>c.what),['a bag']);
+  assert.deepEqual(ledger[1].viewer.answers,[]);
+  assert.equal(ledger[1].characters[0].id,'person-mira');
+  assert.deepEqual(ledger[1].characters[0].knows,[{fact:'The receipt is forged.',source:'She reads the stamp.',scene:2}]);
+  assert.equal(ledger[8].viewer.answers[0].question,'Where does he go?');
+  assert.equal(ledger[0].characters[0].knows.length,0);
+  assert.match(planProblems({...plan,scenes:[{...plan.scenes[0],knowledge:[{person:'Stranger',learns:'A fact',source:'A letter'}]},...plan.scenes.slice(1)]}).join(' '),/unregistered person/);
 });
