@@ -356,7 +356,7 @@ export function buildWorld(scene,world,designs={},options={}){
   else for(let i=0;i<22;i++){const a=i/22*Math.PI*2+rnd()*.2,r=Math.max(125,reach*2.1)+rnd()*25,m=add(scene,new THREE.SphereGeometry(18+rnd()*15,9,5,0,Math.PI*2,0,Math.PI/2),lit(reach>60?pick(['#3f6a3a','#4a7a44','#355c40']):sky.hills),middle.x+Math.cos(a)*r,-.5,middle.z+Math.sin(a)*r);m.scale.y=.25+rnd()*.2;m.castShadow=false;}
   const make={house,store:it=>house(it,true),stall,palm,banana,bush,lamp:streetLamp,pole,fence,bunting,rock,drum,road,place,vehicle,field,plaza,water,tree,tag:()=>{}};
   const town=civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,glass,dim});make.civic=town.civic;make.ride=it=>{rides.push({kind:it.kind,x:it.x,z:it.z,turn:it.turn??0,go:!!it.go,group:town.ride(it)});};
-  for(const it of world.items)make[it.type](it);
+  for(const [worldIndex,it] of world.items.entries())make[it.type]({...it,worldIndex});
   // Forest all around a big town, one shape drawn many times.
   if(reach>60){
     const forest=new THREE.InstancedMesh(clumps[0],paint('#ffffff',3,'leaves'),2600),o=new THREE.Object3D(),tint=new THREE.Color();let k=0;

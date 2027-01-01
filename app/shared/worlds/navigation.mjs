@@ -1,3 +1,4 @@
+import {outdoorFeatures} from './outdoor.mjs';
 import {furnitureIn} from './furniture.mjs';
 import {walkMap} from './walk.mjs';
 import {placesIn} from './spots.mjs';
@@ -28,6 +29,7 @@ export function navigationTargets(world,places){
     const [x,z]=localPoint(house,-(house.w??4)/4,(house.d??3.4)/2+.8);
     out.push({id:house.id+'/door/front',label:(house.address??house.label??house.id)+' · Front door',kind:'door',x,z,approach:[x,z]});
   }
+  for(const f of outdoorFeatures(world).filter(f=>f.kind==='seat'))out.push({...f,approach:f.approach});
   for(const p of places??placesIn(world))if(!p.room)out.push({id:'place:'+encodeURIComponent(p.key),label:p.label,kind:'place',x:p.x,z:p.z,approach:[p.x,p.z]});
   targetsCache.set(world,out);
   return out;

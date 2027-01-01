@@ -3,6 +3,7 @@ import {furnitureIn} from './furniture.mjs';
 import {planFurniture} from './furniture-motion.mjs';
 import {layout3d} from '../stick3d/layout.mjs';
 import {townStand} from './stage-frame.mjs';
+import {outdoorAt,providedMatches} from './outdoor.mjs';
 import {countOf} from '../stick/counted.mjs';
 
 // The same local coordinates as storyHouse. Slots are deliberately separated
@@ -59,11 +60,17 @@ export function anchorsAt(world,spot){
   }
   // Outdoors the spot is already on walkable ground. Slots are in its
   // forward-facing frame, and are scoped to the named place.
-  return ground.map(([x,z],i)=>({id:'place:'+spot.key+'/ground/'+(i+1),label:'Ground · '+(i+1),kind:'floor',surface:'ground',x,y:0,z:z*.65-.25}));
+  const a=spot.turn??0,c=Math.cos(a),s=Math.sin(a);
+  const features=outdoorAt(world,spot).filter(f=>f.kind!=='seat').map(f=>({
+    id:f.id,label:f.label,kind:f.kind==='provided'?'surface':f.kind,surface:f.surface??'market-fruit',
+    ...(f.provided?{provided:f.provided}:{}),...(f.provided&&f.approach?{approach:f.approach}:{}),x:(f.x-spot.x)*c-(f.z-spot.z)*s,
+    y:f.y-spot.y+(f.kind==='provided'?0:.14),z:(f.x-spot.x)*s+(f.z-spot.z)*c
+  }));
+  return [...features,...ground.map(([x,z],i)=>({id:'place:'+spot.key+'/ground/'+(i+1),label:'Ground · '+(i+1),kind:'floor',surface:'ground',x,y:0,z:z*.65-.25}))];
 }
 const portable=/\b(plate|plato|cup|mug|glass|bowl|bottle|food|fruit|rice|book|notebook|paper|photo|picture|phone|bag|box|tin|basket|tray|spoon|fork|coin|letter|kettle|pot|laptop|tablet|pagkain|baso|mga plato|larawan|telepono|supot|kahon|libro|pera)\b/i;
 const preferred=name=>/\b(book|notebook|paper|laptop|libro)\b/i.test(name)?['desk','coffee-table','dining-table']:
-  /\b(food|fruit|rice|plate|plato|cup|bowl|glass|spoon|fork|pagkain|baso)\b/i.test(name)?['dining-table','counter','coffee-table']:
+  /\b(food|fruit|rice|plate|plato|cup|bowl|glass|spoon|fork|pagkain|baso)\b/i.test(name)?['dining-table','counter','coffee-table','market-counter']:
   ['coffee-table','dining-table','desk','counter','bedside-table'];
 /** Names remain available when the world supplies an object and no separate
  * drawing was prepared. The plate placeholder is only used to animate its
@@ -111,13 +118,13 @@ export function placeWorldStages(entries,models=[]){
       if(prior&&!find(prior))sources.delete(instance);
       const available=a=>!moved.has(a.id)||sources.get(instance)===a.id;
       let anchor=explicit?find(explicit):prior&&find(prior);
-      if(anchor?.provided&&!available(anchor)){warnings.push(name+': this world plate has moved.');continue;}
+      if(anchor?.provided&&!available(anchor)){warnings.push(name+': this world object has moved.');continue;}
       if(explicit&&!anchor){warnings.push(name+': the selected place does not contain '+explicit+'.');continue;}
-      if(anchor?.provided&&!/\b(plate|plato|pinggan)\b/i.test(name)){warnings.push(name+': this slot contains a world plate.');continue;}
+      if(anchor?.provided&&!providedMatches(anchor.provided,name)){warnings.push(name+': this slot contains a world '+anchor.provided+'.');continue;}
       if(anchor&&used.has(anchor.id)){warnings.push(name+': '+anchor.label+' is already occupied.');anchor=null;}
       if(!anchor&&!explicit){
         const order=[...preferred(name),'floor','ground'];
-        anchor=order.flatMap(k=>anchors.filter(a=>a.kind!=='furniture'&&a.surface===k&&!used.has(a.id)&&available(a)&&(!a.provided||/\b(plate|plato|pinggan)\b/i.test(name))))[0];
+        anchor=order.flatMap(k=>anchors.filter(a=>a.kind!=='furniture'&&a.surface===k&&!used.has(a.id)&&available(a)&&(!a.provided||providedMatches(a.provided,name))))[0];
       }
       if(!anchor){warnings.push(name+': no free placement slot.');continue;}
       used.add(anchor.id);

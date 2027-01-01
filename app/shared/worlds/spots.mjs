@@ -27,6 +27,12 @@ export function placesIn(world){
   for(const [key,label,kind,dz] of [['plaza','Plaza','gazebo',7],['church','Church','church',10],['market','Market','market',6],['health','Health center','clinic',4],['school','School','school',3],['terminal','Terminal','terminal',4],['cemetery','Cemetery','cemetery',9],['river','River','bridge',0],['province','Province','hut',4],['farm','Farm','barn',5],['rice','Rice fields','farmer',4],['lookout','Lookout','lookout',12]]){
     const at=world.items.find(i=>i.type==='civic'&&i.kind===kind);if(at)outside(key,label,at.x,at.z+dz);
   }
+  world.items.forEach((it,index)=>{
+    if(it.type==='stall'||it.type==='civic'&&it.kind==='busstop'){
+      const [x,z]=localPoint(it,0,2.2),[a,b]=map.nearest(x,z)??[x,z];
+      out.push({key:'outdoor-'+index,label:(it.type==='stall'?'Market stall':'Bus stop')+' '+(index+1),x:a,z:b,y:map.height(a,b),turn:it.turn??0,outdoorIndex:index});
+    }
+  });
   for(const p of world.items.filter(i=>i.type==='place'))if(!out.some(o=>o.key==='at:'+p.name))outside('at:'+p.name,p.name,p.x,p.z+(p.d??6)/2+2);
   made.set(world,out);return out;
 }

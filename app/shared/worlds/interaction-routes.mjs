@@ -52,6 +52,10 @@ export function interactionRoutes(world,town,stage,layout,stand){
       const angle=i*Math.PI/8,local=[target.x+Math.cos(angle)*radius,Z+target.z+Math.sin(angle)*radius];
       if(spot.half&&Math.abs(local[0])>spot.half-.45)continue;
       const candidate=toWorld(local);
+      if(target.approach){
+        const [gx,gz]=target.approach,dx=gx-goal[0],dz=gz-goal[1];
+        if((candidate[0]-goal[0])*dx+(candidate[1]-goal[1])*dz<.3*Math.hypot(dx,dz))continue;
+      }
       if(map.blockedAt(...candidate))continue;
       const floor=map.height(...candidate),scale=stage.actors?.find(q=>q.id===a.subject)?.scale??1;
       if(!withinReach([candidate[0],floor,candidate[1]],[goal[0],(spot.y??0)+target.y+.04,goal[1]],scale))continue;

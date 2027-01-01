@@ -61,8 +61,14 @@ export function civics({scene,box,tube,ball,flat,paint,lit,add,window_,night,gla
       gable(g,13,9.4,3.2,2.2,'#a8622f');box(g,13,2.8,.2,'#c8b48a',0,1.4,-4.6,3,'boards');
       for(let i=0;i<5;i++){const x=-5+i*2.5,cloth=['#c0392b','#2e6fb0','#d98b1f','#3f8a4c','#8a3f7a'][i];
         box(g,1.9,.8,1,'#8a5a32',x,.6,3.4,1,'boards');const awning=box(g,2.2,.08,1.4,cloth,x,2.65,4.9);awning.rotation.x=.3;
-        for(let k=0;k<12;k++)ball(g,.13,['#d84a2b','#e9a62a','#5f9a38','#f0d33a'][(i+k)%4],x-.75+(k%6)*.3,1.1,3.2+Math.floor(k/6)*.35,7);}
-      sign(g,it.label,0,4.1,5.0,8);
+        for(let k=0;k<12;k++){
+          const fx=x-.75+(k%6)*.3,fz=3.2+Math.floor(k/6)*.35;
+          const fruit=new THREE.Group();fruit.position.set(fx,1.1,fz);g.add(fruit);
+          fruit.userData.apart=true;fruit.userData.worldAnchor='outdoor-'+it.worldIndex+'/fruit/'+i+'/'+k;
+          fruit.userData.home=fruit.position.clone();
+          ball(fruit,.13,['#d84a2b','#e9a62a','#5f9a38','#f0d33a'][(i+k)%4],0,0,0,7);
+        }}
+      sign(g,it.label,0,4.1,5.35,8);
     },
     hall(g,it){
       const w=it.w??12,d=it.d??8,{h}=hallBlock(g,w,d,2,'#f0e2bc');gable(g,w,d,h,1.9,'#a8453a');

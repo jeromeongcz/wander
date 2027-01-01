@@ -85,7 +85,7 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
         pick=(stage.actions??[]).find(q=>q.kind==='pickup'&&q.object===id),
         who=c.of??pick?.subject??p?.holder,actor=worldActors.find(q=>q.id===who),
         side=sides[id]??1,hand=hands[who]?.[side<0?'left':'right'],
-        carried=actor&&objectAtHand(hand,actor,camera,c.grip,side,!!a.providedId);
+        carried=actor&&objectAtHand(hand,actor,camera,c.grip,side,a.provided??!!a.providedId);
       if(blocked.includes(id))position=home;
       else if(actor&&carried){
         const pickP=pick?clamp((time-pick.start)/pick.duration,0,1):1;

@@ -6183,3 +6183,6 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Shot planning and export report the colliding pair and time. Water is checked as a ground obstacle, with bridge height respected.
 - Collision volumes are conservative boxes, with moving poses sampled at 30 Hz and swept between samples. Arbitrary mesh geometry and automatic avoidance remain outside this phase.
 - Focused collision, navigation, door, furniture and interaction tests passed. Native HyperFrames exported a four-second, 96-frame H.264 video at C:/Awesome/wander-collision-check-20270101/render/result.mp4. No provider requests or dependencies were used.
+
+### Outdoor interactions — 2027-01-01
+Market counters and fruit now have stable world placement targets. Market fruit uses its existing mesh when picked up and placed down. Terminal and bus stop benches are named navigation targets. Targeted placement/navigation tests passed and the native outdoor fixture rendered 216 frames at 720p/24 fps. Rear fruit may be unreachable from the public side and is reported as such.

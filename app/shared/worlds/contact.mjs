@@ -44,6 +44,7 @@ export function gripSides(town,stage,plan,camera,streetZ){
 }
 /** Grip points are measured from the base of the drawn object. */
 export function gripOffset(grip,side,provided=false){
+  if(provided==='fruit')return [0,0];
   if(provided)return [-side*.08/S,-.025/S];
   if(!grip)return [0,0];
   const [x1,y1,x2,y2]=grip.box,w=x2-x1,h=y2-y1,
@@ -61,7 +62,7 @@ export function contactTargets(town,stage,actors,camera,streetZ,time,blocked=[],
     const r=rightOf(actor,camera),point=worldPointOf(binding,streetZ),grip=specs[a.object],
       side=sides[a.object]??1,p=clamp((time-a.start)/a.duration,0,1),weight=clamp(phase(a.kind,p).near,0,1);
     for(const hand of grip?.both&&!source.providedId?[-1,1]:[side]){
-      const [x,y]=gripOffset(grip,hand,!!source.providedId),at=contactOnPlane([point[0]+r[0]*x*S,point[1]+y*S,point[2]+r[1]*x*S],actor,camera);
+      const [x,y]=gripOffset(grip,hand,source.provided??!!source.providedId),at=contactOnPlane([point[0]+r[0]*x*S,point[1]+y*S,point[2]+r[1]*x*S],actor,camera);
       if(at)(targets[a.subject]??={})[hand<0?'left':'right']={point:at,weight};
     }
   }
