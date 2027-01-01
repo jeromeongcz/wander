@@ -5,6 +5,7 @@ import {Progress} from './progress.tsx';
 import {AiConfirmDialog} from './ai-confirm.tsx';
 import {RunInfo} from './run-info.tsx';
 import type {Job} from '../shared/model.ts';
+import {defaultExport} from '../shared/export.ts';
 
 const ChooseReferences=lazy(()=>import('./choose-references.tsx'));
 export type AutoRun={/** It stopped so the person can choose the references. */choosing?:boolean;projectId:string;state:'running'|'completed'|'stopped'|'cancelled'|'paused';/** It stops as soon as what it is doing now is saved. */pausing?:boolean;step:string;detail:string;requests:number;budget:number;/** What it is doing now, while it runs. */doing?:string;since?:number|null;log:{step:string;text:string;at?:number}[];exportId:string|null;/** It only exported the finished video. */exportOnly?:boolean;updated:number};
@@ -21,6 +22,11 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
+  const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number}|null>(null);
+  useEffect(()=>{if(!ready){setPrepared(null);return;}let live=true;
+    request<NonNullable<typeof prepared>>('/projects/'+projectId+'/autopilot/made').then(result=>{if(live)setPrepared(result);},()=>{if(live)setPrepared(null);});
+    return()=>{live=false;};
+  },[projectId,ready,run?.updated]);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
   // A browser reports a lost connection as a TypeError. The press may have arrived all the same: once the card shows something else than when it was pressed, it did.
   const now=`${run?.state} ${!!run?.pausing}`,[lostAt,setLostAt]=useState('');
@@ -37,7 +43,12 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
         <div className="auto-run-line"><small className="muted">Step {at+1} of {steps.length}{run.exportOnly?' · no AI requests':` · ${run.requests} of ${run.budget} AI requests`}</small><span className="auto-run-buttons"><button type="button" disabled={work||run.pausing} title="The part the AI is working on is finished and saved first. Continue goes on from there." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/pause',{}))}><Pause size={14} aria-hidden="true"/> {run.pausing?'Pausing…':'Pause'}</button>
           <button type="button" disabled={work} title="Stops at once. The answer the AI is working on is lost." onClick={()=>void attempt(()=>request('/projects/'+projectId+'/autopilot/cancel',{}))}><X size={14}/> Cancel</button>
           {infoButton}</span></div></>
-      :<>{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
+      :<>{run?.state==='completed'&&!run.exportId&&prepared&&<section className="form message" aria-label="Ready to render">
+        <strong>Ready to render</strong>
+        <p>{prepared.scenes} scenes, {prepared.shots} shots, {Math.floor(prepared.seconds/60)}:{String(prepared.seconds%60).padStart(2,'0')} planned video. Export: {defaultExport.resolution} at {defaultExport.fps} fps with {defaultExport.captions} captions.</p>
+        <p>{prepared.continuityBlockers?`${prepared.continuityBlockers} object continuity conflicts need correction before export.`:prepared.continuityNotes?`${prepared.continuityNotes} object handoffs are noted for your review.`:'Object continuity has no flagged conflicts.'} The app checks the saved plan again when you start rendering.</p>
+        <small>Your laptop has not rendered this run. You can close Wander and press Render the video later.</small>
+      </section>}{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
         <div className="auto-run-line">{run?.state==='completed'&&run.exportId&&<a className="button primary" href={'/api/exports/'+run.exportId+'/mp4'} target="_blank" rel="noreferrer"><Play size={14}/> Watch the video</a>}
           <span className="auto-run-buttons">{run?.choosing&&<button type="button" className="primary" disabled={!online} aria-label={'Choose references for '+title} onClick={()=>setChoosing(true)}><Package size={15} aria-hidden="true"/> Choose references</button>}
             <button type="button" className={run?.choosing||run?.state==='completed'&&run.exportId?'':'primary'} disabled={work||busy||!online} title={busy?'Two videos are already being made.':run&&!ready?'Goes on from where it stopped. It may use AI requests.':undefined} onClick={()=>void (ready?exportNow():run?goOn():ask())}>{!run?<><Sparkles size={15} aria-hidden="true"/> Create with AI</>:ready?run.exportId?<><Film size={14} aria-hidden="true"/> Export again</>:<><Film size={15} aria-hidden="true"/> Render the video</>:<><Sparkles size={15} aria-hidden="true"/> Continue</>}</button>
