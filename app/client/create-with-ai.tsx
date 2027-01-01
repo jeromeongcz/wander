@@ -21,7 +21,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
   // Once the video is finished only the export is left: it changes nothing and asks no AI. An export that stopped is tried again the same way.
   const ready=!!run&&(run.state==='completed'||!!run.exportOnly);
-  const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number;output:{resolution:string;fps:number;captions:string}}|null>(null);
+  const [prepared,setPrepared]=useState<{scenes:number;shots:number;seconds:number;planned:number;continuityNotes:number;continuityBlockers:number;output:{resolution:string;fps:number;captions:string};storyboard:{id:string;title:string;seconds:number;shots:{id:string;title:string;seconds:number;purpose:string;camera:string;actions:string[];speech:number}[]}[]}|null>(null);
   useEffect(()=>{if(!ready){setPrepared(null);return;}let live=true;
     request<NonNullable<typeof prepared>>('/projects/'+projectId+'/autopilot/made').then(result=>{if(live)setPrepared(result);},()=>{if(live)setPrepared(null);});
     return()=>{live=false;};
@@ -46,6 +46,11 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
         <strong>Ready to render</strong>
         <p>{prepared.scenes} scenes, {prepared.shots} shots, {Math.floor(prepared.seconds/60)}:{String(prepared.seconds%60).padStart(2,'0')} planned video. Export: {prepared.output.resolution} at {prepared.output.fps} fps with {prepared.output.captions} captions.</p>
         <p>{prepared.continuityBlockers?`${prepared.continuityBlockers} object continuity conflicts need correction before export.`:prepared.continuityNotes?`${prepared.continuityNotes} object handoffs are noted for your review.`:'Object continuity has no flagged conflicts.'} The app checks the saved plan again when you start rendering.</p>
+        <details className="story-card"><summary><strong>Storyboard</strong> <small>Review the AI's scene and shot directions</small></summary>
+          <ol>{prepared.storyboard.map(scene=><li key={scene.id}><strong>{scene.title}</strong> ({scene.seconds}s)
+            <ul>{scene.shots.map(shot=><li key={shot.id}>{shot.title} ({shot.seconds}s) - {shot.purpose||'story beat'}; camera: {shot.camera||'static'}; {shot.actions.length?`actions: ${shot.actions.join(', ')}`:'no physical action'}; {shot.speech} speech cues</li>)}</ul>
+          </li>)}</ol>
+        </details>
         <small>Your laptop has not rendered this run. You can close Wander and press Render the video later.</small>
       </section>}{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.detail}</p>}
         <div className="auto-run-line">{run?.state==='completed'&&run.exportId&&<a className="button primary" href={'/api/exports/'+run.exportId+'/mp4'} target="_blank" rel="noreferrer"><Play size={14}/> Watch the video</a>}
