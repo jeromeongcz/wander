@@ -7,6 +7,7 @@ import { motionDefault } from '../../shared/motion.ts';
 import { renderNative } from './native.mjs';
 import { watermarkInput } from '../watermark-input.mjs';
 import {continuityLedger} from '../../shared/creative-continuity.mjs';
+import {exportReviewMap} from '../../shared/export-review.mjs';
 
 import {captionSizes,defaultCaptionStyle,emptyTitle,TITLE_MAX_CHARS,TITLE_SECONDS} from '../../shared/export-look.ts';
 
@@ -295,7 +296,15 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
     if(row?.state!=='completed'||(ext==='srt'&&!parse(row.result)?.srt))throw err(404,'Export file not found.');
     return join(output,id+'.'+ext);
   }
-  return {stats,start,recover,file,handle,kick,
+  function reviewMap(id){
+    const row=exportRow(id);
+    if(row?.state!=='completed')throw err(404,'Completed export not found.');
+    const saved=get('SELECT manifest FROM export_plans WHERE job_id=?',id);
+    if(!saved)throw err(404,'Saved export plan not found.');
+    try{return exportReviewMap(parse(saved.manifest),parse(row.result));}
+    catch{return null;}
+  }
+  return {stats,start,recover,file,reviewMap,handle,kick,
     mark(id){if(id)run('UPDATE export_notices SET seen=1 WHERE id=?',id);else run('UPDATE export_notices SET seen=1');},
     cancel(id){
       const t=active.get(id);
