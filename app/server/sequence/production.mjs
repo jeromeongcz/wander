@@ -1,7 +1,9 @@
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
+import {smartObjects} from '../../shared/worlds/smart-objects.mjs';
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
 import {sceneCollisionWarnings} from '../../shared/worlds/scene-collisions.mjs';
 import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
+import {worldCameraWarnings} from '../../shared/worlds/world-camera.mjs';
 import {worldById,worldDesigns} from '../worlds/library.mjs';
 import {coveredByTown,placesIn,spotFor,homeSpot} from '../../shared/worlds/spots.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
@@ -462,20 +464,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const scenes=loaded.draft.scenes,sceneOf=new Map(scenes.flatMap(s=>(s.production?.shots??[]).map(q=>[q.id,s]))),
       shots=scenes.flatMap(s=>s.production?.shots??[]);
     const entries=shots.map((q,i)=>({id:q.id,seconds:q.seconds,stage:q.stage,world,spot:townShot(shots,i,sceneOf,town)?.at}));
-    const placements=placeWorldStages(entries,placementModels(loaded.draft.stickDesigns?.models??[],loaded.draft.props??[]));
+    const placements=addMovementContinuity(entries,placeWorldStages(entries,placementModels(loaded.draft.stickDesigns?.models??[],loaded.draft.props??[])));
     const townAnchors=Object.fromEntries(entries.filter(e=>e.spot).map(e=>[e.spot.key,anchorsAt(world,e.spot)]));
+    const townSmartTargets=Object.fromEntries(entries.filter(e=>e.spot).map(e=>[e.spot.key,
+      smartObjects(world,e.spot,placements.get(e.id)?.furniture?.initial).map(({id,label,actions})=>({id,label,actions}))]));
     const townPlacementWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage).map(e=>{
       const placement=placements.get(e.id),here={at:e.spot,placement},layout=layout3d(e.stage),
         plan=interactionRoutes(world,here,e.stage,layout,townStand),
         nav=worldRoutes(world,here,e.stage,layout,townStand);
-      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(world,here,e.stage,layout,townStand,nav,plan,loaded.draft.stickDesigns?.models??[],e.seconds)]];
+      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...nav.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(world,here,e.stage,layout,townStand,nav,plan,loaded.draft.stickDesigns?.models??[],e.seconds)]];
     }).filter(([,warnings])=>warnings.length));
     const townTargets=navigationTargets(world,town.places).map(({id,label,kind})=>({id,label,kind}));
-    const navigationWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage?.actions?.some(a=>a.worldTarget)).map(e=>{
-      const plan=worldRoutes(world,{at:e.spot,places:town.places},e.stage,layout3d(e.stage),townStand);
-      return [e.id,plan.warnings];
+    const navigationWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage).map(e=>{
+      const here={at:e.spot,places:town.places,placement:placements.get(e.id)},layout=layout3d(e.stage),
+        nav=worldRoutes(world,here,e.stage,layout,townStand),
+        movement=e.stage.worldCamera?interactionRoutes(world,here,e.stage,layout,townStand):{};
+      return [e.id,[...nav.warnings,...worldCameraWarnings(world,here,e.stage,layout,townStand,nav,movement,e.seconds)]];
     }));
-    return {town:town.id,townTargets,townFurniture:furnitureIn(world).map(({id,label,houseId,room})=>({id,label,houseId,room})),navigationWarnings,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
+    return {town:town.id,townTargets,townSmartTargets,townFurniture:furnitureIn(world).map(({id,label,houseId,room})=>({id,label,houseId,room})),navigationWarnings,townAnchors,townPlacementWarnings,townObjectNames:Object.fromEntries((loaded.draft.props??[]).map(p=>[p.id,p.name])),townPlaces:town.places.map(p=>({key:p.key,label:p.label})),townScenes:loaded.draft.scenes.filter(s=>s.production).map((s,i)=>({id:s.production.id,title:s.title||'Scene '+(i+1),environment:s.environment??'',auto:homeSpot(s,town.households,town.places)??spotFor(s.environment,town.places),chosen:loaded.config.townSpots?.[s.production.id]??''}))};
   };
   const alphaVersions=r=>new Map([...r.bindings].flatMap(([key,v])=>{
     const version=r.byVersion.get(key+':'+v.original_id);
@@ -796,3 +802,4 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     keepApproved,keepLook,again,restyle,recaption,revokeComposition,exportVersion}=createApprovals({store,outputRate,creative,has,imagegen,townRevision:state=>townOf({...state})?.revision,libraryRevisionMap,motionEffects,approvalCache,load,compile,coveredByClip,publish,invalidate,masterSoundFor,lock,videoCharacters});
   return {videoCharacters,warm,play,saveIntro,startAudio,soundsUsed,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }
+import {addMovementContinuity} from '../../shared/worlds/movement-stages.mjs';
