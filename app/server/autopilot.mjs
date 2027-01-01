@@ -690,4 +690,3 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }
-
