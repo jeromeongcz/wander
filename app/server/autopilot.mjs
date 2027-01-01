@@ -515,6 +515,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function recheck(ctx){
     const continuity=continuityLedger(read(ctx.id).draft);
     if(continuity.problems.length)throw new Final('Not exported: '+continuity.problems[0].text+' Open the named shot in Scene Production.');
+    const stale=read(ctx.id).staging?.scenes.find(s=>!s.planned);
+    if(stale)throw new Final('Not exported: '+stale.title+' needs its scene plan checked again. Open Scene & Shot Planning, then press Continue.');
     if(!read(ctx.id).approved)throw new Final('Not exported: the plan is open for changes. Approve it in Creative Studio, then press Continue.');
     const continuity=continuityLedger(read(ctx.id).draft);
     if(continuity.problems.length)throw new Final('Not exported: shot '+continuity.problems[0].shotId+' has a repeated object instance. Fix it in Scene Production.');
