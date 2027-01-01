@@ -58,11 +58,11 @@ export function knowledgeLedger(plan,characters=[]){
       const facts=known.get(item.person);
       if(!facts.some(f=>f.fact===item.learns))facts.push({fact:item.learns,source:item.source,scene:scene.scene});
     }
-    const secrets=plan.secrets??[];
+    const secrets=plan?.secrets??[];
     const viewer={questions:secrets.filter(s=>s.asked<=scene.scene&&s.answered>scene.scene).map(s=>s.question),
-      clues:secrets.flatMap(s=>s.clues.filter(c=>c.scene<=scene.scene).map(c=>({question:s.question,what:c.what,scene:c.scene}))),
+      clues:secrets.flatMap(s=>(s.clues??[]).filter(c=>c.scene<=scene.scene).map(c=>({question:s.question,what:c.what,scene:c.scene}))),
       answers:secrets.filter(s=>s.answered<=scene.scene).map(s=>({question:s.question,truth:s.truth})),
-      suspects:plan.reader?.find(r=>r.scene===scene.scene)?.suspects??null};
+      suspects:plan?.reader?.find(r=>r.scene===scene.scene)?.suspects??null};
     return {scene:scene.scene,viewer,characters:[...known].map(([name,facts])=>({name,id:ids.get(name)??null,knows:facts.map(f=>({...f}))}))};
   });
 }
