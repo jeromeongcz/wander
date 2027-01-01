@@ -6,6 +6,7 @@ import {assignHouseholds,wallColors,roofColors} from '../app/shared/worlds/house
 import {placesIn} from '../app/shared/worlds/spots.mjs';
 import {placeWorldStages} from '../app/shared/worlds/anchors.mjs';
 import {interactionRoutes} from '../app/shared/worlds/interaction-routes.mjs';
+import {worldMotionWarnings} from '../app/shared/worlds/collision.mjs';
 import {layout3d} from '../app/shared/stick3d/layout.mjs';
 import {townStand} from '../app/shared/worlds/stage-frame.mjs';
 import {renderNative} from '../app/server/export/native.mjs';
@@ -32,6 +33,7 @@ assert.equal(placement.destinations.p.id,dest);
 const route=interactionRoutes(world,{at:spot,placement},stage,layout3d(stage),townStand);
 assert.deepEqual(route.warnings,[]);
 assert.equal(route.segments.ben.length,2);
+assert.deepEqual(worldMotionWarnings(world,{at:spot,placement},stage,layout3d(stage),townStand,{},route),[]);
 const sequence={id:'shot',seconds:6,start:0,end:6,layers:[],effects:[],audio:[],cues:[],
   camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:6},
   stick:{style:'Cinematic Cartoon 3D',world3d:'Sculpted Line 3D',

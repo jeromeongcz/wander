@@ -3,6 +3,7 @@ import {walkMap} from './walk.mjs';
 import {localPoint} from './room-layout.mjs';
 import {WORLD_SCALE as S} from '../stick3d/layout.mjs';
 import {alongRoute} from './navigation.mjs';
+import {withinReach} from './collision.mjs';
 
 const maps=new WeakMap(),plans=new WeakMap();
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -44,20 +45,22 @@ export function interactionRoutes(world,town,stage,layout,stand){
     }
     const goal=toWorld([target.x,Z+target.z]);
     let best=null;const candidates=[];
-    for(const radius of [.46,.55,.64,.73,.82,.9,1,1.08,1.16])for(let i=0;i<16;i++){
+    for(const radius of [.3,.38,.46,.55,.64,.73,.82,.9,1])for(let i=0;i<16;i++){
       const angle=i*Math.PI/8,local=[target.x+Math.cos(angle)*radius,Z+target.z+Math.sin(angle)*radius];
       if(spot.half&&Math.abs(local[0])>spot.half-.45)continue;
       const candidate=toWorld(local);
-      if(map.blocked(...candidate))continue;
+      if(map.blockedAt(...candidate))continue;
+      const floor=map.height(...candidate),scale=stage.actors?.find(q=>q.id===a.subject)?.scale??1;
+      if(!withinReach([candidate[0],floor,candidate[1]],[goal[0],(spot.y??0)+target.y+.04,goal[1]],scale))continue;
       const frontPenalty=Math.max(0,local[1]-(Z+.55))*12;
       candidates.push({at:candidate,score:distance(previous.at,candidate)+Math.abs(radius-.52)*.6+frontPenalty});
     }
     for(const candidate of candidates.sort((a,b)=>a.score-b.score).slice(0,24)){
       const path=map.path(previous.at,candidate.at);
       if(!path)continue;
-      const tail=path.at(-1),steps=Math.ceil(distance(tail,candidate.at)/.04);
-      if(steps&&Array.from({length:steps},(_,i)=>tail.map((v,j)=>v+(candidate.at[j]-v)*(i+1)/steps)).some(q=>map.blocked(...q)))continue;
-      if(steps)path.push(candidate.at);
+      const tail=path.at(-1);
+      if(!map.clearSegment(tail,candidate.at))continue;
+      if(distance(tail,candidate.at)>1e-6)path.push(candidate.at);
       const cost=length(path)+candidate.score-distance(previous.at,candidate.at)
         +Math.max(0,...path.map(q=>frame(spot,q,Z)[1]-(Z+.65)))*10;
       if(!best||cost<best.cost)best={path,cost,at:candidate.at};

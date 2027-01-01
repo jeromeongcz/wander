@@ -1,4 +1,5 @@
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
@@ -207,8 +208,11 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const placements=placeWorldStages(worldPlaces,placementNames);
   if(townWorld)for(const entry of worldPlaces){
     if(!selected.has(entry.id)||!entry.spot||!entry.stage)continue;
-    const plan=interactionRoutes(townWorld,{at:entry.spot,placement:placements.get(entry.id)},entry.stage,layout3d(entry.stage),townStand);
-    if(plan.warnings.length)fail(plan.warnings.join(' '));
+    const here={at:entry.spot,placement:placements.get(entry.id)},layout=layout3d(entry.stage),
+      plan=interactionRoutes(townWorld,here,entry.stage,layout,townStand),
+      nav=worldRoutes(townWorld,here,entry.stage,layout,townStand),
+      warnings=[...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan)];
+    if(warnings.length)fail(warnings.join(' '));
   }
   if(townWorld)for(const [i,shot] of shots.entries()){
     if(!selected.has(shot.id)||!shot.stage?.actions?.some(a=>a.worldTarget))continue;

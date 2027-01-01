@@ -1,3 +1,10 @@
+## 2027-01-01: World reach and collision checks - phase review
+
+- Added a scaled reach envelope for automatic object approaches. Routes now check continuous clearance against the world's solid footprints and water, and preflight checks moving characters against each other, including pauses. Warnings appear in scene production and block export for selected shots.
+- Added focused tests for reach, crossing paths, pauses, rotated furniture and blocked routes. TypeScript and 20 focused tests passed.
+- A native local plate pickup and placement fixture produced 144 H.264 frames at 1280 × 720, 24 fps. The frame montage was reviewed and black detection found no black interval. Output is `C:/Awesome/wander-collision-acceptance/render/result.mp4`.
+- Checks use conservative footprints and a reach envelope. They do not establish exact 3D hand contact or general mesh collision. Authored movement outside resolved world routes and moving furniture still need coverage. Animated doors, movable furniture, outdoor interactions, fixed family portraits, full saved-project acceptance, and native two-handed and phone-to-ear verification remain pending. No provider requests or dependencies were added. Stopping for phase review.
+
 ## 2027-01-01: Portable object grips - phase review
 
 - Corrected plate pickup by selecting the nearer hand at the approach endpoint, leaning toward the surface and drawing the reaching arms over the table when the character is behind it.

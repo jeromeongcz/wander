@@ -121,5 +121,26 @@ export function walkMap(world){
     const out=[cells[0]];for(let i=0;i<cells.length-1;){let j=Math.min(cells.length-1,i+12);while(j>i+1&&!clear(cells[i],cells[j]))j--;out.push(cells[j]);i=j;}
     return out;
   }
-  return {blocked,height,nearest,path};
+  // Continuous clearance is used to check the ends of paths and the
+  // space between grid cells. The grid remains the route-search accelerator.
+  const obstacles=items.flatMap(solidsOf).filter(([a,b,c,d])=>c>a||d>b);
+  function blockedAt(x,z,r=.22){
+    const inDeck=decks.some(deck=>inside(deck.box,x,z,-r*.5));
+    if(!inDeck)for(const river of water)for(let i=0;i<river.line.length-1;i++){
+      const [ax,az]=river.line[i],[bx,bz]=river.line[i+1],dx=bx-ax,dz=bz-az,
+        t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
+      if(Math.hypot(x-ax-t*dx,z-az-t*dz)<river.w/2+r)return true;
+    }
+    for(const shape of obstacles){
+      if(!inside(shape,x,z,r))continue;
+      if(shape.contains?shape.contains(x,z,r):true)return true;
+    }
+    return false;
+  }
+  function clearSegment(a,b,r=.22){
+    const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.06));
+    for(let i=0;i<=n;i++)if(blockedAt(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r))return false;
+    return true;
+  }
+  return {blocked,blockedAt,clearSegment,height,nearest,path};
 }

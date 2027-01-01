@@ -1,4 +1,5 @@
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {worldById,worldDesigns} from '../worlds/library.mjs';
 import {coveredByTown,placesIn,spotFor,homeSpot} from '../../shared/worlds/spots.mjs';
 import {builtInWorlds} from '../../shared/worlds/world.mjs';
@@ -462,8 +463,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const placements=placeWorldStages(entries,placementModels(loaded.draft.stickDesigns?.models??[],loaded.draft.props??[]));
     const townAnchors=Object.fromEntries(entries.filter(e=>e.spot).map(e=>[e.spot.key,anchorsAt(world,e.spot)]));
     const townPlacementWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage).map(e=>{
-      const placement=placements.get(e.id),plan=interactionRoutes(world,{at:e.spot,placement},e.stage,layout3d(e.stage),townStand);
-      return [e.id,[...(placement?.warnings??[]),...plan.warnings]];
+      const placement=placements.get(e.id),here={at:e.spot,placement},layout=layout3d(e.stage),
+        plan=interactionRoutes(world,here,e.stage,layout,townStand),
+        nav=worldRoutes(world,here,e.stage,layout,townStand);
+      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan)]];
     }).filter(([,warnings])=>warnings.length));
     const townTargets=navigationTargets(world,town.places).map(({id,label,kind})=>({id,label,kind}));
     const navigationWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage?.actions?.some(a=>a.worldTarget)).map(e=>{
