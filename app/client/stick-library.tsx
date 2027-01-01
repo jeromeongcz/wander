@@ -6,6 +6,7 @@ import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from '../shared/saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
+import { CharacterPlatform } from './character-platform.tsx';
 import { portrait, StickPreview, useSavedDrawings, WhenNear, type Choice } from './stick-references.tsx';
 import { cinema3d, storybook, styles } from '../shared/stick/build.mjs';
 import { isBook } from '../shared/stick/treatment.mjs';
@@ -50,9 +51,9 @@ const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[she
 const sampleOf=(n:number,sheet:string)=>samples[(readyLooks[n-firstReady]?.on??sheet).replace(/^\w+/,sheet.split(' ')[0]!)];
 const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
 /** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
-const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action,playback}:{playback?:{playing:boolean;rate:number};action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
+const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action,playback,platform}:{platform?:number;playback?:{playing:boolean;rate:number};action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
   const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(sampleOf(n,sheet)?{people:sampleOf(n,sheet)}:{})}),[n,hair,head,sheet]);
-  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
+  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} platform={platform} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
 });
 type AssetCharacter=Choice&{saved?:LibraryItem};
 const characterStyles=[cinema3d,storybook];
@@ -70,9 +71,9 @@ const characterGroups=(style:string,saved:LibraryItem[]|null)=>{
   });
   return groups.filter(group=>group.looks.length);
 };
-const SavedCharacter=memo(function SavedCharacter({full,style,label,width,side,action,playback}:{full:LibraryDesign;style:string;label:string;width:number;side:Side;action?:CharacterAction;playback?:{playing:boolean;rate:number}}){
+const SavedCharacter=memo(function SavedCharacter({full,style,label,width,side,action,playback,platform}:{platform?:number;full:LibraryDesign;style:string;label:string;width:number;side:Side;action?:CharacterAction;playback?:{playing:boolean;rate:number}}){
   const designs=useMemo(()=>({...empty,characters:[full.design]}) as unknown as typeof empty,[full]);
-  return <StickPreview kind="character" designs={designs} id={full.design.id} style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} setting={inFull}/>;
+  return <StickPreview kind="character" designs={designs} id={full.design.id} style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} playback={playback} platform={platform} setting={inFull}/>;
 });
 const idleAction:CharacterAction={name:'Idle',kind:'idle'};
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -153,6 +154,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const whole=true,heads=false;
   const active=people.looks.find(l=>String(l.n)===selected)??people.looks[0],hair=hairChoice??active?.n;
   const resetCharacter=()=>{setSelected('');setHairChoice(null);setSide('Front');setMotion(idleAction);};
+  const turnCharacter=(view:Side)=>{setSide(view);if(motion.from&&!motion.from.includes(view))setMotion(idleAction);};
   const selectLook=(look:Choice)=>{setSelected(String(look.n));setHairChoice(null);setSide('Front');setDone('');setError('');};
   const useLook=()=>{
     if(!active)return;
@@ -162,12 +164,13 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     else if(whole)give(active.name,active.n,hair??active.n);
     else {const chosen=people.looks.find(l=>l.n===hair)??active;give(chosen.name,chosen.n);}
   };
-  const characterPicture=(look:AssetCharacter,{width=400,framing='full',view='Front',selectedHair=look.n,action,playback}:{width?:number;framing?:'full'|'close';view?:Side;selectedHair?:number;action?:CharacterAction;playback?:{playing:boolean;rate:number}}={})=>look.saved?
-    <WhenNear id={look.saved.id} name={look.name} full={fullOf(look.saved)} load={load} format="1:1" now={width>400}>{full=><SavedCharacter full={full} style={artStyle} label={look.name} width={width} side={view} action={action} playback={playback}/>}</WhenNear>:
-    <Person n={look.n} hair={selectedHair} side={view} sheet={people.sheet} framing={framing} label={look.name} width={width} style={artStyle} action={action} playback={playback}/>;
+  const characterPicture=(look:AssetCharacter,{width=400,framing='full',view='Front',selectedHair=look.n,action,playback,platform}:{platform?:number;width?:number;framing?:'full'|'close';view?:Side;selectedHair?:number;action?:CharacterAction;playback?:{playing:boolean;rate:number}}={})=>look.saved?
+    <WhenNear id={look.saved.id} name={look.name} full={fullOf(look.saved)} load={load} format="1:1" now={width>400}>{full=><SavedCharacter full={full} style={artStyle} label={look.name} width={width} side={view} action={action} playback={playback} platform={platform}/>}</WhenNear>:
+    <Person n={look.n} hair={selectedHair} side={view} sheet={people.sheet} framing={framing} label={look.name} width={width} style={artStyle} action={action} playback={playback} platform={platform}/>;
   const studio=()=>active&&<div className="character-studio">
     <aside className="character-studio-library" aria-label="Character library">
       <h3>Character library</h3>
+      <label className="character-studio-style">Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-groups" role="group" aria-label="Character categories">{groups.map(g=><button type="button" key={g.title} aria-pressed={g===people} onClick={()=>{setGroup(g.title);resetCharacter();}}>{g.title}</button>)}</div>
       <div className="character-studio-list" role="group" aria-label="Characters">{people.looks.map(look=><button type="button" key={look.n} className="character-studio-card" aria-label={look.name} aria-pressed={look===active} onClick={()=>selectLook(look)}>
         {characterPicture(look,{width:140})}<span>{look.name}</span>
@@ -175,7 +178,9 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </aside>
     <section className="character-studio-center" aria-label="Character preview">
       <div className="character-studio-stage"><span className="character-studio-caption">{active.name} · {artStyle}</span>
-        {characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate}})}
+        <CharacterPlatform key={active.n} side={side} onView={turnCharacter}>
+          {angle=>characterPicture(active,{width:800,view:side,selectedHair:hair??active.n,action:motion,playback:{playing,rate},platform:angle})}
+        </CharacterPlatform>
       </div>
       <div className="character-studio-transport">
         <div className="character-studio-play"><button type="button" aria-label={playing?'Pause preview':'Play preview'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={18}/>:<Play size={18}/>}</button><span>{playing?'Playing':'Paused'}</span>
@@ -185,7 +190,6 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </section>
     <aside className="character-studio-appearance" aria-label="Appearance">
       <h3>Appearance</h3>
-      <label>Art style<select value={artStyle} onChange={e=>{setArtStyle(e.target.value);setGroup('');resetCharacter();}}>{characterStyles.map(name=><option key={name}>{name}</option>)}</select></label>
       <div className="character-studio-views"><strong>View</strong><div role="group" aria-label="Character view">{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!!motion.from&&!motion.from.includes(s)} onClick={()=>setSide(s)}>{s}</button>)}</div></div>
       {active.saved?<p className="muted">This saved character keeps its own appearance.</p>:<div className="character-studio-hair"><strong>Hairstyles</strong><div role="group" aria-label="Hairstyles">{hairsFor(active.n).map(h=><button type="button" key={h.n} title={h.name} aria-pressed={h.n===hair} onClick={()=>setHairChoice(h.n)}>
         <Person n={active.n} hair={h.n} sheet={people.sheet} framing="close" label={h.name} width={140} style={artStyle}/><span>{h.name}</span>

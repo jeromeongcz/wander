@@ -43,7 +43,7 @@ const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind=
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
 const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
-export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn,action,live=false,playback}:{playback?:{playing:boolean;rate:number};live?:boolean;action?:CharacterAction;turn?:{face:number;view?:string;toward?:boolean};format?:string;fit?:boolean;setting?:{environment?:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn,action,live=false,playback,platform}:{platform?:number;playback?:{playing:boolean;rate:number};live?:boolean;action?:CharacterAction;turn?:{face:number;view?:string;toward?:boolean};format?:string;fit?:boolean;setting?:{environment?:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(''),since=useRef<{action?:CharacterAction;at:number}>({at:0}),clock=useRef({action,time:0});
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
@@ -51,7 +51,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
     // A place with a reference view is shown from there, since that is what is approved with it.
     const view=kind==='place'?(designs.models as {id:string;views?:{id:string;aspect:number}[]}[]).find(m=>m.id===id)?.views:undefined;
     const kept={},draw=(moment?:number)=>{
-      try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?.length?{environment:'room',...setting,matchView:{view:ofShape(view,format)[0]!.id}}:setting,turn,action},moment,live?kept:undefined);setFailed('');return true;}
+      try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?.length?{environment:'room',...setting,matchView:{view:ofShape(view,format)[0]!.id}}:setting,turn,action,platform},moment,live?kept:undefined);setFailed('');return true;}
       catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');return false;}
     };
     // An action was asked for by hand, as with the play button of a video, so it also moves where the device or the app asks for less motion.
@@ -71,7 +71,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
     let frame=0,next=0;
     const play=(now:number)=>{if(now>=next){if(!draw(action?Math.max(0,now-since.current.at)/1000%WATCH:now/1000))return;next=now+Math.max(30,(performance.now()-now)*2);}frame=requestAnimationFrame(play);};
     frame=requestAnimationFrame(play);return()=>cancelAnimationFrame(frame);
-  },[kind,designs,id,style,format,JSON.stringify(setting),turn,action,live,playback?.playing,playback?.rate]);
+  },[kind,designs,id,style,format,JSON.stringify(setting),turn,action,live,playback?.playing,playback?.rate,platform]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
 /** The saved drawings read so far, by the id of the saved design; null could not be read. A saved drawing never changes, so it is kept while the page is open. */

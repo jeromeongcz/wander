@@ -6158,6 +6158,11 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Remaining phases include precise hand contact, door and furniture manipulation, full object collision, outdoor surfaces, fixed world picture links, and a full saved-project acceptance run. Character-to-character avoidance and animated door opening are also pending. No live saved-project browser check was performed.
 ## Character asset workspace — 2027-01-01
 
+- The preview platform is drawn behind the character at floor level. Desktop and mobile screenshots show the feet and legs unobscured. Rotation remains available through the preview and drag control.
+
+- The Art style selector sits inside Character library above the character categories. It remains limited to the two 3D styles.
+- The character preview has a draggable platform with mouse, touch and keyboard rotation. The existing four authored character views are selected as the platform turns.
+
 - Assets → Characters lists full character designs and saved characters on the left. Women, Men, Children & teens, and Older adults group the built-in designs. Hairstyles appear on the right for built-in characters.
 - The center preview supports play/pause, speed and existing actions. Saved characters retain their own appearance. Applying a saved character clears older appearance presets for that project character.
 - The character workspace offers only Cinematic Cartoon 3D and Storybook Cartoon 3D. Opening a 2D project or switching from another asset tab cannot switch the character workspace to 2D. Existing projects and other asset tabs retain their settings.

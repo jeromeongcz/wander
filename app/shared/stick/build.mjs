@@ -427,6 +427,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     Own?!placed&&jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:weather}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:decor(stage.environment,environmentLook),
+    // The asset turntable sits on the floor, behind the figure. It is never part of a shot.
+    stage.environment==='stage'&&Number.isFinite(stage.previewPlatform)&&[
+      jsx(Oval,{y:-.13,z:-.4,rx:1.65,ry:.27,c:'#75401e'}),
+      jsx(Oval,{y:-.10,z:-.39,rx:1.61,ry:.25,c:'#efbb70'}),
+      jsx(Oval,{y:-.10,z:-.38,rx:1.54,ry:.22,c:'#a26837'}),
+      jsx(Oval,{y:-.10,z:-.37,rx:1.49,ry:.20,c:'#dca561'}),
+      ...Array.from({length:8},(_,i)=>{const a=stage.previewPlatform*Math.PI/180+i*Math.PI/4;return jsx(Oval,{x:1.36*Math.cos(a),y:-.10+.17*Math.sin(a),z:-.36,rx:.035,ry:.012,c:'#9a6036'});}),
+    ],
     // The project's own design of this location stands behind everything placed in it.
     placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted,home?.finish?.(stage,kind==='home',tiled(m.name)))}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
     home?.Air&&(indoors||stage.environment!=='stage'||placed)&&jsx(home.Air,{inside:indoors,time:stage.time,effect:weather,t:stage.life==='still'?0:t}),
