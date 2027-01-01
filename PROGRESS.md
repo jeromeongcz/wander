@@ -12,7 +12,7 @@
 
 - New story outlines ask which named character learns which fact in each scene and from what event or line. The derived ledger resolves names to saved character identity IDs after the script exists and accumulates only explicit learned facts.
 - The same review shows viewer questions, clues already seen, revealed answers, and first-viewer suspicions at each scene. A character knowing a secret does not mark it revealed to the viewer. Unknown character names and fact entries without a source are reported by story-plan validation. Older outlines without knowledge entries remain readable.
-- Three focused story-plan tests and TypeScript passed locally. No live provider response, artistic judgment, or rendered film was used to verify whether the AI wrote accurate knowledge entries.
+- Three focused story-plan tests and TypeScript passed locally. The older pacing assertion was aligned with the current narration direction; the browser-backed story generation fixture still cannot connect to its local test server (127.0.0.1 EACCES). No live provider response, artistic judgment, or rendered film was used to verify whether the AI wrote accurate knowledge entries.
 
 ## 2027-01-02: Cross-scene continuity and prepared film review
 
