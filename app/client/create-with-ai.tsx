@@ -17,7 +17,7 @@ const lastChoice=(key:Choice)=>{try{return localStorage.getItem('wanderer.autopi
 const keepChoice=(key:Choice,on:boolean)=>{try{localStorage.setItem('wanderer.autopilot.'+key,on?'yes':'no');}catch{/* only a convenience */}};
 
 /** Makes the whole video from the idea already in the project, and shows how far it is. */
-export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw,onReview,onReviewScene,onReviewShot}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void;onReview:()=>void;onReviewScene:(sceneId:string,change:string)=>void;onReviewShot:(sceneId:string,shotId:string,change:string)=>void}){
+export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,redraw,onReview,onReviewScene,onReviewShot,planVersion}:{projectId:string;title:string;run?:AutoRun;/** This project's work, newest first. */jobs:Job[];/** There is a story, so there is something to make again. */made:boolean;/** Two other videos are being made. */busy:boolean;online:boolean;refresh:()=>void|Promise<boolean>;/** Draws the project's cover again. */redraw:()=>void;onReview:()=>void;onReviewScene:(sceneId:string,change:string)=>void;onReviewShot:(sceneId:string,shotId:string,change:string)=>void;planVersion?:number}){
   const [sceneFeedback,setSceneFeedback]=useState<Record<string,string>>({});
   const [shotFeedback,setShotFeedback]=useState<Record<string,string>>({});
   const [plan,setPlan]=useState<Plan&{again:boolean}|null>(null),[error,setError]=useState(''),[work,setWork]=useState(false),[choose,setChoose]=useState(false),[choosing,setChoosing]=useState(false),[fresh,setFresh]=useState(''),[info,setInfo]=useState(false);
@@ -27,7 +27,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
   useEffect(()=>{if(!ready){setPrepared(null);return;}let live=true;
     request<NonNullable<typeof prepared>>('/projects/'+projectId+'/autopilot/made').then(result=>{if(live)setPrepared(result);},()=>{if(live)setPrepared(null);});
     return()=>{live=false;};
-  },[projectId,ready,run?.updated]);
+  },[projectId,ready,run?.updated,planVersion]);
   const running=run?.state==='running',at=steps.findIndex(([id])=>id===run?.step);
   // A browser reports a lost connection as a TypeError. The press may have arrived all the same: once the card shows something else than when it was pressed, it did.
   const now=`${run?.state} ${!!run?.pausing}`,[lostAt,setLostAt]=useState('');
