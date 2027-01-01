@@ -6,6 +6,7 @@ import {defaultExport,exportSizes} from '../../shared/export.ts';
 import { motionDefault } from '../../shared/motion.ts';
 import { renderNative } from './native.mjs';
 import { watermarkInput } from '../watermark-input.mjs';
+import {continuityLedger} from '../../shared/creative-continuity.mjs';
 
 import {captionSizes,defaultCaptionStyle,emptyTitle,TITLE_MAX_CHARS,TITLE_SECONDS} from '../../shared/export-look.ts';
 
@@ -96,7 +97,14 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   }
   async function start(id,optsValue){
     const opts=optionsInput(optsValue);
-    if(sequences?.has(id)){if(!opts.sceneId&&sequences.approvalStatus(id,opts.fps).compose)requireCheck(id);await sequences.prepareExport?.(id,opts);}
+    if(sequences?.has(id)){
+      if(!opts.sceneId){
+        const conflict=continuityLedger(creative.read(id).draft).problems[0];
+        if(conflict)throw err(409,'Export blocked: '+conflict.text+' Open the named shot in Scene Production.');
+        if(sequences.approvalStatus(id,opts.fps).compose)requireCheck(id);
+      }
+      await sequences.prepareExport?.(id,opts);
+    }
     const manifest=snapshot(id,opts);
     const timelineVersion=timeline.read(id).version;
     const fingerprint=createHash('sha256').update(JSON.stringify(['export-v2',manifest])).digest('hex');
