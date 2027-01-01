@@ -21,7 +21,7 @@ test('a weak plan is asked for once more, with what was wrong',async()=>{
 });
 test('a planned story asks for room to breathe instead of filling every second',()=>{
   const p={premise:'p',kind:'Story',title:'',format:'9:16'},write=plan=>narrativePrompt(p,{...configDefault,duration:60},undefined,null,plan);
-  assert.match(write(null),/fill nearly all/);assert.match(write(good),/about two thirds/);assert.doesNotMatch(write(good),/fill nearly all/);
+  assert.match(write(null),/Use the requested duration for meaningful action/);assert.match(write(good),/Allow up to 2.2 spoken words per second/);assert.doesNotMatch(write(good),/Use the requested duration for meaningful action/);
 });
 
 test('a reaction leaves silence around the words, only when there is time',()=>{
