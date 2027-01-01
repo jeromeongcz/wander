@@ -1,3 +1,8 @@
+## 2027-01-02: Ready summary rechecks current blockers
+
+- The prepared-film summary now derives current blocking shot and audio findings from the saved production sheet plus prop continuity. If a recording is later missing or a shot loses approval, the primary action changes to Continue preparation instead of presenting the film as ready to render.
+- Focused recovery tests and TypeScript passed. The summary is deterministic plan preflight, not a substitute for listening to rendered audio or inspecting physical acting in a video.
+
 ## 2027-01-02: Environment revision impact
 
 - The visual identity impact preview now resolves the saved environment ID for each scene and counts its shots. Refining a location no longer reports zero affected shots merely because it is neither a character nor a prop.
