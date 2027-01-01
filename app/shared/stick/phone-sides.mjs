@@ -19,6 +19,9 @@ export const hasScreen=model=>!!partsOf(model?.shapes);
 export const isPhone=model=>hasScreen(model)||/\b(cell|smart|tele|mobile )?phones?\b|telepono/i.test(model?.name??'');
 /** Who is on a call with this phone, so it belongs at their ear, or undefined. Shots planned before 'ear' existed say 'back' for a call: there, whoever speaks with it is calling. */
 export function callerOf(prop,actions=[],object=prop.model){
+  // The back of a phone being read is visible too. Speech alone must not move
+  // that phone to the reader's ear.
+  if(prop.reader)return;
   if(!['back','ear'].includes(prop.side))return;
   const who=prop.holder??actions.find(a=>a.kind==='pickup'&&a.object===object)?.subject;
   return who&&(prop.side==='ear'||actions.some(a=>a.kind==='talk'&&a.subject===who))?who:undefined;

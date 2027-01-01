@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
+import {stageTransform} from '../worlds/room-layout.mjs';
+import {directedFocus} from '../stick/cinematic-direction.mjs';
 
 /** What a room of the town already has, so the shot's own drawing of it is left out unless somebody holds it. */
 const HAVE={kitchen:/table|chair|stool|plate|chicken|pot\b|stove|sink|fridge|refrigerator|shelf|counter|cabinet|window|rice cooker|lamp/i,living:/sofa|armchair|chair|table|tv\b|television|shelf|fan\b|rug|lamp|window/i,bedroom:/\bbed\b|cabinet|pillow|blanket|desk|stool|lamp|window/i};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=p=>{p=clamp(p,0,1);return p*p*(3-2*p);},mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
-const roomOf=town=>HAVE[town.at.key.replace('old-','')];
+const roomOf=town=>HAVE[town.at.room??town.at.key.replace('old-','')];
 const DRIVER={fem:false,old:false,child:false,cut:'short',hair:'#2b2233',skin:'#a56a45',build:1,top:'tee',topColor:'#7a7f92',long:false,lower:'trousers',lowerColor:'#474b55',shoe:'#4a4048',pattern:null,glasses:false,mole:false,beard:false,moustache:true};
 /** Where the sink is from a kitchen's spot, and where someone mending it stands. */
 const SINK=[.55,1,-1.33],AT_SINK=[1.05,-.85];
@@ -100,7 +102,7 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
     closer(null,1-.09*progress);
     let felt=(stage.actions??[]).filter(q=>FEELING.includes(q.kind)&&actors.some(a=>a.id===q.subject)).sort((p,q)=>FEELING.indexOf(p.kind)-FEELING.indexOf(q.kind))[0];
     // A reaction shot goes to the face even when no feeling is written down.
-    if(!felt&&why==='react'&&actors.length)felt={subject:actors.find(a=>a.id===stage.focus)?.id??actors[0].id,start:seconds*.3};
+    if(!felt&&why==='react'&&actors.length)felt={subject:actors.find(a=>a.id===directedFocus(stage))?.id??actors[0].id,start:seconds*.3};
     if(felt){
       // Snaps in on the face, and lets go gently.
       const from=Math.min(felt.start+.4,Math.max(0,seconds-2)),k=ease((time-from)/.18)*(1-ease((time-from-1.9)/.6)),who=actors.find(a=>a.id===felt.subject);
@@ -152,7 +154,9 @@ export function townSet(town,time,streetZ){
   const planes=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]].map(n=>new THREE.Plane(new THREE.Vector3(...n),0));
   group.userData.clear=planes;
   group.traverse(o=>{for(const m of [o.material??[]].flat()){m.clippingPlanes=planes;m.clipIntersection=true;}});
-  group.position.set(-town.at.x,-town.at.y,streetZ-town.at.z);
+  const aligned=stageTransform(town.at,streetZ);
+  group.rotation.y=aligned.angle;
+  group.position.set(aligned.x,aligned.y,aligned.z);
   clearView(group,town,streetZ);
   return group;
 }

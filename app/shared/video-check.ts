@@ -35,14 +35,14 @@ export function shotSigns(input:object){
   type Scoped = {shotId?:string;sceneId?:string};
   const sheet=input as {
     stickDesigns?:object;renderingStyle?:string;world3d?:string|null;town?:string;townScenes?:unknown;townRevision?:string;
-    format?:string;selectedFps?:number;levels?:unknown;stickSounds?:unknown;intro?:unknown;compositionEdits?:unknown;
+    format?:string;selectedFps?:number;levels?:unknown;stickSounds?:unknown;intro?:unknown;compositionEdits?:unknown;videoCharacterSignature?:string|null;
     placements?:Scoped[];sources?:Scoped[];attachments?:unknown;adjustments?:unknown;staleClips?:unknown;
     captions?:{enabled:boolean;styles:unknown;cues:Scoped[]};audio?:Scoped[];
     shots:(VideoShot&{visualEffects?:unknown;renderDependencies?:unknown})[];
   };
   const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
   const all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d,sheet.town,sheet.townScenes,sheet.townRevision,designs,
-    sheet.format,sheet.selectedFps,sheet.levels,sheet.stickSounds,sheet.intro,sheet.compositionEdits,sheet.captions?.enabled,sheet.captions?.styles,
+    sheet.format,sheet.selectedFps,sheet.levels,sheet.stickSounds,sheet.intro,sheet.compositionEdits,...(sheet.videoCharacterSignature?[sheet.videoCharacterSignature]:[]),sheet.captions?.enabled,sheet.captions?.styles,
     sheet.attachments,sheet.adjustments,sheet.staleClips]));
   return new Map(sheet.shots.map(q=>{
     const applies=(x:Scoped)=>x.shotId?x.shotId===q.id:x.sceneId?x.sceneId===q.sceneId:true;
@@ -94,6 +94,10 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
     const stage=shot.stage as VideoStage|undefined;if(!stage)return;
     // Small differences from the plan or the shot before are notes. Another time of day in the same place is not small.
     const add=(line:VideoLine,text:string,fix?:StageFix,minor=true)=>out.push({line,shotId:shot.id,text,...(fix?{fix}:{}),...(minor?{minor}:{})}),actors=stage.actors??[],actions=stage.actions??[];
+    const direction=stage as VideoStage&{intent?:string;memory?:string};
+    if(shot.seconds>=8&&direction.intent!=='hold'&&!stage.inserts?.length&&
+      !actions.some(a=>!['idle','blink','look'].includes(a.kind)))
+      add('action',`This ${shot.seconds}s shot has no planned action. Consider a reaction, a shorter shot, or mark it as an intentional hold.`);
     for(const told of (shot.sequences??[]).filter(q=>q.kind==='narration'))for(const [words,kind,counts] of feelings){
       const text=told.description??'',found=words.exec(text);if(!found||denied.test(text.slice(0,found.index))||!actors.length||actions.some(a=>counts.includes(a.kind)))continue;
       const sentence=(text.slice(0,found.index).split(/[.!?]/).at(-1)??'')+text.slice(found.index).split(/[.!?]/)[0],named=actors.filter(a=>names.person(a.id).split(/\s+/)[0]!.length>1&&new RegExp('(^|[^\\p{L}])'+names.person(a.id).split(/\s+/)[0]!.replace(/[^\p{L}\p{N}]/gu,'.')+'(?![\\p{L}])','iu').test(sentence));
@@ -101,7 +105,13 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
       const said=told.start+(told.end-told.start)*found.index/Math.max(1,text.length),start=+Math.max(0,Math.min(said-.3,shot.seconds-1.5)).toFixed(2),duration=+Math.min(3,shot.seconds-start).toFixed(2);
       add('action',`The narrator says “${found[0]}”, but nobody ${wordsFor[kind]}.`,duration>=.5?{do:'act',actions:who.map(a=>({subject:a.id,kind,start,duration,intensity:.9}))}:undefined);
     }
-    const before=shots[i-1],was=before?.stage as VideoStage|undefined;if(!before||!was)return;
+    let before=shots[i-1];
+    const lastMemory=(before?.stage as (VideoStage&{memory?:string})|undefined)?.memory;
+    if(direction.memory!==lastMemory&&(direction.memory||lastMemory)){
+      if(direction.memory)return;
+      before=shots.slice(0,i-1).reverse().find(q=>q.sceneId===shot.sceneId&&q.stage&&!(q.stage as {memory?:string}).memory);
+    }
+    const was=before?.stage as VideoStage|undefined;if(!before||!was)return;
     const samePlace=(was.place??was.environment)===(stage.place??stage.environment);
     if(before.sceneId!==shot.sceneId){
       if((was.time??'day')!==(stage.time??'day')&&(stage.transition??'Cut')==='Cut')add('follows',`It goes from ${was.time??'day'} to ${stage.time??'day'} in one hard cut.`,{do:'fade'});

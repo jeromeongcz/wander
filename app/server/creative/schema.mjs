@@ -92,6 +92,8 @@ function roster(value,name,workInProgress=false){
 
 function verifyScene(raw,config,kind,characters,environments,workInProgress=false){
   const v=object(raw);
+  const home=v.home==null?null:object(v.home);
+  const homeTarget=home?{family:string(home.family,60,'home family'),room:choice(home.room,['exterior','kitchen','living','bedroom'],'home room')}:null;
   const cast=list(v.characters,12,'scene characters',x=>choice(x,characters,'character reference'));
   const environment=choice(v.environment,environments,'environment reference');
   const sourceIds=[...new Set(list(v.sourceIds,8,'scene sources',x=>choice(x,config.sources.filter(s=>s.verified).map(s=>s.id),'verified source reference')))];
@@ -105,7 +107,7 @@ function verifyScene(raw,config,kind,characters,environments,workInProgress=fals
     beat:required(v.beat,600,'story beat'),narration:string(v.narration,1200,'narration',true),dialogue:dialogueLines,
     characters:[...new Set(cast)],environment,shot:required(v.shot,450,'shot direction'),art:required(v.art,450,'art direction'),
     motion:required(v.motion,450,'motion direction'),transition:required(v.transition,160,'transition'),
-    audio:required(v.audio,350,'audio direction'),sourceIds};
+    audio:required(v.audio,350,'audio direction'),sourceIds,...(homeTarget?{home:homeTarget}:{})};
 }
 
 function parsed(raw){

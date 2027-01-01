@@ -1,16 +1,17 @@
 /** How far the living room and then the bedroom reach to the left of the kitchen. */
-export const LIVING=3.5,BEDROOM=3.3;
+import {LIVING,BEDROOM} from './room-layout.mjs';
+export {LIVING,BEDROOM};
 
 /** The story's own house, a green wooden home with capiz windows and a porch: bedroom, living room, and dining table with the kitchen. The characters stand
  * behind the table, between it and the back counter, so the table keeps its place and nothing tall stands in front of it. */
 import * as THREE from 'three';
 
-export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h,old=false){
+export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,base,w,d,h,old=false,decor=null){
   const front=new THREE.Group();base.add(front);
   // Where the living room and the bedroom meet, and the house's far end; `all` is its whole width.
   const x1=-w/2-LIVING,x0=x1-BEDROOM,all=w/2-x0,middle=(w/2+x0)/2;
   // An old house is the same plan in weathered wood.
-  const [GREEN,DEEP,TRIM,CREAM,ROOF,WAINSCOT]=old?['#a8865c','#6b4a30','#d8c8a4','#e2cc9e','#7d6450','#8a6844']:['#86bd92','#2f6b49','#f7f1de','#f4e2b4','#a8352c','#5f9a6c'],WOOD='#8a5a32',DARK='#5a3418';
+  const [baseWall,DEEP,TRIM,CREAM,baseRoof,WAINSCOT]=old?['#a8865c','#6b4a30','#d8c8a4','#e2cc9e','#7d6450','#8a6844']:['#86bd92','#2f6b49','#f7f1de','#f4e2b4','#a8352c','#5f9a6c'],GREEN=decor?.wall??baseWall,ROOF=decor?.roof??baseRoof,WOOD='#8a5a32',DARK='#5a3418';
   const group=(to,x,y,z,facing=0)=>{const q=new THREE.Group();q.position.set(x,y,z);q.rotation.y=facing;to.add(q);return q;};
   /** A sliding window of capiz shells in a wooden frame, with a sill; `hood` shades it outside. */
   function capiz(to,x,y,z,ww,wh,facing=0,hood=false){
@@ -117,6 +118,18 @@ export function storyHouse({box,tube,ball,flat,paint,lit,add,lamp,roof,rnd},g,ba
   };
   between(-w/2);between(x1);
   furnish({box,tube,ball,flat,paint,lit,add,lamp,rnd,group,capiz},base,{x0,x1,x2:-w/2,d,h});
+  if(decor){
+    const chosen=(room,item)=>decor[room]?.includes(item);
+    if(chosen('kitchen','tea-set'))for(const x of [-.35,-.05,.25])tube(base,.11,.09,.1,'#e8e4da',x,.95,.55,10);
+    if(chosen('kitchen','wall-basket'))box(base,.62,.45,.1,'#b8884a',1.4,1.65,-d/2+.16,3,'ribs');
+    if(chosen('kitchen','potted-herbs'))for(const x of [-.3,.05,.4]){tube(base,.1,.07,.16,'#a4522f',x,1.02,-d/2+.45,10);ball(base,.11,'#4f9a3a',x,1.18,-d/2+.45,8);}
+    if(chosen('living','coat-rack')){box(base,.6,.12,.08,WOOD,x1+.5,2,-d/2+.12);for(const x of [x1+.28,x1+.5,x1+.72])box(base,.05,.35,.18,'#6a88ad',x,1.75,-d/2+.18);}
+    if(chosen('living','flower-stand')){tube(base,.16,.16,.55,WOOD,x1+1.2,.28,-d/2+.45,10);tube(base,.17,.12,.2,'#a4522f',x1+1.2,.67,-d/2+.45,10);ball(base,.2,'#4f9a3a',x1+1.2,.86,-d/2+.45,8);}
+    if(chosen('living','floor-lamp')){tube(base,.05,.05,1.65,WOOD,x1+.45,.82,-d/2+.45,8);tube(base,.28,.16,.32,'#f4d9a0',x1+.45,1.8,-d/2+.45,12);}
+    if(chosen('bedroom','toy-box'))box(base,.65,.42,.45,'#d0a066',x0+.5,.22,-d/2+.45,2,'boards');
+    if(chosen('bedroom','storage-trunk'))box(base,.8,.45,.45,'#7a5038',x0+.5,.24,d/2-.4,2,'boards');
+    if(chosen('bedroom','woven-rug'))flat(base,.95,.7,paint('#c8a25e',4,'ribs'),x0+1.2,.035,d/2-.65);
+  }
   // The table, set for four on a cloth, with rice and the dish in the middle.
   const tx=-1.44,tz=.17,tw=1.88;
   box(base,tw,.09,.9,WOOD,tx,.805,tz,1,'boards');for(const a of [-1,1])for(const b of [-1,1])box(base,.1,.78,.1,DARK,tx+a*(tw/2-.1),.39,tz+b*.35);

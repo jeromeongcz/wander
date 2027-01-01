@@ -2,6 +2,7 @@
  * Added while drawing; saved shots are untouched. Off for a shot with `auto: false`. */
 import {ease,envelope,mix} from './motion.mjs';
 import {handKinds} from './hands.mjs';
+import {performanceBeat} from './cinematic-direction.mjs';
 
 const chance=(seed,n)=>{const v=Math.sin(seed*127.1+n*311.7)*43758.5453;return v-Math.floor(v);};
 const armed=new Set(['wave','point','shrug','think','custom','give','hug','holdhands','push','lie',...handKinds]);
@@ -25,6 +26,9 @@ export function perform(poses,scene,t){
     // Standing people are never quite still.
     // Seen from the other side a sway goes the other way, so somebody keeps one posture all round.
     const {view}=pose.actor,way=view==='back'||view==='side'&&pose.face<0?-1:1,acting={...still,lean:way*.02*Math.sin(t*.8+seed*1.7),head:way*.03*Math.sin(t*.55+seed*2.3)},gesture={...pose.gesture};let face=pose.face;
+    const beat=performanceBeat(scene,actor.id,t);
+    // A reader lowers their gaze; a reaction holds a small, deliberate lean.
+    if(beat){acting.head+=way*beat*.12;acting.lean-=way*beat*.025;}
     const mine=lines.find(l=>l.id===actor.id&&t>=l.start&&t<l.start+l.duration);
     if(mine&&mine.duration>=.8){
       const local=t-mine.start,edge=envelope(local,mine.duration,.3),n=Math.floor(local/BEAT),u=local/BEAT-n,pick=chance(seed,n+Math.round(mine.start*10));

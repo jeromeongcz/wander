@@ -1,15 +1,18 @@
 /** Where people and vehicles can go in a world: never through walls, furniture or water; through doors, up steps, over bridges. */
 import {curve,footprints} from './footprints.mjs';
+import {BEDROOM,LIVING,hasRooms,roomSize} from './room-layout.mjs';
 
-const CELL=.3,BEDROOM=3.3,LIVING=3.5;
+const CELL=.3;
 /** A rectangle given by its middle and size in a thing's own frame, as a box in the world. */
 function box(it,x,z,w,d){
   const c=Math.cos(it.turn??0),s=Math.sin(it.turn??0),cx=it.x+x*c+z*s,cz=it.z-x*s+z*c,hw=(Math.abs(c)*w+Math.abs(s)*d)/2,hd=(Math.abs(s)*w+Math.abs(c)*d)/2;
-  return [cx-hw,cz-hd,cx+hw,cz+hd];
+  const bounds=[cx-hw,cz-hd,cx+hw,cz+hd];
+  if(it.turn)bounds.contains=(px,pz,r)=>{const dx=px-cx,dz=pz-cz;return Math.abs(dx*c-dz*s)<=w/2+r&&Math.abs(dx*s+dz*c)<=d/2+r;};
+  return bounds;
 }
 /** The story house: walls with their doorways, and the furniture in its four rooms. */
 function storyHouse(it){
-  const w=it.w??5.4,d=it.d??4.4,x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b)=>out.push(box(it,x,z,a,b));
+  const {w,d}=roomSize(it),x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b)=>out.push(box(it,x,z,a,b));
   const wall=(from,to,z)=>add((from+to)/2,z,to-from,.14);
   wall(x0,w/2,-d/2);
   // The front, open at the kitchen door and the living room door.
@@ -28,7 +31,7 @@ function storyHouse(it){
 /** What stands solid for one thing in the world. */
 function solidsOf(it){
   const all=(...rows)=>rows.map(r=>box(it,...r));
-  if(it.story)return storyHouse(it);
+  if(hasRooms(it))return storyHouse(it);
   if(it.type==='house'||it.type==='store')return all([0,0,it.w??4,it.d??3.4]);
   if(it.type==='place')return all([0,0,it.w??8,it.d??6]);
   if(it.type==='stall')return all([0,0,2,1.2]);
@@ -70,7 +73,7 @@ export function walkMap(world){
     const g=new Uint8Array(cols*rows),each=([a,b,c,d],fn)=>{for(let j=Math.max(0,Math.ceil((b-Z)/CELL));j<rows&&Z+j*CELL<=d;j++)for(let i=Math.max(0,Math.ceil((a-X)/CELL));i<cols&&X+i*CELL<=c;i++)fn(j*cols+i,X+i*CELL,Z+j*CELL);};
     for(const river of water)for(const [x,z] of river.line){const h=river.w/2+r;each([x-h,z-h,x+h,z+h],(k,px,pz)=>{if(Math.hypot(px-x,pz-z)<h)g[k]=1;});}
     for(const deck of decks)each(deck.box,(k,x,z)=>{if(inside(deck.box,x,z,-r*.5))g[k]=0;});
-    for(const it of items)for(const [a,b,c,d] of solidsOf(it))if(c>a||d>b)each([a-r,b-r,c+r,d+r],k=>{g[k]=1;});
+    for(const it of items)for(const shape of solidsOf(it)){const [a,b,c,d]=shape;if(c>a||d>b)each([a-r,b-r,c+r,d+r],(k,px,pz)=>{if(!shape.contains||shape.contains(px,pz,r))g[k]=1;});}
     return g;
   };
   const feet=grid(.22),wheels=grid(.85);
@@ -80,11 +83,11 @@ export function walkMap(world){
   const cell=(x,z)=>{const i=Math.round((x-X)/CELL),j=Math.round((z-Z)/CELL);return i<0||j<0||i>=cols||j>=rows?-1:j*cols+i;};
   const at=k=>[X+(k%cols)*CELL,Z+Math.floor(k/cols)*CELL];
   const blocked=(x,z,vehicle=false)=>{const k=cell(x,z);return k<0||!!(vehicle?wheels:feet)[k];};
-  const houses=items.filter(i=>i.story),lookout=items.find(i=>i.kind==='lookout');
+  const houses=items.filter(hasRooms),lookout=items.find(i=>i.kind==='lookout');
   /** How high the floor, porch, bridge or step is here. */
   function height(x,z){
     for(const deck of decks)if(inside(deck.box,x,z)){const [a,b,c,d]=deck.box,end=(c-a>d-b)?Math.min(x-a,c-x):Math.min(z-b,d-z);return deck.y*Math.max(0,Math.min(1,end/(deck.y>.6?2.5:.6)));}
-    for(const home of houses){const dx=x-home.x,dz=z-home.z,w=home.w??5.4,d=home.d??4.4;if(dx>-w/2-LIVING-BEDROOM&&dx<w/2){if(Math.abs(dz)<d/2)return .2;if(dz>=d/2&&dz<d/2+1.45)return .25;if(dz>=d/2+1.45&&dz<d/2+2.1&&Math.abs(dx-1.45)<.7)return dz<d/2+1.78?.16:.07;}}
+    for(const home of houses){const a=home.turn??0,c=Math.cos(a),s=Math.sin(a),xx=x-home.x,zz=z-home.z,dx=xx*c-zz*s,dz=xx*s+zz*c,{w,d}=roomSize(home);if(dx>-w/2-LIVING-BEDROOM&&dx<w/2){if(Math.abs(dz)<d/2)return .2;if(dz>=d/2&&dz<d/2+1.45)return .25;if(dz>=d/2+1.45&&dz<d/2+2.1&&Math.abs(dx-1.45)<.7)return dz<d/2+1.78?.16:.07;}}
     if(lookout&&Math.abs(x-lookout.x)<1.9){const dz=z-lookout.z;if(dz>-1.9&&dz<9)return dz<2.2?5.2:Math.max(0,5.4*Math.sqrt(Math.max(0,1-(dz/9)**2))-.1);}
     return 0;
   }

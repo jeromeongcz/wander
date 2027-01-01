@@ -8,7 +8,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 import {err,regenerate,isSequencePlan,hash} from './common.mjs';
 
 /** What is approved, what must be approved again, and the composition that is exported. */
-export function createApprovals({store,outputRate,creative,has,imagegen,townRevision,libraryRevisionMap,motionEffects,approvalCache,load,compile,coveredByClip,publish,invalidate,masterSoundFor,lock}){
+export function createApprovals({store,outputRate,creative,has,imagegen,townRevision,libraryRevisionMap,motionEffects,approvalCache,load,compile,coveredByClip,publish,invalidate,masterSoundFor,lock,videoCharacters}){
   const {get,all,run,tx}=store;
   // Which table the app draws is its own drawing, so shots approved before places had their own stay approved.
   const noTable=stick=>stick?.designs?.table?{...stick,designs:{...stick.designs,table:undefined},...(stick.previous?{previous:noTable(stick.previous)}:{})}:stick;
@@ -203,14 +203,16 @@ export function createApprovals({store,outputRate,creative,has,imagegen,townRevi
   // Shot-level previews still show the working revision, so it can be reviewed before it is accepted.
   function composed(id,loaded,fps=loaded.fps??30){
     const shots=masterShots(id,loaded,fps).shots,row=compositionRow(id);
-    if(!row?.edits)return shots;
+    if(!row?.edits)return videoCharacters?videoCharacters.apply(id,shots):shots;
     if(row.basis!==basisOf(shots))throw err(409,'The source shots changed. Review and save the timeline again, or reset to automatic composition.');
-    return applyComposition(shots,JSON.parse(row.edits));
+    const edited=applyComposition(shots,JSON.parse(row.edits));
+    return videoCharacters?videoCharacters.apply(id,edited):edited;
   }
   function compositionSignature(id,status){
     const raw=hash(status.map(s=>s.fingerprint)),row=compositionRow(id);
-    if(!row?.edits)return raw;
-    return row.basis===raw?hash([raw,row.edits]):null;
+    const base=!row?.edits?raw:row.basis===raw?hash([raw,row.edits]):null;
+    const looks=videoCharacters?.signature(id);
+    return base&&looks?hash([base,'video-characters',looks]):base;
   }
   function approveComposition(id,fps=outputRate(id)){
     const a=approvalStatus(id,fps);
@@ -231,7 +233,9 @@ export function createApprovals({store,outputRate,creative,has,imagegen,townRevi
     const content=()=>{const loaded=had.length?load(id,{fps}):null;return new Map(had.map(shotId=>{
       try{const {start:_s,end:_e,playStart:_ps,playEnd:_pe,...q}=compile(id,{shotId},loaded,fps)[0];
         // The shot before is seen only while this one blends in from it.
-        return [shotId,hash(q.stick&&(q.stick.stage.transition??'Cut')==='Cut'?{...q,stick:{...q.stick,previous:null}}:q)];}
+        const cut=q.stick&&(q.stick.stage.transition??'Cut')==='Cut'&&
+          (q.stick.stage.memory??'')===(q.stick.previous?.stage.memory??'');
+        return [shotId,hash(cut?{...q,stick:{...q.stick,previous:null}}:q)];}
       catch(e){if(!(e instanceof CreativeError))throw e;return [shotId,null];}
     }));};
     const was=content();

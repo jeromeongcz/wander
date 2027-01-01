@@ -2,6 +2,33 @@
 
 - Clarified in `docs/STORY-PIPELINE-PLAN.md` that Creative Studio already plans actors, actions and scene settings, while explicit world target IDs for named houses, doors, seats and objects remain a gap. Recorded validation, continuity, manual override and video acceptance requirements. No runtime change or test.
 
+## 2027-01-01: Video reference groups and preview reload
+
+- Video Production now has a References sidebar toggle below Teaser, with separate Characters, Environments and Objects toggles. Choose existing designs, then use Save and Reload Preview to save the choices together and rebuild the selected preview.
+- Choices apply to the video independently of Scene Production. Uploaded clips retain their appearance. Locations drawn by a 3D world retain the world geometry, as noted in the panel.
+- TypeScript, two focused server tests and the desktop/mobile browser test passed. The browser test used local responses and checked selection, batch save, preview request and restore.
+- A local native export with a substituted object produced an eight-second 1280 × 720, 24 fps H.264 video (192 frames). A frame was reviewed. Output is `C:/Awesome/wander-reference-check-20270101/render/result.mp4`. The fixture used local designs, with no provider requests. A full saved-project browser/export run remains unverified.
+
+## 2027-01-01: Video character sidebar and reference connection
+
+- Moved Character References below Teaser as an expandable sidebar section. Sidebar headings now share a consistent style.
+- Connected Video Production to the same saved character descriptions, designs and settings used by Scene Production. Choose opens once the scene references are loaded, with a retry on failure.
+- TypeScript and focused reference tests passed. Desktop and mobile browser tests verified distinct character drawings, clickable Choose and restore, including a reference-loading fallback. The live saved project was not changed or tested in the browser.
+
+## 2027-01-01: Video character picture cards
+
+- Video Production now shows character picture cards across the page. Each card offers Choose, which opens existing scene characters, saved designs and ready-made looks. Restoring the scene look is available in the picker.
+- The cards draw the saved video selection. Choosing a look leaves scene references unchanged. No design generation was added.
+- Focused reference tests and TypeScript checks passed. A browser test verified the cards, selection and restore at 1280 and 390 pixels using local responses. A full saved-project browser run remains unverified.
+
+## 2026-12-31: Two-family video check — phase 4 review
+
+- The native export exposed a missing import in the shared house drawing. Fixed it so rooms render without a browser error.
+- A local two-family story fixture uses the script compiler and town placement to assign Ben to Amber 1 and Mia to Amber 3. It checks each room and that a returning scene resolves to the same home.
+- Native HyperFrames exported an eight-second, 1280 × 720, 24 fps H.264 video with 192 frames. Reviewed frames show the kitchen and living room in the selected homes and the window entrances.
+- The fixture supplies the story and simple shot staging locally. A live Create with AI run, provider routing and a full automatically planned production were not tested. No provider requests or dependencies were added.
+- Output on this computer is `C:/Awesome/family-homes-story-check/render/result.mp4`. Ready for review on the feature branch.
+
 ## 2026-12-31: Midday lighting in 3D towns
 
 - Mapped the shot editor's midday time to the 3D town's day palette; sunset continues to use afternoon. Unknown times now use day rather than night. Removed the separate sunset remapping in the town adapter so the renderer owns the mapping.
@@ -6027,3 +6054,34 @@ Plan: docs/STORY-PIPELINE-PLAN.md.
 ## 2026-12-31 San Isidro refinement
 
 Church forecourt with hedges and benches, flag moved off the church door, market ground with side stalls and goods, cemetery with grass, path and trees, River viewpoint no longer behind the church roof. Checked on still pictures of the viewpoints; no video made.
+
+## 2026-12-31: Three-room layout for any chosen house — phase 1 review
+
+- A project world can mark any house `rooms:true`. The existing three-room Three.js house, walking obstacles, room spots, preview window fly-in and video town alignment now use a shared layout that handles rotated houses. The shipped San Isidro world data was not changed.
+- Checked: 17 focused room/town/walking tests, TypeScript and whitespace checks passed. A turned house has an open door, blocked wall and path to its bedroom; its window viewpoint and video-stage transform align with the rotated room.
+- This phase does not assign families, addresses or decoration, or change Create with AI. No provider request or dependency installation was made. A rendered project video and live browser review remain open for the later two-family acceptance story.
+## 2026-12-31: Family homes and decoration choices
+
+- The existing script request can return households, registered residents, room targets and choices from a fixed decoration list. San Isidro stories assign reachable houses locally and save a separate town snapshot with the project.
+- The selected homes use the shared room layout and draw the chosen colors and furnishings. Scene placement uses the saved house and room. The script screen shows each family’s address.
+- Focused tests cover two households, persistence, room resolution and invalid choices. The exported two-family video remains a separate acceptance step. No live provider request was made.
+
+## 2027-01-01 — Automatic Video Fix (feature/automatic-video-fix)
+
+- Create with AI now runs Video Fix after Check video and before approval. It applies local corrections, asks the configured AI to repair remaining blocking shots, and rechecks the result. Failed AI repairs can be retried with different staging instructions, up to three rounds and eight targeted requests within the agreed budget.
+- Unresolved blockers still prevent export. Export-only remains read-only and never asks AI. The progress display shows Video Fix as a separate step.
+- Targeted autopilot tests and TypeScript checks passed. A local two-second native 3D MP4 matched preview samples within 0.65% of pixels. Live provider repair and the V3 project export remain unverified. No paid requests were made.
+
+## 2026-12-31: Video Production character references
+
+- Added Character References in Video Production. Each character can use a scene character, a saved library design or a ready-made look. Choices are copied into the video and can be refreshed or restored without changing the scene references.
+- Preview, video checks and full-video export use the video selections. Changing a look requires composition review again. Uploaded clips retain their recorded appearance.
+- Focused character-reference and town-story tests passed, along with TypeScript and whitespace checks. A local native HyperFrames fixture exported an eight-second H.264 video at 1280 × 720, 24 fps, with 192 frames. A frame showing the changed look was reviewed at `C:/Awesome/wander-video-character-check-20261231/render/result.mp4`.
+- The browser controls and a full saved-project export through the UI still need interactive verification. No provider requests or new dependencies were used.
+
+## 2027-01-01 — Cinematic storytelling and phone direction
+
+- Script and shot planning now encourage motivated flashbacks, visual storytelling, emotional framing, restrained performances and pacing. Approved dialogue stays verbatim during shot planning.
+- Memory labels distinguish past and present in the renderer and continuity checks. Phone readers see the screen facing them, and linked full-frame phone inserts retain the held device and its color while showing its contents. Intentional holds are respected by pacing notes.
+- Focused tests cover prompt guidance, phone orientation, linked inserts, memory continuity and performance. TypeScript passed. Native HyperFrames exports of a memory and a linked phone insert matched sampled preview frames within 0.49% and 0.21% of pixels respectively.
+- No paid requests or new dependencies were used. A fresh Create with AI story and a human review of its full export remain unverified. Existing saved shots are unchanged until replanned or edited.

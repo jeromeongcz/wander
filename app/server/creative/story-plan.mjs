@@ -18,7 +18,7 @@ export const planPrompt=(brief,problems=[])=>'You are a Filipino screenwriter an
 export const planRule=plan=>' Follow this approved story plan scene by scene. Reveal nothing before its scene, show each clue through an object or action without pointing at it, and leave room for each silence. Write the dialogue first, as these people really talk at home, with interruptions, half sentences, po and opo where a child or visitor would use them; then narration around it that adds what the picture cannot show and never describes what is seen or names a feeling. Story plan: '+JSON.stringify(plan)+' ';
 
 /** Speech with room to breathe, in place of filling every second. */
-export const roomToBreathe='Speech fills about two thirds of each scene, about 1.6 words for each second, and never more than 2.2. Leave silence where the story plan asks for it, especially before and after a discovery. Never pad to fill time. ';
+export const roomToBreathe='Allow up to 2.2 spoken words per second, with room for action, reactions and silence. Leave silence where the story plan asks for it, especially before and after a discovery. Never pad to fill time. ';
 
 export const readerPrompt=(script,count)=>'You watch this short video for the first time. You know only what is said below, scene by scene. After each scene, write what you now suspect is really going on (from that scene and the ones before it only), and, if your attention drifted, why (else leave bored empty). Answer in the language of the instructions, briefly. Report only the last scene in this excerpt. Scenes: '+
   JSON.stringify(script.scenes.slice(0,count).map((s,i)=>({scene:i+1,beat:s.beat,narration:s.narration,dialogue:s.dialogue})));

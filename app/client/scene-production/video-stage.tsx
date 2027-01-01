@@ -14,11 +14,13 @@ import type {CheckAsk} from './shot-check.tsx';
 import {VideoCheck} from './video-check.tsx';
 import {VoiceGeneratorCard} from './voice-generator-card.tsx';
 import type {Production} from './use-production.ts';
+import type {ReferenceDesk} from '../production-references.tsx';
+import {VideoCharacterReferences} from './video-character-references.tsx';
 import './video-stage.css';
 
 const clock=(seconds:number)=>Math.floor(Math.round(seconds)/60)+':'+String(Math.round(seconds)%60).padStart(2,'0');
 /** Video Production: the video first, then what can still be changed about it as a whole. */
-export function VideoStage({production,check}:{production:Production;check?:CheckAsk}){
+export function VideoStage({production,check,references}:{production:Production;check?:CheckAsk;references?:ReferenceDesk}){
   const {project,sheet,error,setError,status,scene,setScene,shot,setShot,fps,busy,work,setWork,preview,setPreview,reload,refresh,act,active,cancelProductionJob,base,setTimelineDirty,timelineDirty,online,scopedShots,makePreview,productionRoot,resetScopeFeedback,timelineSeek,timelinePosition,setTimelinePosition,captionDraft}=production;
   const [captions,setCaptions]=useState(false),shown=useMemo(()=>preview&&sheet&&captionDraft?withDraft(preview,sheet,captionDraft):preview,[preview,sheet,captionDraft]);
   /** What is changed beside the video plays again from where it was. */
@@ -59,6 +61,7 @@ export function VideoStage({production,check}:{production:Production;check?:Chec
           </div>
           <div className="vp-side">
             <TeaserCard production={production}/>
+            <VideoCharacterReferences production={production} references={references}/>
             <VoiceGeneratorCard production={desk}/>
             <ClonedNarrationCard production={desk}/>
             <NarratorSoundCard production={desk}/>

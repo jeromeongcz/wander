@@ -3,6 +3,7 @@ import {townWorld} from './town.mjs';
 import {sanIsidro} from './isidro.mjs';
 import {footprints} from './footprints.mjs';
 import {vehicles} from './places.mjs';
+import {cleanHouseDecor} from './households.mjs';
 export const itemTypes=['house','store','stall','palm','banana','bush','lamp','pole','fence','bunting','rock','drum','road','place','vehicle','field','plaza','water','civic','ride','tree','tag'];
 export const rides=['bus','van','jeepney','tricycle','motorcycle','firetruck','bicycle'];
 export const times=['night','afternoon','morning','day'];
@@ -21,7 +22,7 @@ export function cleanWorld(world){
     ...(i.type==='place'&&{name:label(i.name??'')}),...(i.type==='vehicle'&&{kind:Object.hasOwn(vehicles,i.kind)?i.kind:'tricycle'}),...(i.type==='civic'&&{kind:Object.hasOwn(footprints,i.kind)?i.kind:'hut'}),...(i.type==='ride'&&{kind:rides.includes(i.kind)?i.kind:'tricycle'}),
     // The line a river or a winding road follows.
     ...(Array.isArray(i.points)&&i.points.length>1&&{points:i.points.slice(0,60).map(p=>[num(p?.[0],-200,200,0),num(p?.[1],-200,200,0)])}),
-    ...(typeof i.label==='string'&&{label:label(i.label)}),...(i.type==='house'&&typeof i.street==='string'&&{street:label(i.street)}),...Object.fromEntries(['dirt','grass','crop','paddy','bare','tall','corn','veg','story','go','old'].filter(k=>i[k]===true).map(k=>[k,true]))}));
+    ...(typeof i.label==='string'&&{label:label(i.label)}),...(i.type==='house'&&typeof i.street==='string'&&{street:label(i.street)}),...(i.type==='house'&&typeof i.address==='string'&&{address:label(i.address)}),...(i.type==='house'&&typeof i.id==='string'&&/^structure-[a-z0-9-]{1,70}$/.test(i.id)&&{id:i.id}),...(i.type==='house'&&i.rooms===true&&{rooms:true,...(i.decor?{decor:cleanHouseDecor(i.decor)}:{})}),...Object.fromEntries(['dirt','grass','crop','paddy','bare','tall','corn','veg','story','go','old'].filter(k=>i[k]===true).map(k=>[k,true]))}));
   return {name:String(world.name??'').trim().slice(0,80)||'Untitled world',time:times.includes(world.time)?world.time:'night',items};
 }
 

@@ -6,11 +6,11 @@ export function planNotes(shots,models=[]){
   scenes.forEach((own,i)=>{
     const before=scenes[i-1]?.at(-1).stage.time??null,now=own[0].stage.time??'day',jump=before&&order[now]<order[before]&&!(before==='night'&&now==='morning');
     // Going back to an earlier hour for one scene and then on to the same one again is almost always a slip.
-    if(jump)out.push({kind:'time',sceneId:own[0].sceneId,title:own[0].sceneTitle,time:before,text:`“${own[0].sceneTitle}” is at ${now==='day'?'daytime':now}, but the scene before it was at ${before==='day'?'daytime':before}. That is right only if a day passes.`});
+    if(jump&&!own[0].stage.memory&&!scenes[i-1]?.at(-1).stage.memory)out.push({kind:'time',sceneId:own[0].sceneId,title:own[0].sceneTitle,time:before,text:`“${own[0].sceneTitle}” is at ${now==='day'?'daytime':now}, but the scene before it was at ${before==='day'?'daytime':before}. That is right only if a day passes.`});
   });
   for(const s of shots.filter(s=>s.stage)){
     const busy=(s.stage.actions??[]).filter(a=>!['idle','blink','look'].includes(a.kind)).reduce((n,a)=>n+a.duration,0);
-    if(s.seconds>=4&&busy<s.seconds*.25&&!(s.stage.inserts??[]).length)out.push({kind:'still',shotId:s.id,title:s.title,text:`“${s.title}” lasts ${s.seconds}s and little happens in it.`});
+    if(s.stage.intent!=='hold'&&s.seconds>=4&&busy<s.seconds*.25&&!(s.stage.inserts??[]).length)out.push({kind:'still',shotId:s.id,title:s.title,text:`“${s.title}” lasts ${s.seconds}s and little happens in it. Consider a reaction, a shorter shot, or an intentional hold.`});
   }
   const shown=new Set(shots.flatMap(s=>(s.stage?.inserts??[]).map(o=>o.model).filter(Boolean)));
   for(const model of models.filter(m=>paper.test(m.name??'')&&!String(m.id).startsWith('place-')&&!shown.has(m.id))){

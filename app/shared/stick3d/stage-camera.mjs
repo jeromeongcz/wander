@@ -3,6 +3,7 @@ import {cameraAt} from './camera.mjs';
 import {framing,pulled,pushIn,touching} from '../stick/camera.mjs';
 import {isBook} from '../stick/treatment.mjs';
 import {linesOf} from '../stick/acting.mjs';
+import {directedFocus} from '../stick/cinematic-direction.mjs';
 import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {buildStage,isPainted} from '../stick/build.mjs';
 import {WORLD_SCALE as S} from './layout.mjs';
@@ -30,7 +31,7 @@ function phoneCamera({stage,designs},push,aspect){
 }
 /** `actors` are where the figures stand: [{id,x,z}] in world units. */
 export function stageCamera(stick,actors,seconds,time,aspect,adjust){
-  const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:stage.focus,refocus:stage.refocus,book:isBook(stick.style),duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time),phone=phoneCamera(stick,pushIn(framed,time),aspect);
+  const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:directedFocus(stage),refocus:stage.refocus,book:isBook(stick.style),duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time),phone=phoneCamera(stick,pushIn(framed,time),aspect);
   if(phone&&!adjust?.zoom&&!adjust?.pan&&!adjust?.tilt)return phone;
   const seen=f=>cameraAt({stage:{...stage,shot:f.shot,camera:f.camera,focus:f.focus},push:pushIn(f,time),most:pushIn(f,f.from+f.span),pairs:touching(f,f.focus??actors[0]?.id,time),actors:actors.map(a=>({...a,face:faces.get(a.id)})),t:time,seconds,aspect,adjust});
   let cam;

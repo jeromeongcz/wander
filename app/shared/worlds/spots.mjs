@@ -1,29 +1,39 @@
 /** The places in a story's town where a scene can be played, and which of them a scene's own setting means. */
 import {walkMap} from './walk.mjs';
+import {hasRooms,localPoint,roomSize,roomViews} from './room-layout.mjs';
 
 const made=new WeakMap();
 export function placesIn(world){
   if(made.has(world))return made.get(world);
-  const map=walkMap(world),home=world.items.find(i=>i.story)??world.items.find(i=>i.inside)??world.items.find(i=>i.type==='house'),out=[];
+  const map=walkMap(world),home=world.items.find(i=>i.story)??world.items.find(hasRooms)??world.items.find(i=>i.type==='house'),out=[];
   /** Open ground near a spot, for people to stand on. */
-  const outside=(key,label,x,z)=>{const [a,b]=map.nearest(x,z)??[x,z];out.push({key,label,x:a,z:b,y:map.height(a,b)});};
+  const outside=(key,label,x,z,turn=0)=>{const [a,b]=map.nearest(x,z)??[x,z];out.push({key,label,x:a,z:b,y:map.height(a,b),turn});};
   // `front` is how far the camera may step back before it is through the front wall; `half` how far to a side people may stand.
   // `window` is the open window the camera flies in by and `doors` where one walks out to the left and to the right, both from the spot.
-  const rooms=(house,pre,of)=>{
-    const room=(key,label,dx,dz,front,half,window,doors)=>out.push({key:pre+key,label:label+of,x:house.x+dx,z:house.z+dz,y:.2,front,half,window,doors});
-    room('kitchen','Kitchen',-.2,-.45,2.4,2.2,[-.7,1.85],[[-2.5,1.85],[1.65,2.5]]);
-    room('living','Living room',-4.45,.7,1.25,1.4,[-.72,1.83],[[-1.75,.7],[.85,1.45]]);
-    room('bedroom','Bedroom',-7.85,.95,1,1.2,[0,1.83],[null,[1.65,.45]]);
-  };
-  if(home?.story)rooms(home,'','');
-  if(home){outside('porch','Front of the house',home.x+.3,home.z+(home.d??3.4)/2+.9);outside('street','Street',home.x+.8,home.z+4.2);}else outside('street','Street',0,0);
+  const rooms=(house,pre,of)=>{for(const view of roomViews){const [x,z]=localPoint(house,view.x,view.z);out.push({key:pre+view.room,label:view.label+of,room:view.room,houseId:house.id,turn:house.turn??0,x,z,y:.2,front:view.front,half:view.half,window:view.window,doors:view.doors});}};
+  for(const house of world.items.filter(i=>i.rooms&&i.id)){
+    rooms(house,house.id+'-',`, ${house.address??house.label??house.id}`);
+    const [x,z]=localPoint(house,1.45,roomSize(house).d/2+.9);
+    outside(house.id+'-exterior',`Front of ${house.address??house.label??house.id}`,x,z,house.turn??0);
+  }
+  if(hasRooms(home))rooms(home,'','');
+  if(home){const {d}=roomSize(home),[px,pz]=localPoint(home,.3,d/2+.9),[sx,sz]=localPoint(home,.8,4.2);outside('porch','Front of the house',px,pz,home.turn??0);outside('street','Street',sx,sz,home.turn??0);}else outside('street','Street',0,0);
   const old=world.items.find(i=>i.story&&i.old);
-  if(old){rooms(old,'old-',', old house');outside('old-porch','Front of the old house',old.x+1.45,old.z+(old.d??4.4)/2+.9);}
+  if(old&&old!==home){rooms(old,'old-',', old house');const [x,z]=localPoint(old,1.45,roomSize(old).d/2+.9);outside('old-porch','Front of the old house',x,z,old.turn??0);}
+  world.items.filter(i=>hasRooms(i)&&i!==home&&i!==old).forEach((house,index)=>{
+    const name=house.label??house.address??`House ${index+1}`,prefix=`house-${index+1}-`;
+    rooms(house,prefix,`, ${name}`);const [x,z]=localPoint(house,1.45,roomSize(house).d/2+.9);outside(prefix+'porch',`Front of ${name}`,x,z,house.turn??0);
+  });
   for(const [key,label,kind,dz] of [['plaza','Plaza','gazebo',7],['church','Church','church',10],['market','Market','market',6],['health','Health center','clinic',4],['school','School','school',3],['terminal','Terminal','terminal',4],['cemetery','Cemetery','cemetery',9],['river','River','bridge',0],['province','Province','hut',4],['farm','Farm','barn',5],['rice','Rice fields','farmer',4],['lookout','Lookout','lookout',12]]){
     const at=world.items.find(i=>i.type==='civic'&&i.kind===kind);if(at)outside(key,label,at.x,at.z+dz);
   }
   for(const p of world.items.filter(i=>i.type==='place'))if(!out.some(o=>o.key==='at:'+p.name))outside('at:'+p.name,p.name,p.x,p.z+(p.d??6)/2+2);
   made.set(world,out);return out;
+}
+export function homeSpot(scene,households,places){
+  const home=scene.home,house=home&&households?.find(h=>h.name===home.family);
+  const key=house?.houseId&&house.houseId+'-'+home.room;
+  return key&&places.some(p=>p.key===key)?key:null;
 }
 const civic=[
   ['health',/\b(hospital|clinic|health cent(?:er|re)|ospital|klinika)\b/],['market',/\b(market|palengke|sari[- ]?sari)\b/],
@@ -77,7 +87,7 @@ const DRIP=/faucet|gripo|sink|lababo|leak|tumutulo|tubo/i;
 export function townShot(shots,i,sceneOf,town,cast=[],models=[]){
   const placeOf=q=>{
     const shot=shots[q],scene=shot?.stage&&sceneOf.get(shot.id);if(!scene)return null;
-    const chosen=town.spots?.[scene.production?.id];
+    const chosen=town.spots?.[scene.production?.id]??homeSpot(scene,town.households,town.places);
     const key=chosen??spotFor(scene.environment,town.places)??(scene.environment?null:spotFor(shot.stage.environment,town.places));
     return town.places.find(p=>p.key===key)??null;
   };
@@ -85,7 +95,7 @@ export function townShot(shots,i,sceneOf,town,cast=[],models=[]){
   const shot=shots[i],{actors=[],actions=[],objects=[]}=shot.stage,scene=sceneOf.get(shot.id),before=placeOf(i-1),enter=before?.key!==at.key;
   // Whoever is placed at the edge of a room they were not in comes in by its door.
   const arrive=enter&&before&&at.half?actors.filter(a=>a.x>=2.5&&!actions.some(q=>q.subject===a.id&&q.kind==='walk')).map(a=>a.id):[];
-  const tap=actions.find(q=>q.kind==='fix'&&q.at==='tap'),mender=at.key.includes('kitchen')&&(tap??(DRIP.test(JSON.stringify([shot.title,shot.fields,scene.title,scene.beat,scene.narration]))&&actions.find(q=>q.kind==='fix')))?.subject;
+  const tap=actions.find(q=>q.kind==='fix'&&q.at==='tap'),mender=at.room==='kitchen'&&(tap??(DRIP.test(JSON.stringify([shot.title,shot.fields,scene.title,scene.beat,scene.narration]))&&actions.find(q=>q.kind==='fix')))?.subject;
   // Somebody the shot's words seat in its vehicle rides it, though the flat plan left them off.
   const words=JSON.stringify(shot.fields??{})+' '+(shot.title??''),mount=objects.find(o=>!o.riders?.length&&RIDDEN.test(models.find(m=>m.id===o.model)?.name??''));
   const link='(?:[ ,]+(?:(?:is|was|seen|shown|the|ay|na)\\s+){0,4})';
