@@ -1,3 +1,10 @@
+## 2027-01-01: Video reference groups and preview reload
+
+- Video Production now has a References sidebar toggle below Teaser, with separate Characters, Environments and Objects toggles. Choose existing designs, then use Save and Reload Preview to save the choices together and rebuild the selected preview.
+- Choices apply to the video independently of Scene Production. Uploaded clips retain their appearance. Locations drawn by a 3D world retain the world geometry, as noted in the panel.
+- TypeScript, two focused server tests and the desktop/mobile browser test passed. The browser test used local responses and checked selection, batch save, preview request and restore.
+- A local native export with a substituted object produced an eight-second 1280 × 720, 24 fps H.264 video (192 frames). A frame was reviewed. Output is `C:/Awesome/wander-reference-check-20270101/render/result.mp4`. The fixture used local designs, with no provider requests. A full saved-project browser/export run remains unverified.
+
 ## 2027-01-01: Video character sidebar and reference connection
 
 - Moved Character References below Teaser as an expandable sidebar section. Sidebar headings now share a consistent style.
