@@ -76,7 +76,7 @@ function scenePlanConfirmationNote(result?:ScenePlanConfirmation){
   if(!result)return 'Saved.';
   const ok=result.confirmed.length;
   const head=ok?`Confirmed ${ok} saved scene plan${ok===1?'':'s'}.`:'No saved scene plan could be confirmed.';
-  return result.needsAttention.length?`${head} Still needs attention: ${result.needsAttention.map(x=>`${x.title} �� ${x.reason}`).join(' ')}`:head;
+  return result.needsAttention.length?`${head} Still needs attention: ${result.needsAttention.map(x=>`${x.title} — ${x.reason}`).join(' ')}`:head;
 }
 function starter(p:Project,c:CreativeConfig):Draft{
   return {schemaVersion:2,artDirection:emptyVisual(),title:p.title,logline:'',storyArc:'',characters:[],environments:[{name:'Setting',description:''}],
@@ -89,17 +89,17 @@ type RepairResult={notes?:string[];approvedStates?:{at:number;description:string
 function RepairResults({results,approve}:{results:RepairResult[];approve?:(id:string)=>ReactNode}){
   return <ul className="ready-issues">{results.map(r=><li key={r.index} className="ready-issue">
     <div className="ready-issue-text"><strong>{r.title}</strong>
-      <small>{r.approved?'Applied to draft':r.dismissed?'Dismissed �� Nothing applied':r.usable?'Ready for approval':'Rejected �� Nothing applied'}</small>
+      <small>{r.approved?'Applied to draft':r.dismissed?'Dismissed · Nothing applied':r.usable?'Ready for approval':'Rejected · Nothing applied'}</small>
       {r.reason&&<small>{r.reason}</small>}{r.notes?.map((note,i)=><small key={i}>{note}</small>)}</div>
     {r.usable&&!r.approved&&approve?.(r.sequenceId)}
     <div className="ready-proposal-details">
-      {r.approvedStates?.length?<details className="soft-details" open={!!r.notes?.length}><summary>Actual progression proposed for approval</summary><ol>{r.approvedStates.map(s=><li key={s.at}>{s.at}s �� {s.description}</li>)}</ol></details>:null}
-      <details className="soft-details" open={!r.usable}><summary>View returned result{r.method?' �� '+r.method:''}</summary>
+      {r.approvedStates?.length?<details className="soft-details" open={!!r.notes?.length}><summary>Actual progression proposed for approval</summary><ol>{r.approvedStates.map(s=><li key={s.at}>{s.at}s · {s.description}</li>)}</ol></details>:null}
+      <details className="soft-details" open={!r.usable}><summary>View returned result{r.method?' · '+r.method:''}</summary>
         {r.effect&&<p>{r.effect}</p>}
-        {r.movements?.map((m,i)=><p key={i}><strong>Proposed movement:</strong> {m.visible} �� {m.start??'?'}�C{m.end??'?'}s �� {m.type} �� subject {m.subjectId}</p>)}
+        {r.movements?.map((m,i)=><p key={i}><strong>Proposed movement:</strong> {m.visible} · {m.start??'?'}–{m.end??'?'}s · {m.type} · subject {m.subjectId}</p>)}
         {r.existingStateAt!==undefined&&<p>Original still composition retained at {r.existingStateAt}s instead of the opening time.</p>}
         {r.actions.length?<ul>{r.actions.map((a,i)=><li key={i}>{a.type||'Proposed action'}
-          {!!a.states.length&&<ol>{a.states.map((state,j)=><li key={j}>{state.at!==null?`${state.at}s �� `:''}{state.description}
+          {!!a.states.length&&<ol>{a.states.map((state,j)=><li key={j}>{state.at!==null?`${state.at}s · `:''}{state.description}
             {state.prompt&&state.prompt!==state.description&&<details><summary>Image prompt</summary><p>{state.prompt}</p></details>}
           </li>)}</ol>}</li>)}</ul>:<p>No action details returned.</p>}
       </details>
@@ -239,7 +239,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // Scene & Shot Planning and Review need the approved visual specification (art direction) while the plan is in progress. Approved plans stay reachable as recorded (D1).
   // Every visual specification must be approved: the art direction, each character and environment (their identity), and each prop.
   const visualMissing=!draft?[]:[...(draft.artDirection?.approved?[]:['art direction']),...draft.characters.filter(c=>!c.identity?.approved).map(c=>c.name),...draft.environments.filter(e=>!e.identity?.approved).map(e=>e.name),...(draft.props??[]).filter(x=>!x.approved).map(x=>x.name)];
-  const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&visualMissing.length>0?`Approve the visual specifications in Visual Identity first (not approved: ${visualMissing.slice(0,3).join(', ')}${visualMissing.length>3?', ��':''}).`:undefined;
+  const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&visualMissing.length>0?`Approve the visual specifications in Visual Identity first (not approved: ${visualMissing.slice(0,3).join(', ')}${visualMissing.length>3?', …':''}).`:undefined;
   // Approve all visual specifications at once (art direction, characters, environments, props). Locked ones are left alone.
   const approveSpec=<T extends {approved:boolean;locked:boolean}>(s:T):T=>s.locked?s:{...s,approved:true};
   const approveAllVisuals=()=>{if(!draft)return;setDraft({...draft,artDirection:approveSpec(draft.artDirection??emptyVisual()),characters:draft.characters.map(c=>c.identity?{...c,identity:approveSpec(c.identity)}:c),environments:draft.environments.map(e=>e.identity?{...e,identity:approveSpec(e.identity)}:e),props:(draft.props??[]).map(x=>approveSpec(x))});};
@@ -262,7 +262,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // A remembered scene that no longer exists is replaced by the scene shown, so the stored value cannot keep pointing at it.
   useEffect(()=>{if(!onSceneChange&&sceneIndex===undefined&&draft?.scenes.length&&rememberedKey&&indexOfSceneKey(draft.scenes,rememberedKey)<0)setRememberedKey(sceneKey(draft.scenes[0]!));},[draft,rememberedKey,sceneIndex,onSceneChange]);
   const shot=draft?.scenes[selected];
-  const showRoute=(r:typeof route)=>r?`${r.provider} �� ${r.model} �� ${r.reasoning==='default'?'provider default':r.reasoning}`:'No route configured';
+  const showRoute=(r:typeof route)=>r?`${r.provider} · ${r.model} · ${r.reasoning==='default'?'provider default':r.reasoning}`:'No route configured';
   // Every action that sends a request to an AI provider asks first, so the user always decides.
   const confirmAi=(r:typeof route,title:string,lines:string[],confirm:string,run:()=>void,warn?:string,opener?:HTMLElement|null)=>{
     if(!r)return;
@@ -357,7 +357,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       const scope=timingPreview.changes.filter(c=>ids.includes(c.id));
       const scenes=new Set(scope.map(c=>c.sceneId)).size,shots=new Set(scope.map(c=>c.shotId)).size;
       const summary=result.timingRepair;
-      reset(result);setTimingPreview(null);setFeedback(`Resolved ${summary.resolved} of ${summary.before} ${timingPreview.scope==='motion'?'motion concerns':'blockers'}; ${summary.remaining} remain. ${summary.changed} fields updated across ${scenes} scene(s) and ${shots} shot(s). No artwork was deleted or generated. Compatible artwork is retained; review affected playback and composition after reapproving. ${summary.aiRequests} AI requests �� ${summary.aiTokens} AI tokens. Review and approve the plan yourself.`);
+      reset(result);setTimingPreview(null);setFeedback(`Resolved ${summary.resolved} of ${summary.before} ${timingPreview.scope==='motion'?'motion concerns':'blockers'}; ${summary.remaining} remain. ${summary.changed} fields updated across ${scenes} scene(s) and ${shots} shot(s). No artwork was deleted or generated. Compatible artwork is retained; review affected playback and composition after reapproving. ${summary.aiRequests} AI requests · ${summary.aiTokens} AI tokens. Review and approve the plan yourself.`);
     }catch(e){setTimingPreview(null);setError(e instanceof Error?e.message:'Local repair was not saved.');}
     finally{setBusy('');refresh();}
   }
@@ -370,11 +370,11 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const proposals=new Map(pending.map(c=>[c.sequenceId,{
     title:c.title,
     button:<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void applyAiRepair(jobId!,c.sequenceId)}>Approve</button>,
-    details:<details className="soft-details"><summary>View proposed change �� {c.from} �� {c.to}</summary>
+    details:<details className="soft-details"><summary>View proposed change · {c.from} → {c.to}</summary>
       {c.notes?.map((note,i)=><p key={i}>{note}</p>)}
-      {c.newIntent&&<p><strong>New required movement:</strong> {c.newIntent.visible} �� {c.newIntent.start}�C{c.newIntent.end}s �� {c.newIntent.type} �� subject {c.newIntent.subjectId}</p>}
-      {c.before!==c.after&&<p>{c.before} �� {c.after}</p>}
-      <ul>{c.actions.map((a,i)=><li key={i}>{a.title}{a.type?' �� '+a.type:''}{a.states.length>0&&<ol>{a.states.map(s=><li key={s.at}>{s.at}s �� {s.description}</li>)}</ol>}</li>)}</ul>
+      {c.newIntent&&<p><strong>New required movement:</strong> {c.newIntent.visible} · {c.newIntent.start}–{c.newIntent.end}s · {c.newIntent.type} · subject {c.newIntent.subjectId}</p>}
+      {c.before!==c.after&&<p>{c.before} → {c.after}</p>}
+      <ul>{c.actions.map((a,i)=><li key={i}>{a.title}{a.type?' · '+a.type:''}{a.states.length>0&&<ol>{a.states.map(s=><li key={s.at}>{s.at}s · {s.description}</li>)}</ol>}</li>)}</ul>
     </details>,
   }]));
   const skipped=new Map((viewRepair?.attempt?.skipped??[]).map(item=>[item.sequenceId,item.reason]));
@@ -534,7 +534,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       const missing=report?.issues.some(i=>i.shotId===shotId&&i.id?.includes('missing-motion-intention'));
       setSceneRepair(null);
       confirmAi(next.route,reasons.length?'Retry rejected repair for this shot?':missing?'Generate missing movement with AI?':'Request a repair proposal for this shot?',[
-        candidate.scene+' �� '+candidate.title,
+        candidate.scene+' · '+candidate.title,
         missing?'Propose the missing movement intention and its linked full-frame visual states.':'Propose visual progression for the selected movement.',
         'Only this shot and its necessary context are sent. Your draft changes only after approval.',
         ...reasons
@@ -616,7 +616,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   function confirmRetryRejected(){
     const route=viewRepair?.route;
     if(!route||repairUnavailable||pending.length||!retryRejected.length)return;
-    confirmAi(route,'Retry rejected shots?',[...retryRejected.map(q=>`${q.scene} �� ${q.title}`),rejectedShots.length>retryRejected.length?'Only the first 9 rejected shots are included. Retry the rest in a later batch.':'Each shot is one bounded AI request. The retry can be rejected again; your draft is unchanged.'],'Retry rejected shots',()=>void startAiRepair(route,jobId??null,retryRejected.map(q=>q.id)),allResults.length?'The new batch replaces the displayed batch.':undefined);
+    confirmAi(route,'Retry rejected shots?',[...retryRejected.map(q=>`${q.scene} · ${q.title}`),rejectedShots.length>retryRejected.length?'Only the first 9 rejected shots are included. Retry the rest in a later batch.':'Each shot is one bounded AI request. The retry can be rejected again; your draft is unchanged.'],'Retry rejected shots',()=>void startAiRepair(route,jobId??null,retryRejected.map(q=>q.id)),allResults.length?'The new batch replaces the displayed batch.':undefined);
   }
   function confirmBulkMotion(){
     const route=viewRepair?.route;
@@ -624,7 +624,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     const opener=sceneRepairOpener.current;
     sceneRepairOpener.current=null;
     setBulkRepair(null);
-    confirmAi(route,'Request repair proposals for these shots?',[...motionBatch.map(q=>`${q.scene} �� ${q.title}`),'Shots run one at a time. Each proposal waits for your approval; nothing is applied automatically.'],
+    confirmAi(route,'Request repair proposals for these shots?',[...motionBatch.map(q=>`${q.scene} · ${q.title}`),'Shots run one at a time. Each proposal waits for your approval; nothing is applied automatically.'],
       'Request proposals',()=>void startQueuedRepair(route,motionBatch.map(q=>q.id)),
       allResults.length?'The new batch replaces the displayed batch. Your draft is unchanged.':undefined,opener);
   }
@@ -713,7 +713,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     }catch(e){setError(e instanceof Error?e.message:'Could not dismiss proposals.');}
     finally{setBusy('');refresh();}
   }
-  const shotTitleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' �� '+shot.title;}return id;};
+  const shotTitleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' · '+shot.title;}return id;};
   // The repair request has a size limit on its prompt. Check it before the confirmation; when the selection is too large, offer the first batch that fits.
   async function checkRepairSize(ids:string[],previousJobId:string|null,proceed:()=>void){
     if(!viewRepair?.route||!ids.length)return;
@@ -722,7 +722,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     catch(e){const message=e instanceof Error?e.message:'Could not check the repair size.';setError(message);setRepairNote(message);return;}
     if(estimate.fits){proceed();return;}
     const first=splitRepairBatches(ids,estimate.perShot,estimate.limit)[0]??[];
-    const titleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' �� '+shot.title;}return id;};
+    const titleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' · '+shot.title;}return id;};
     const rest=ids.length-first.length;
     setAsking({ask:{title:'Split this repair request?',route:showRoute(viewRepair.route),provider:viewRepair.route.provider,lines:[`The selection is ${Math.round(estimate.bytes/1000)} KB; one request can be up to ${Math.round(estimate.limit/1000)} KB.`,`First request: ${first.map(titleOf).join(', ')}.`,`After you review its proposals, request the remaining ${rest} shot${rest===1?'':'s'}.`],confirm:`Request first ${first.length}`},run:()=>{setRepairRemainder(ids.filter(x=>!first.includes(x)));void startAiRepair(viewRepair.route,previousJobId,first,false);},opener:null});
   }
@@ -845,7 +845,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           {planningOff&&planningReason&&<p className="message" role="status">{planningReason}</p>}
           <section className="plan-group" aria-label="Scene planning actions">
             {selectedPlan&&<header>
-              <small className="muted">Selected scene �� {selected+1} of {staging.scenes.length}</small>
+              <small className="muted">Selected scene · {selected+1} of {staging.scenes.length}</small>
               <h4>{selectedPlan.title}</h4>
               <p className="muted" role="status">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>
             </header>}
@@ -868,17 +868,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </section>}
   </>;
   const planningReports=<>
-        {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> �� {sceneBlocks.length} blocking �� {sceneWarnings.length} warnings</summary>
-          <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} �� <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
+        {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> · {sceneBlocks.length} blocking · {sceneWarnings.length} warnings</summary>
+          <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
           {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
             <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Repair all</button>
             <button type="button" className="primary" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
           </div>}
-          <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} �� {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking �� {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
+          <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
         <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
-          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes �� No AI</button>}
-          {repairVisible&&sceneWarnings.some(x=>x.repair==='motion')&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review motion repairs �� AI</button>}
-          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} �� AI</button>}
+          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
+          {repairVisible&&sceneWarnings.some(x=>x.repair==='motion')&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review motion repairs · AI</button>}
+          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
           {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
         </div>
         </details>}
@@ -892,7 +892,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             const shotId=group.shotId;
             return <li key={n} className="scene-block-row">
               <div className="scene-block-row-main">
-                {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' �� Shot '+(shotIndex+1):''}</span>}
+                {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
                 <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
                 <ul>{group.issues.map((issue,i)=><li key={i}>{issue.text}</li>)}</ul>
               </div>
@@ -903,7 +903,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               </div>
             </li>;
           })}</ul></div>}
-      {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene �� not blocking plan approval</h4>
+      {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene · not blocking plan approval</h4>
         {(()=>{
           const warningRow=(issue:typeof scopedSceneWarnings[number],i:number)=>{
           const at=draft.scenes.findIndex(s=>s.production?.id===issue.sceneId);
@@ -912,12 +912,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           const shot=scene?.production?.shots[shotIndex];
           return <li key={i} className="scene-block-row">
             <div className="scene-block-row-main">
-              {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' �� Shot '+(shotIndex+1):''}</span>}
+              {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
               <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
               <ul><li>{issue.text}</li></ul>
             </div>
             <div className="inline ready-issue-actions">
-              {at>=0&&(issue.kind==='speech'?<button type="button" onClick={()=>openSpeechTiming(at,issue.shotId)}>Review speech timing �� No AI <ArrowRight size={14}/></button>:<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>)}
+              {at>=0&&(issue.kind==='speech'?<button type="button" onClick={()=>openSpeechTiming(at,issue.shotId)}>Review speech timing · No AI <ArrowRight size={14}/></button>:<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>)}
               {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Repair'}</button>}
             </div>
           </li>;
@@ -926,7 +926,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           const other=scopedSceneWarnings.filter(x=>x.kind!=='speech');
           return <>
             {speech.length>0&&<><h5>Speech timing</h5>
-              <div className="inline ready-issue-actions"><SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||locked||stale||configDirty||draftDirty} label="Review timing fixes �� No AI" onSaved={message=>{setFeedback(message);refresh();}}/></div>
+              <div className="inline ready-issue-actions"><SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||locked||stale||configDirty||draftDirty} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/></div>
               <ul className="scene-block-list">{speech.map(warningRow)}</ul></>}
             {other.length>0&&<><h5>Shot repairs</h5><ul className="scene-block-list">{other.map(warningRow)}</ul></>}
           </>;
@@ -941,8 +941,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <li key={label} className={done?'done':''}><span aria-hidden="true">{done?<Check size={13}/>:i+1}</span>{label}</li>)}</ol>
     </header>
     <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections" hidden={!!scopedTab}>{tabs.map(([id,label,Icon],i)=>
-      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)||tabBlocked(id)} title={navigationBlock(id)} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved �� Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
-    {speechGate&&<p className="message" role="status">Speech overflows a scene��s duration, so Visual Identity, Scene & Shot Planning and Review are locked. Speech & Timing and Script Writing stay open for corrections.</p>}
+      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)||tabBlocked(id)} title={navigationBlock(id)} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
+    {speechGate&&<p className="message" role="status">Speech overflows a scene’s duration, so Visual Identity, Scene & Shot Planning and Review are locked. Speech & Timing and Script Writing stay open for corrections.</p>}
     {navNotice&&<p className="muted" role="status">{navNotice}</p>}
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}
@@ -970,7 +970,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </div>
           <div className="concept-block concept-section">
             <header><Globe size={16} aria-hidden="true"/><div><strong>3D Worlds</strong><p>Where your whole story happens. You choose its places in Scene Production.</p></div></header>
-            <Suspense fallback={<p className="muted">Loading worlds��</p>}>
+            <Suspense fallback={<p className="muted">Loading worlds…</p>}>
               <WorldPicker chosen={config.town} onPick={id=>setConfig(prev=>({...prev,town:id,townSpots:undefined,world3d:id?(prev.world3d??defaultWorld):prev.world3d}))}/>
             </Suspense>
             {!config.town&&<p className="muted">No world chosen: each scene gets its own setting.</p>}
@@ -1003,7 +1003,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <details className="soft-details"><summary>Artwork continuity</summary><div className="chip-toggles">
             {(['characterConsistency','environmentConsistency','frameContinuity'] as const).map(key=><label className={'chip-toggle'+(migrateVisualConfig(config).generation[key]?' on':'')} key={key}><input type="checkbox" checked={migrateVisualConfig(config).generation[key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,[key]:e.target.checked})}/>{({characterConsistency:'Character consistency',environmentConsistency:'Environment consistency',frameContinuity:'Frame continuity'})[key]}</label>)}
           </div>
-            <label>Visual production mode<select value={migrateVisualConfig(config).generation.productionMode??'fast'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,productionMode:e.target.value as 'guided'|'fast'})}><option value="guided">Guided �� require visual acceptance</option><option value="fast">Fast �� allow unreviewed drafts</option></select></label><small>Animated full-frame shots need an approved opening frame before later keyframes. Guided also requires visual acceptance.</small>
+            <label>Visual production mode<select value={migrateVisualConfig(config).generation.productionMode??'fast'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,productionMode:e.target.value as 'guided'|'fast'})}><option value="guided">Guided — require visual acceptance</option><option value="fast">Fast — allow unreviewed drafts</option></select></label><small>Animated full-frame shots need an approved opening frame before later keyframes. Guided also requires visual acceptance.</small>
           </details><div className="chip-toggles">
             <label className={'chip-toggle'+(config.dialogue?' on':'')}><input type="checkbox" checked={config.dialogue} onChange={e=>patch('dialogue',e.target.checked)}/> Dialogue</label>
             <label className={'chip-toggle'+(config.captions?' on':'')}><input type="checkbox" checked={config.captions} onChange={e=>patch('captions',e.target.checked)}/> Captions</label>
@@ -1019,11 +1019,11 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     </form>
       <form className="form sources-box" hidden={tab!=='research'} onSubmit={e=>{e.preventDefault();void send('config','Saving sources',{version:seenVersion,config});}}>
         <div className="line"><div><h3>Research sources <small className="muted">{fact?'(required for factual videos)':'(optional)'}</small></h3>
-          <p className="muted">The AI suggests sources from its own knowledge. It can��t browse, so open each link, check it, then tick ��I checked this source��. Only checked sources are sent back to the AI.</p></div>
-          <button type="button" className="primary ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={suggestOff} onClick={()=>confirmAi(researchRoute,'Suggest sources with AI?',['Sends your topic, story idea and the sources you already have to the provider.','It can��t browse: suggestions come from its own knowledge and arrive unchecked, so you decide which to keep.'],'Suggest sources',()=>void send('generate','Suggesting sources',{version:seenVersion,sources:true},false))}><Sparkles size={15}/> Suggest sources with AI</button></div>
+          <p className="muted">The AI suggests sources from its own knowledge. It can’t browse, so open each link, check it, then tick “I checked this source”. Only checked sources are sent back to the AI.</p></div>
+          <button type="button" className="primary ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={suggestOff} onClick={()=>confirmAi(researchRoute,'Suggest sources with AI?',['Sends your topic, story idea and the sources you already have to the provider.','It can’t browse: suggestions come from its own knowledge and arrive unchecked, so you decide which to keep.'],'Suggest sources',()=>void send('generate','Suggesting sources',{version:seenVersion,sources:true},false))}><Sparkles size={15}/> Suggest sources with AI</button></div>
         <small className="muted">{researchRoute?`Uses ${showRoute(researchRoute)}${routes.overrides.research?'':' (default route)'}.`:'No AI route configured for research.'}{!project.premise.trim()?' Add your story idea in Research & Ideas first.':''}{configDirty?' Save your sources or brief first.':''}{dirtyNotes?' Save your story notes first.':''}</small>
         {config.sources.map((s,i)=><fieldset className={'form source-row'+(s.verified?' checked':'')} key={s.id} disabled={disabled||locked||stale}>
-          <legend>Source {i+1} �� {s.verified?'checked by you':'not checked yet'}</legend>
+          <legend>Source {i+1} · {s.verified?'checked by you':'not checked yet'}</legend>
           <label>Source title<input required maxLength={120} value={s.title} onChange={e=>sources(i,{title:e.target.value,verified:false})}/></label>
           <label>HTTPS source URL<input required type="url" maxLength={500} value={s.url} onChange={e=>sources(i,{url:e.target.value,verified:false})}/></label>
           <label>Relevant excerpt<textarea required maxLength={900} rows={2} value={s.excerpt} onChange={e=>sources(i,{excerpt:e.target.value,verified:false})}/></label>
@@ -1038,24 +1038,24 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </form>
     <div hidden={tab!=='script'} className="form"><TabBlockers issues={report?.issues??[]} area="script" tab="Script Writing"/>
-      {!!draft?.households?.length&&<section className="soft-details"><h3>Family homes</h3>{draft.households.map(h=><p key={h.name}><strong>{h.name}</strong> �� {h.address??'Address pending'}<br/><small>{h.members.join(', ')}</small></p>)}</section>}
+      {!!draft?.households?.length&&<section className="soft-details"><h3>Family homes</h3>{draft.households.map(h=><p key={h.name}><strong>{h.name}</strong> · {h.address??'Address pending'}<br/><small>{h.members.join(', ')}</small></p>)}</section>}
       {staging&&<div className="message"><strong>{scriptLocked?'Script approved':'Script awaiting approval'}</strong><p>{scriptLocked?'Scene planning uses this approved narrative. Unlock the script before editing its narrative; saved scene plans and media are kept.':'Review the complete narrative, narration and dialogue, then approve the script before generating any production shots.'}</p>{fact&&!scriptLocked&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the reviewed sources support the script.</label>}</div>}
       {tab==='script'&&draft&&!scriptLocked&&readiness.sceneSpeech.length>0&&<section className="ready-block speech-gate message" role="status" aria-label="Speech timing gate">
         <strong>Speech timing needs correction before approval</strong>
         <p>{readiness.sceneSpeech.length} {readiness.sceneSpeech.length===1?'scene needs':'scenes need'} {readiness.totalDeficit}s more speech time (estimated at 145 words per minute). Approve Script and Next stay disabled until every scene fits. Nothing is changed automatically.</p>
-        <ul>{readiness.sceneSpeech.map(x=><li key={x.sceneIndex}>Scene {x.sceneIndex+1} �� {x.sceneTitle}: {x.speech}s speech for {x.allocated}s of screen time, short by {x.deficit}s.</li>)}</ul>
+        <ul>{readiness.sceneSpeech.map(x=><li key={x.sceneIndex}>Scene {x.sceneIndex+1} · {x.sceneTitle}: {x.speech}s speech for {x.allocated}s of screen time, short by {x.deficit}s.</li>)}</ul>
         <div className="inline">
-          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} label="Preview rebalance �� No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
-          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} params={{scope:'lengthen'}} label="Lengthen video �� No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} label="Preview rebalance · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} params={{scope:'lengthen'}} label="Lengthen video · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
           <button type="button" disabled={disabled} onClick={()=>setTab('timing')}>Manual timing</button>
         </div>
         <small className="muted">Edit the scene text below and save it first. Rebalancing and lengthening always show a preview and apply only when you confirm.</small>
       </section>}
-      {staging&&missingSeconds>0&&<div className="form message"><strong>Incomplete narrative �� {missingSeconds}s remaining</strong><p>{total}s of the requested {config.duration}s are saved. Complete the missing story scenes before approval.</p><button type="button" className="primary" disabled={!canCompleteScript||disabled||locked||stale||configDirty||draftDirty||dirtyNotes||!route||limits.includes(route.provider)||config.mode==='Manual'} onClick={completeScript}><AiMark/>Generate missing script scenes</button>{!canCompleteScript&&<small>Adjust the scene count or complete the missing duration manually first.</small>}</div>}
+      {staging&&missingSeconds>0&&<div className="form message"><strong>Incomplete narrative · {missingSeconds}s remaining</strong><p>{total}s of the requested {config.duration}s are saved. Complete the missing story scenes before approval.</p><button type="button" className="primary" disabled={!canCompleteScript||disabled||locked||stale||configDirty||draftDirty||dirtyNotes||!route||limits.includes(route.provider)||config.mode==='Manual'} onClick={completeScript}><AiMark/>Generate missing script scenes</button>{!canCompleteScript&&<small>Adjust the scene count or complete the missing duration manually first.</small>}</div>}
       {!newVideo&&!draft&&!locked&&<div className="inline"><button type="button" disabled={disabled||stale||configDirty}
         onClick={()=>setDraft(starter(project,config))}>Manual draft</button></div>}
       {!draft?needDraft:<fieldset className="script-view" disabled={disabled||locked||stale||scriptLocked}>
-        <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} �� {total}s �� {config.language}</small></div></div>
+        <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} · {total}s · {config.language}</small></div></div>
         {draft.stagedPlanning?.storyPlan&&<StoryPlanView plan={draft.stagedPlanning.storyPlan} scenes={draft.scenes.length} onImprove={(scene,reason)=>{setSelected(scene-1);setChange(`Improve pacing in scene ${scene}. A first-time viewer lost interest because: ${reason}. Preserve the plot, character identities, and later reveal.`);setRefineOpen(true);}}/>}
         {draft.stagedPlanning?.storyPlanStale&&<p className="muted">The script changed after its outline was reviewed. Generate a new script with Plan the story first to review a new outline.</p>}
         <div className="story-hero">
@@ -1078,17 +1078,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         {tab==='scenes'&&bulkRepair&&<ShotRepairDialog title={bulkRepair==='repair'?'Check repairs across all shots':'Review usable repairs'} label={bulkTitle} close={closeBulkRepair}>
           {error&&<p className="error" role="alert">{error}</p>}
           {feedback&&<p className="status-message" role="status">{feedback}</p>}
-          {busy&&<p role="status">{busy}��</p>}
+          {busy&&<p role="status">{busy}…</p>}
           {!!bulkBackground?.changes.length&&<>
-          <strong>{bulkBackground.changes.length} safe visual coverage {bulkBackground.changes.length===1?'repair':'repairs'} �� No AI</strong>
-            <ul>{bulkBackground.changes.map(c=><li key={c.shotId}><b>{c.title}</b> �� {c.seconds}s �� {c.description}</li>)}</ul>
+          <strong>{bulkBackground.changes.length} safe visual coverage {bulkBackground.changes.length===1?'repair':'repairs'} · No AI</strong>
+            <ul>{bulkBackground.changes.map(c=><li key={c.shotId}><b>{c.title}</b> · {c.seconds}s · {c.description}</li>)}</ul>
             {bulkRepair==='repair'&&<p>Use Approve all to apply these after review.</p>}
           </>}
           {bulkRepair==='repair'&&hasMotionBlocks&&viewRepair&&<>
-            <strong>Motion repair �� AI confirmation required</strong>
+            <strong>Motion repair · AI confirmation required</strong>
             {pending.length>0?<p>Review the saved proposals in Approve all before requesting another batch.</p>:motionBatch.length>0?<>
               <p>{motionBatch.length} {motionBatch.length===1?'shot in this batch':'shots in this batch'}.{freshMotion.length>9?' Only the first 9 can be requested at once. There is no automatic follow-up.':''}</p>
-              <ul>{motionBatch.map(q=><li key={q.id}>{q.scene} �� {q.title}</li>)}</ul>
+              <ul>{motionBatch.map(q=><li key={q.id}>{q.scene} · {q.title}</li>)}</ul>
               <button type="button" className="primary" disabled={repairUnavailable||!viewRepair.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmBulkMotion}><AiMark/>Request repair proposals</button>
             </>:<p>No untried eligible shots for this batch. Review earlier results or use Repair on a specific shot if you want to retry it.</p>}
             {!!testedRepairIds.size&&<p>Shots with earlier results in the current batch are not automatically retried.</p>}
@@ -1096,7 +1096,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           {bulkRepair==='approve'&&<>
             {!!allResults.length&&<RepairResults results={allResults}/>}
             {pending.filter(c=>!allResults.some(r=>r.sequenceId===c.sequenceId&&r.usable)).map(c=>
-              <div key={c.sequenceId}><strong>{c.title} �� Usable</strong>{proposals.get(c.sequenceId)?.details}</div>)}
+              <div key={c.sequenceId}><strong>{c.title} · Usable</strong>{proposals.get(c.sequenceId)?.details}</div>)}
             {pending.length>0||!!bulkBackground?.changes.length?<button type="button" className="primary" disabled={repairUnavailable}
               onClick={()=>void approveBulkRepairs()}>Approve all usable ({pending.length+(bulkBackground?.changes.length??0)})</button>:
               !busy&&<p>No usable repairs are awaiting approval.</p>}
@@ -1110,7 +1110,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               const next=e.key==='Home'?0:e.key==='End'?draft.scenes.length-1:e.key==='ArrowRight'?(i+1)%draft.scenes.length:e.key==='ArrowLeft'?(i-1+draft.scenes.length)%draft.scenes.length:-1;
               if(next<0)return;e.preventDefault();setSelected(next);setChange('');(e.currentTarget.parentElement?.querySelectorAll('[role="tab"]')[next] as HTMLElement)?.focus();
             }}>
-            <span className="scene-tab-number">Scene {i+1}</span><span className="scene-picker-text"><b>{s.title}</b><small>{s.seconds}s �� {staging&&!staging.scenes[i]?.planned?'':(s.production?.shots.length??0)+' shots �� '}{staging&&!staging.scenes[i]?.planned?'Needs planning':motionSummaryLabel(s.production?.shots??[])}</small><small>{s.environment}</small></span>{(()=>{const n=sceneBlocks.filter(x=>x.sceneId===s.production?.id).length;return n?<span className="block-badge" title={`${n} blocking ${n===1?'issue':'issues'}`}><OctagonAlert size={12}/> {n}</span>:null;})()}</button>)}</div>
+            <span className="scene-tab-number">Scene {i+1}</span><span className="scene-picker-text"><b>{s.title}</b><small>{s.seconds}s · {staging&&!staging.scenes[i]?.planned?'':(s.production?.shots.length??0)+' shots · '}{staging&&!staging.scenes[i]?.planned?'Needs planning':motionSummaryLabel(s.production?.shots??[])}</small><small>{s.environment}</small></span>{(()=>{const n=sceneBlocks.filter(x=>x.sceneId===s.production?.id).length;return n?<span className="block-badge" title={`${n} blocking ${n===1?'issue':'issues'}`}><OctagonAlert size={12}/> {n}</span>:null;})()}</button>)}</div>
         {scenePlanPanel}
         {planningReports}
         <div id="scene-plan-panel" role="tabpanel" aria-labelledby={`scene-plan-tab-${selected}`} className="scene-tab-panel">
@@ -1129,7 +1129,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               <span className="story-label"><span className="dir-icon"><Icon size={14}/></span> {label}</span>
               <textarea rows={key==='transition'?1:3} value={shot[key]} onChange={e=>shotPatch({[key]:e.target.value})}/></label>)}</div>}
             {fact&&<div className="direction-card"><span className="story-label">Sources used in this scene</span>{config.sources.filter(s=>s.verified).map(s=><label className="checkline" key={s.id}>
-              <input type="checkbox" checked={shot.sourceIds.includes(s.id)} onChange={e=>shotPatch({sourceIds:e.target.checked?[...shot.sourceIds,s.id]:shot.sourceIds.filter(x=>x!==s.id)})}/> {s.id} �� {s.title}
+              <input type="checkbox" checked={shot.sourceIds.includes(s.id)} onChange={e=>shotPatch({sourceIds:e.target.checked?[...shot.sourceIds,s.id]:shot.sourceIds.filter(x=>x!==s.id)})}/> {s.id} · {s.title}
             </label>)}</div>}
           </>}
           <details className="soft-details"><summary>Characters, environments, dialogue and scene list (advanced)</summary>
@@ -1139,7 +1139,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </details>
         </fieldset>
         {shot&&<ShotEditor quality={effectiveGenerationQuality(config.quality)} focus={focusShot} key={shot.production?.id??selected} blocks={sceneBlocks} repair={repairVisible?openRepair:undefined} repairResults={repairVisible?(id,opener)=>openRepair('results',id,opener):undefined} repairDisabled={repairUnavailable} resultsDisabled={resultsUnavailable} scene={shot} draft={draft} library={library} change={shotPatch} disabled={disabled||stale} refine={refineTarget} dialogueOn={config.dialogue} sequenceMode={wantsSequences(config.details?.fields)}/>}
-        {shot&&!locked&&!scriptLocked&&refineOpen&&<form className="form refine-form" onSubmit={(e:FormEvent)=>{e.preventDefault();confirmAi(refinement,'Refine this scene with AI?',[change.trim()?`The AI will follow your instruction for scene ${selected+1}: ��${change.trim().slice(0,140)}${change.trim().length>140?'��':''}��`:`You gave no instruction, so the AI will decide what to improve in scene ${selected+1}: pacing, narration, continuity and direction.`,'Sends only this scene and a short summary of the scenes next to it, not the whole plan.','Its length, cast and environment names stay the same. Other scenes and your media are kept.'],'Refine this Scene',()=>void send('generate','Starting scene refinement',{version:seenVersion,scene:selected,change},false));}}>
+        {shot&&!locked&&!scriptLocked&&refineOpen&&<form className="form refine-form" onSubmit={(e:FormEvent)=>{e.preventDefault();confirmAi(refinement,'Refine this scene with AI?',[change.trim()?`The AI will follow your instruction for scene ${selected+1}: “${change.trim().slice(0,140)}${change.trim().length>140?'…':''}”`:`You gave no instruction, so the AI will decide what to improve in scene ${selected+1}: pacing, narration, continuity and direction.`,'Sends only this scene and a short summary of the scenes next to it, not the whole plan.','Its length, cast and environment names stay the same. Other scenes and your media are kept.'],'Refine this Scene',()=>void send('generate','Starting scene refinement',{version:seenVersion,scene:selected,change},false));}}>
           <strong>Refine this Scene <small className="muted">(scene {selected+1})</small></strong>
           <small className="muted">{showRoute(refinement)}. Other scenes and your existing media will be kept.</small>
           <label>What should change? <small className="muted">(optional)</small><textarea value={change} maxLength={500} rows={2} placeholder="Leave empty and the AI decides what to improve, or tell it, e.g. make the camera move slower and the mood darker." onChange={e=>setChange(e.target.value)}/></label>
@@ -1190,8 +1190,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <section id="safe-background-repair" tabIndex={-1} className="panel form" aria-label="Visual coverage repairs">
             <button type="button" disabled={disabled||stale||draftDirty||configDirty} onClick={()=>void inspectBackgrounds()}>Preview safe visual coverage repairs</button>
             {backgroundProposal&&!backgroundProposal.shotId&&backgroundProposal.version===seenVersion&&!draftDirty&&!configDirty&&<>
-              <p>{backgroundProposal.changes.length?'These shots have incomplete visual coverage. Add the described image using the shot��s current production format. Existing motion and artwork are not replaced.':'No unambiguous visual-coverage repair can be added automatically. Review the affected shots.'}</p>
-              <ul>{backgroundProposal.changes.map(c=><li key={c.shotId}><strong>{c.title}</strong> �� {c.seconds}s �� {c.description}</li>)}</ul>
+              <p>{backgroundProposal.changes.length?'These shots have incomplete visual coverage. Add the described image using the shot’s current production format. Existing motion and artwork are not replaced.':'No unambiguous visual-coverage repair can be added automatically. Review the affected shots.'}</p>
+              <ul>{backgroundProposal.changes.map(c=><li key={c.shotId}><strong>{c.title}</strong> · {c.seconds}s · {c.description}</li>)}</ul>
               {!!backgroundProposal.changes.length&&<button type="button" disabled={disabled||stale} onClick={()=>{
                 const {version,proposal}=backgroundProposal;setBackgroundProposal(null);
                 void send('production-repair','Backing up and applying reviewed backgrounds',{version,proposal});
@@ -1203,7 +1203,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <p>Confirm that this shot deliberately shows a static result rather than the physical movement. This records a creative decision, not an animation repair. Existing artwork and timing remain unchanged.</p>
           <label>Creative reason<textarea rows={3} maxLength={500} value={stillReview.reason} onChange={e=>setStillReview({...stillReview,reason:e.target.value})} placeholder="For example: cut directly to the already-closed doors."/></label>
           {pending.length>0&&<p>Approve or dismiss the pending AI proposals first.</p>}
-          <button type="button" className="primary" disabled={repairUnavailable||!!pending.length||!stillReview.reason.trim()} onClick={()=>void confirmIntentionalStill()}>Confirm still �� no AI</button>
+          <button type="button" className="primary" disabled={repairUnavailable||!!pending.length||!stillReview.reason.trim()} onClick={()=>void confirmIntentionalStill()}>Confirm still — no AI</button>
         </ShotRepairDialog>}
         {report&&<ReviewV2 draft={draft} report={report} repair={repairVisible?openRepair:undefined} viewRepair={repairVisible?shotId=>openRepair('results',shotId):undefined} repairDisabled={repairUnavailable} quality={effectiveGenerationQuality(config.quality)} plannedSceneIds={staging?new Set(staging.scenes.filter(x=>x.planned).map(x=>x.id)):undefined} editable={!locked}
           localRepair={repairVisible?(scope,sceneId)=>void previewTimingRepair(scope,sceneId):undefined}
@@ -1214,10 +1214,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           repairToolbar={showMotionReview?<div id="scoped-motion-repair" tabIndex={-1} className="ready-repair-toolbar form" role="region" aria-label="Motion planning review">
             <div className="repair-section-heading"><span className="repair-section-icon" aria-hidden="true"><Wrench size={19}/></span><div><h4>Motion repair workspace</h4><p>Preview local fixes or prepare repair proposals for selected shots.</p></div></div><div className="stat-row"><span className="chip">{motionConcerns.length} open concerns</span><span className="chip">{pending.length} ready to approve</span><span className="chip">{rejectedShots.length} rejected shots</span><span className="chip">{safeMotionCount} safe local repairs</span></div>
              {pending.length>0?<p role="status">Review and approve pending changes before requesting another batch.</p>:rejectedShots.length>0?<p role="status">Some proposals were rejected. No changes were applied to those shots. Review the reasons before retrying.</p>:null}
-            <div className="soft-details form"><strong>Safe local repairs �� No AI tokens</strong><small>{safeMotionCount?safeMotionCount+' unambiguous link repairs available. Preview the changes before applying.':'No safe automatic fixes available. Use the individual scene controls for creative repairs.'}</small>{safeMotionCount>0&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}><Wrench size={14}/> Preview safe local repairs ({safeMotionCount})</button>}</div>
+            <div className="soft-details form"><strong>Safe local repairs · No AI tokens</strong><small>{safeMotionCount?safeMotionCount+' unambiguous link repairs available. Preview the changes before applying.':'No safe automatic fixes available. Use the individual scene controls for creative repairs.'}</small>{safeMotionCount>0&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}><Wrench size={14}/> Preview safe local repairs ({safeMotionCount})</button>}</div>
             <div className="soft-details form"><strong>Repair proposals</strong><small>Use the repair button on a scene warning for one shot. Reviewing and approving proposals is free; generating or retrying uses AI.</small>
             {(waitingForRepair||repairJob?.state==='running')&&<p role="status">Generating repair proposals. Results will load automatically.</p>}
-            {!!allResults.length&&<details className="soft-details" open={!pending.length}><summary>Last AI results (read-only) �� {allResults.filter(r=>r.approved).length} applied �� {allResults.filter(r=>!r.usable&&!r.dismissed).length} rejected �� {allResults.filter(r=>r.dismissed).length} dismissed �� {pending.length} pending</summary>
+            {!!allResults.length&&<details className="soft-details" open={!pending.length}><summary>Last AI results (read-only) · {allResults.filter(r=>r.approved).length} applied · {allResults.filter(r=>!r.usable&&!r.dismissed).length} rejected · {allResults.filter(r=>r.dismissed).length} dismissed · {pending.length} pending</summary>
               <RepairResults results={allResults} approve={id=>proposals.get(id)?.button}/></details>}
             {repairJob?.stage==='No repair suggested'&&<p role="status">The provider returned no suggestions. Nothing changed.</p>}
             {pending.length>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void applyAiRepair(jobId!)}>Approve all AI proposals ({pending.length})</button>}
@@ -1226,7 +1226,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {appliedRepairVersion===seenVersion&&<p role="status">Approved changes saved. Artwork and playback still need verification.</p>}
             {viewRepair?.attempt&&!pending.length&&repairJob?.state==='limit'&&<p role="status">{repairJob.route?.provider??'The provider'} reached its usage limit. No proposal was saved.</p>}
             {viewRepair?.attempt&&!pending.length&&!allResults.length&&repairJob&&['failed','cancelled','interrupted'].includes(repairJob.state)&&<p role="status">No proposal was saved. {repairJob.detail??repairJob.stage}</p>}
-            {rejectedShots.length>0&&<div className="soft-details form"><strong>Rejected proposals �� review before retrying</strong><small>A retry is optional, uses AI tokens, and includes the previous rejection reasons. It does not guarantee success.</small><ul>{rejectedShots.map(q=><li key={q.id}><strong>{q.scene} �� {q.title}</strong>{q.sequences.filter(s=>skipped.has(s.id)).map(s=><p key={s.id}>{skipped.get(s.id)}</p>)}</li>)}</ul><button type="button" disabled={repairUnavailable||pending.length>0} onClick={()=>{setBatchRepairMode(true);setRepairShots(rejectedShots.slice(0,9).map(q=>q.id));}}>Select rejected shots for batch retry ({Math.min(9,rejectedShots.length)})</button></div>}
+            {rejectedShots.length>0&&<div className="soft-details form"><strong>Rejected proposals — review before retrying</strong><small>A retry is optional, uses AI tokens, and includes the previous rejection reasons. It does not guarantee success.</small><ul>{rejectedShots.map(q=><li key={q.id}><strong>{q.scene} · {q.title}</strong>{q.sequences.filter(s=>skipped.has(s.id)).map(s=><p key={s.id}>{skipped.get(s.id)}</p>)}</li>)}</ul><button type="button" disabled={repairUnavailable||pending.length>0} onClick={()=>{setBatchRepairMode(true);setRepairShots(rejectedShots.slice(0,9).map(q=>q.id));}}>Select rejected shots for batch retry ({Math.min(9,rejectedShots.length)})</button></div>}
                {!!manualMotion.length&&<div className="soft-details form"><strong>Manual review required ({manualMotion.length})</strong><small>Open the affected shot using the warning below. For missing movement intentions, add the subject, intended movement and timing, then link distinct complete-shot states. For an intentional still, document the intended static result instead of an action.</small></div>}
             <div className="repair-toolbar-actions">
               <button type="button" className="repair-check-button" disabled={resultsUnavailable||!!busy} onClick={()=>void inspectAiRepair()}><Wrench size={15}/>{viewRepair?'Refresh saved results':'Check available repairs'} <span className="repair-tag">No AI</span></button>
@@ -1245,7 +1245,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               </div>
               <div className="batch-repair-submit">
                 <button type="button" className="primary" disabled={repairUnavailable||repairRouteLimited||pending.length>0||!selectedRepairShots.length||!viewRepair.route||config.mode==='Manual'}
-                   onClick={()=>void checkRepairSize(selectedRepairShots.map(s=>s.id),jobId??null,()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' �� '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
+                   onClick={()=>void checkRepairSize(selectedRepairShots.map(s=>s.id),jobId??null,()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' · '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
                      selectedRejected.length?'Retry with AI':'Request proposal',()=>void startAiRepair(viewRepair.route,jobId??null,selectedRepairShots.map(s=>s.id),selectedRejected.length>0),selectedRejected.length?'This is a new AI request, not an approval. Previous rejection reasons are included.':undefined))}><AiMark/>{selectedRejected.length?'Retry selected shots with AI':'Request AI repair proposals ('+selectedRepairShots.length+')'}</button>
                 <small>Only requesting proposals uses AI tokens. Changes require your approval.</small>
               </div>
@@ -1266,7 +1266,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <button type="button" disabled={disabled||stale||!editor.redo.length} onClick={()=>historyMove('redo')}>Redo draft edit</button>
         <small role="status">{draftDirty?'Unsaved draft changes':'Draft saved locally'}</small></div>
       {!!persisted.history?.length&&<details className="soft-details"><summary>Saved plan versions</summary>
-        <ol>{persisted.history.map(v=><li key={v.version}><span>Version {v.version} �� {new Date(v.created).toLocaleString()}{v.approved?' �� approved snapshot':''}</span> <button type="button" disabled={disabled||stale||draftDirty||configDirty||v.version===seenVersion}
+        <ol>{persisted.history.map(v=><li key={v.version}><span>Version {v.version} · {new Date(v.created).toLocaleString()}{v.approved?' · approved snapshot':''}</span> <button type="button" disabled={disabled||stale||draftDirty||configDirty||v.version===seenVersion}
           onClick={()=>void send('restore','Restoring saved draft',{version:seenVersion,restoreVersion:v.version})}>Restore version {v.version}</button></li>)}</ol></details>}
     </section>}
         {(tab==='scenes'||tab==='review')&&sceneRepair&&repairShot&&<ShotRepairDialog title={repairShot.title} label={sceneRepair.kind==='results'?'Repair results':'Shot repair'} close={closeSceneRepair}>
@@ -1274,16 +1274,16 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           {feedback&&<p className="status-message" role="status">{feedback}</p>}
           {(draftDirty||configDirty||stale)&&<p role="status">Save or reload your changes before continuing with this repair.</p>}
           {sceneRepair.kind==='background'?<>
-            {scopedBackground?.changes.length?<><p>{scopedBackground.changes[0]?.description} �� {scopedBackground.changes[0]?.seconds}s. No AI request.</p>
+            {scopedBackground?.changes.length?<><p>{scopedBackground.changes[0]?.description} · {scopedBackground.changes[0]?.seconds}s. No AI request.</p>
               <button type="button" className="primary" disabled={repairUnavailable} onClick={()=>{
                 const {version,proposal,shotId}=scopedBackground;
                 void send('production-repair','Applying the background repair',{version,proposal,shotId},true,closeSceneRepair);
-              }}>Approve visual coverage repair</button></>:<p>{busy?'Checking the saved visual coverage��':'No visual coverage repair is needed for this shot.'}</p>}
+              }}>Approve visual coverage repair</button></>:<p>{busy?'Checking the saved visual coverage…':'No visual coverage repair is needed for this shot.'}</p>}
           </>:sceneRepair.kind==='motion'?<>
             <p>Request a proposal for this shot. Your draft will not change until you approve a usable result.</p>
-            {busy&&<p role="status">Checking repair scope��</p>}
+            {busy&&<p role="status">Checking repair scope…</p>}
             {!!shotSkipped.length&&<ul>{shotSkipped.map(x=><li key={x.sequenceId}>{x.title}: {x.reason}</li>)}</ul>}
-            {pending.some(p=>shotSequenceIds.has(p.sequenceId))&&<button type="button" onClick={()=>setSceneRepair({kind:'results',shotId:repairShot.id})}>Review saved proposal �� no AI</button>}
+            {pending.some(p=>shotSequenceIds.has(p.sequenceId))&&<button type="button" onClick={()=>setSceneRepair({kind:'results',shotId:repairShot.id})}>Review saved proposal — no AI</button>}
             {pending.length>0&&!pending.some(p=>shotSequenceIds.has(p.sequenceId))&&<p>Approve or dismiss the existing pending proposals before requesting another AI repair.</p>}
             {repairRouteLimited&&<p role="status">The configured provider is paused after a usage limit. Check AI Settings.</p>}
             {viewRepair?.candidates.some(s=>s.id===repairShot.id)?<button type="button" className="primary"
@@ -1297,13 +1297,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {shotPending.length>0?<><p>Review the proposed motion for this shot before approving.</p>
               {shotPending.map(c=><div className="ready-issue" key={c.sequenceId}><span className="ready-issue-text">{c.title}</span>{proposals.get(c.sequenceId)?.button}
                 <div className="ready-proposal-details">{proposals.get(c.sequenceId)?.details}</div></div>)}</>:
-              !shotResults.length&&<p>{busy?'Checking the saved repair��':shotSkipped.length?'No usable proposal was saved for this shot. The draft is unchanged.':repairJob?.stage==='No repair suggested'?'The provider returned no suggestions. Nothing changed.':'No proposal is waiting for this shot.'}</p>}
+              !shotResults.length&&<p>{busy?'Checking the saved repair…':shotSkipped.length?'No usable proposal was saved for this shot. The draft is unchanged.':repairJob?.stage==='No repair suggested'?'The provider returned no suggestions. Nothing changed.':'No proposal is waiting for this shot.'}</p>}
             {!!shotSkipped.filter(x=>!shotResultIds.has(x.sequenceId)).length&&<ul>{shotSkipped.filter(x=>!shotResultIds.has(x.sequenceId)).map(x=><li key={x.sequenceId}>{x.title}: {x.reason}</li>)}</ul>}
           </>}
         </ShotRepairDialog>}
     {timingPreview&&<TimingRepairDialog key={timingPreview.proposal} preview={timingPreview} busy={!!busy} stale={stale||draftDirty||configDirty||timingPreview.version!==seenVersion} onCancel={()=>setTimingPreview(null)} onApply={ids=>void applyTimingRepair(ids)}/>}
     {asking&&<AiConfirmDialog confirmLabel={asking.generationKey!==undefined&&draftDirty?asking.ask.confirm:undefined} ask={asking.ask} onCancel={()=>finishAiConfirm(false)} onConfirm={()=>finishAiConfirm(true)}>
-      {!!asking.shotNotes?.length&&<label className="checkline"><input type="checkbox" checked={leaveOutShotNotes} onChange={e=>setLeaveOutShotNotes(e.target.checked)}/> <span>Leave out {asking.shotNotes.map(h=>`��${h}��`).join(' and ')}<small className="muted">The script does not need it. It stays in your story notes.</small></span></label>}</AiConfirmDialog>}
+      {!!asking.shotNotes?.length&&<label className="checkline"><input type="checkbox" checked={leaveOutShotNotes} onChange={e=>setLeaveOutShotNotes(e.target.checked)}/> <span>Leave out {asking.shotNotes.map(h=>`“${h}”`).join(' and ')}<small className="muted">The script does not need it. It stays in your story notes.</small></span></label>}</AiConfirmDialog>}
     {(tab==='research'||(tab==='script'&&!newVideo))&&generationBlockers.length>0&&
       <ul id={generationBlockersId} className="message" aria-label="Why script generation is unavailable">
         {generationBlockers.map(reason=><li key={reason}>{reason}</li>)}
@@ -1316,9 +1316,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {barWork&&<span className="plan-bar-status work-status" role="status">{barWork.label}{barWork.value!==undefined&&<strong> {barWork.value}%</strong>}</span>}
       {tab==='research'&&locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">Plan approved and locked</span></>}
       {tab==='research'&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-center">
-        <span className={'plan-bar-route'+(route?'':' warn')} title="Provider �� model �� reasoning">{route?`${route.provider} �� ${route.model} �� ${route.reasoning==='default'?'default':route.reasoning}`:'No route configured'}</span>
+        <span className={'plan-bar-route'+(route?'':' warn')} title="Provider · model · reasoning">{route?`${route.provider} · ${route.model} · ${route.reasoning==='default'?'default':route.reasoning}`:'No route configured'}</span>
       </span></>}
-      {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft �� ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} �� ${total}s`:'No plan yet'}</span></>}
+      {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft · ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} · ${total}s`:'No plan yet'}</span></>}
       <span className="plan-bar-spacer"/>
       <div className="plan-bar-actions">
       {prevTab&&<button type="button" className="plan-bar-back" aria-label={`Back to ${prevTab[1]}`} title={`Back to ${prevTab[1]}`} onClick={()=>setTab(prevTab[0])}><ArrowLeft size={15}/> Back</button>}
@@ -1335,12 +1335,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'}
         onClick={approveAllVisuals}>Approve all visual specifications</button>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
-      {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes �� No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
+      {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
         ?<button type="button" className="plan-bar-save" disabled={disabled||stale} onClick={()=>void send('unlock','Unlocking draft',{version:seenVersion})}>Unlock draft for editing</button>
         :<button type="button" className="primary approve-button plan-bar-approve" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
           onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed})}><Check size={16}/> Approve plan</button>)}
-      {tab==='review'&&draft&&!locked&&pendingScenePlans>0&&<button type="button" className="plan-bar-save" disabled={disabled||stale} title="Re-checks saved scene plans locally. Scenes that still fail are listed; nothing is regenerated or approved." onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes �� No AI</button>}
+      {tab==='review'&&draft&&!locked&&pendingScenePlans>0&&<button type="button" className="plan-bar-save" disabled={disabled||stale} title="Re-checks saved scene plans locally. Scenes that still fail are listed; nothing is regenerated or approved." onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes · No AI</button>}
       {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
         onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed,continue:true})}>Approve &amp; Continue to Scene Production</button>}
       {tab==='research'&&<>
