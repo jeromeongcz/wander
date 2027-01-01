@@ -193,6 +193,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const openSpeechTiming=(scene:number,shot?:string)=>{setSelected(scene);setChange('');setTimingFocus(x=>({scene,shot,n:(x?.n??0)+1}));setTab('timing');};
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
+  const [directorRequest,setDirectorRequest]=useState<{sceneId:string;change:string}|null>(()=>{
+    try{const raw=JSON.parse(localStorage.getItem('wanderer.autopilot.feedback.'+project.id)??'null');return typeof raw?.sceneId==='string'&&typeof raw?.change==='string'?raw:null;}catch{return null;}
+  });
+
   const [confirmed,setConfirmed]=useState(false);
   const [rememberedTab,setRememberedTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
   const [refineOpen,setRefineOpen]=useState(false);
@@ -257,6 +261,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const tab=scopedTab??(tabBlocked(rememberedTab)?'script':rememberedTab);
   const [navNotice,setNavNotice]=useState('');
   const setTab=(next:Tab)=>{const reason=navigationBlock(next);if(reason){setNavNotice(reason);return;}setNavNotice('');setRememberedTab(next);};
+  useEffect(()=>{
+    if(!directorRequest||!draft||locked||scriptLocked)return;
+    const index=draft.scenes.findIndex(scene=>scene.production?.id===directorRequest.sceneId);
+    if(index>=0){setSelected(index);setChange(directorRequest.change);setRefineOpen(true);setRememberedTab('scenes');}
+    try{localStorage.removeItem('wanderer.autopilot.feedback.'+project.id);}catch{/* The edit can still proceed. */}
+    setDirectorRequest(null);
+  },[directorRequest,draft,locked,scriptLocked,project.id,setRememberedTab]);
   const plannedCount=staging?.scenes.filter(x=>x.planned).length??0;
   const researchRoute=routes.overrides.research??routes.default;
   useEffect(()=>{if(draft&&selected>=draft.scenes.length)setSelected(Math.max(0,draft.scenes.length-1));},[draft,selected]);
@@ -945,7 +956,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections" hidden={!!scopedTab}>{tabs.map(([id,label,Icon],i)=>
       <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)||tabBlocked(id)} title={navigationBlock(id)} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
     {speechGate&&<p className="message" role="status">Speech overflows a scene’s duration, so Visual Identity, Scene & Shot Planning and Review are locked. Speech & Timing and Script Writing stay open for corrections.</p>}
-    {navNotice&&<p className="muted" role="status">{navNotice}</p>}
+    {directorRequest&&(locked||scriptLocked)&&<p className="form message" role="status">Your requested change for this scene is saved here. Unlock the approved plan and script to open its AI refinement form; review the impact before sending it.</p>}
+    {navNotice&&<p className="muted" role="status">{navNotice}</p>
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}
     {feedback&&<p role="status">{feedback}</p>}
