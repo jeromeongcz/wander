@@ -4,6 +4,7 @@ import {request} from './api.ts';
 import {Progress} from './progress.tsx';
 import {AiConfirmDialog} from './ai-confirm.tsx';
 import {RunInfo} from './run-info.tsx';
+import {ExportReview} from './export-review.tsx';
 import type {Job} from '../shared/model.ts';
 
 const ChooseReferences=lazy(()=>import('./choose-references.tsx'));
@@ -58,6 +59,7 @@ export function CreateWithAi({projectId,title,run,jobs,made,busy,online,refresh,
             <ul>{scene.shots.map(shot=><li key={shot.id}>{shot.title} ({shot.seconds}s) - {shot.purpose||'story beat'}; camera: {shot.camera||'static'}; {shot.actions.length?`actions: ${shot.actions.join(', ')}`:'no physical action'}; {shot.speech} speech cues <button type="button" disabled={work||!online} onClick={()=>onReviewShot(scene.id,shot.id,shotFeedback[shot.id]??'')}>Fix this shot with AI</button><label>Shot change <textarea rows={2} maxLength={500} value={shotFeedback[shot.id]??''} onChange={e=>setShotFeedback(current=>({...current,[shot.id]:e.target.value}))} placeholder="Optional: what is wrong in this shot?"/></label></li>)}</ul>
           </li>)}</ol>
         </details>
+        {run.exportId&&<ExportReview exportId={run.exportId} storyboard={prepared.storyboard} online={online} onReviewShot={onReviewShot} onReview={onReview}/>}
         <button type="button" disabled={work||!online} onClick={onReview}>Review or improve scenes in Creative Studio</button>
         <small>{run.exportId?'Use Watch the video below. A changed scene or shot needs a new user-started render after its checks pass.':'Your laptop has not rendered this run. You can close Wander and press Render the video later.'}</small>
       </section>}{run&&<p role="status" className={run.state==='stopped'?'warn-text':'muted'}>{run.state==='completed'&&<Check size={14} aria-hidden="true"/>} {run.state==='stopped'&&at>=0?steps[at]![1]+': ':''}{run.state==='completed'&&exportStale?'The saved video uses an older production version. Review the changes, then start a new render when ready.':run.detail}</p>}
