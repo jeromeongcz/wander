@@ -1,3 +1,8 @@
+## 2027-01-02: Earlier export label after edits
+
+- The Autopilot project card now uses the existing native export staleness result. When the saved video no longer matches the current production version, it labels Watch earlier video and offers Render updated video after preflight. The prior file remains watchable for comparison.
+- TypeScript passed. This is a UI connection to the existing export version check; it has not been exercised in a live browser or native re-render in this sandbox.
+
 ## 2027-01-02: Ready summary rechecks current blockers
 
 - The prepared-film summary now derives current blocking shot and audio findings from the saved production sheet plus prop continuity. If a recording is later missing or a shot loses approval, the primary action changes to Continue preparation instead of presenting the film as ready to render.
