@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,viewerImproved} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,screenplayRewriteProblems,viewerImproved} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan,planRule} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
@@ -119,4 +119,19 @@ test('viewer and character knowledge accumulate without leaking a future reveal'
   assert.equal(ledger[0].characters[0].knows.length,0);
   assert.match(planRule(plan),/must not act on a newly learned fact before the planned scene/);
   assert.match(planProblems({...plan,scenes:[{...plan.scenes[0],knowledge:[{person:'Stranger',learns:'A fact',source:'A letter'}]},...plan.scenes.slice(1)]}).join(' '),/unregistered person/);
+});
+test('bounded screenplay polish preserves plot anchors and unaffected scenes',()=>{
+  const original={title:'A',logline:'L',storyArc:'Arc',narrator:{name:'N'},script:[],characters:[{name:'Mira',description:'Child'}],environments:[],props:[],scenes:[
+    {title:'Doubt',beat:'Mira finds a clue',environment:'Home',characters:['Mira'],seconds:4,narration:'She finds a red receipt.',dialogue:[]},
+    {title:'Answer',beat:'Mira learns the truth',environment:'Home',characters:['Mira'],seconds:4,narration:'He was her father.',dialogue:[]}
+  ]};
+  const plan={secrets:[{truth:'He was her father',answered:2,clues:[{scene:1,what:'red receipt'}]}]};
+  const polish=structuredClone(original);polish.scenes[0].narration='She quietly finds a red receipt.';
+  assert.deepEqual(screenplayRewriteProblems(original,polish,plan,[1]),[]);
+  polish.scenes[0].narration='She finds nothing.';
+  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/removed a planned clue/);
+  polish.scenes[0].beat='A different event';
+  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/changed beat/);
+  const drift=structuredClone(original);drift.scenes[1].narration='A new ending.';
+  assert.match(screenplayRewriteProblems(original,drift,plan,[1]).join(' '),/outside the requested repair/);
 });
