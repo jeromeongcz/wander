@@ -7,6 +7,7 @@ import {placesIn,townShot} from '../app/shared/worlds/spots.mjs';
 import {compileNarrative} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 import {renderNative} from '../app/server/export/native.mjs';
+import {applyVideoCharacters} from '../app/server/sequence/video-characters.mjs';
 
 const dir=resolve(process.argv[2]??'family-homes-output');
 await mkdir(join(dir,'media'),{recursive:true});
@@ -42,6 +43,12 @@ const scenes=households.map((h,i)=>{
       stage:{environment:'room',effect:'none',camera:'static',props:[],...shots[i].stage}}};
   return {sceneId:'scene-'+i,seconds:4,sequence};
 });
+if(process.argv.includes('--character-look')){
+  const changed=applyVideoCharacters(scenes.map(s=>s.sequence),{ben:{bundle:{look:7}}});
+  assert.equal(changed[0].stick.designs.looks.ben,7);
+  assert.equal(changed[1].stick.designs.looks?.ben,undefined);
+  scenes.forEach((s,i)=>{s.sequence=changed[i];});
+}
 if(process.argv.includes('--check-only')){
   console.log(JSON.stringify({addresses:households.map(h=>h.address),rooms:scenes.map(s=>s.sequence.stick.town.at.room)}));
   process.exit(0);

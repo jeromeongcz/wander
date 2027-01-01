@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createVideoCharacters,applyVideoCharacters} from '../app/server/sequence/video-characters.mjs';
+import {configDefault} from '../app/shared/creative.ts';
+import {shotSigns} from '../app/shared/video-check.ts';
+
+test('video character choices are validated, copied, versioned and reset independently',()=>{
+  const db=new DatabaseSync(':memory:');
+  const store={exec:s=>db.exec(s),get:(s,...a)=>db.prepare(s).get(...a),all:(s,...a)=>db.prepare(s).all(...a),run:(s,...a)=>db.prepare(s).run(...a)};
+  store.exec('CREATE TABLE projects(id TEXT PRIMARY KEY); INSERT INTO projects VALUES (\'p\'); CREATE TABLE stick_library(id TEXT,name TEXT,kind TEXT,data TEXT)');
+  const draft={characters:[{name:'Ben',identity:{id:'ben',fields:{}}},{name:'Mia',identity:{id:'mia',fields:{}}}],stickDesigns:{looks:{mia:7}}};
+  let invalidations=0,locked=false;
+  const refs=createVideoCharacters({store,load:()=>({draft,config:{...configDefault,renderingStyle:'Cinematic Cartoon'}}),invalidate:()=>invalidations++,publish:()=>{},locked:()=>locked});
+  const initial=refs.read('p');
+  assert.equal(initial.selections.ben,undefined);
+  assert.throws(()=>refs.save('p',{version:initial.version,target:'missing',source:'scene:mia'}));
+  assert.throws(()=>refs.save('p',{version:initial.version,target:'ben',source:'library:missing'}));
+  const changed=refs.save('p',{version:initial.version,target:'ben',source:'scene:mia'});
+  assert.equal(changed.selections.ben.label,'Mia');
+  assert.throws(()=>refs.save('p',{version:initial.version,target:'ben',source:null}));
+  const shot={id:'q',seconds:4,stick:{stage:{actors:[{id:'ben'}]},designs:{characters:[],looks:{ben:1},people:{ben:{old:true}}},previous:{seconds:3,stage:{actors:[{id:'ben'}]},designs:{characters:[],looks:{ben:1}}}}};
+  const [drawn]=refs.apply('p',[shot]);
+  assert.equal(drawn.stick.designs.looks.ben,7);
+  assert.equal(drawn.stick.previous.designs.looks.ben,7);
+  assert.equal(shot.stick.designs.looks.ben,1);
+  assert.deepEqual(draft.stickDesigns.looks,{mia:7});
+  assert.equal(applyVideoCharacters([{...shot,sourceVideo:{id:'clip'}}],{ben:{bundle:{look:2}}})[0].stick.designs.looks.ben,1);
+  assert.notEqual(shotSigns({shots:[shot],videoCharacterSignature:null}).get('q'),shotSigns({shots:[shot],videoCharacterSignature:refs.signature('p')}).get('q'));
+  locked=true;assert.throws(()=>refs.save('p',{version:changed.version,target:'ben',source:null}));locked=false;
+  refs.save('p',{version:changed.version,target:'ben',source:null});
+  assert.equal(refs.signature('p'),null);assert.equal(invalidations,2);db.close();
+});

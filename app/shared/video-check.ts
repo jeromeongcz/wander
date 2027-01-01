@@ -35,14 +35,14 @@ export function shotSigns(input:object){
   type Scoped = {shotId?:string;sceneId?:string};
   const sheet=input as {
     stickDesigns?:object;renderingStyle?:string;world3d?:string|null;town?:string;townScenes?:unknown;townRevision?:string;
-    format?:string;selectedFps?:number;levels?:unknown;stickSounds?:unknown;intro?:unknown;compositionEdits?:unknown;
+    format?:string;selectedFps?:number;levels?:unknown;stickSounds?:unknown;intro?:unknown;compositionEdits?:unknown;videoCharacterSignature?:string|null;
     placements?:Scoped[];sources?:Scoped[];attachments?:unknown;adjustments?:unknown;staleClips?:unknown;
     captions?:{enabled:boolean;styles:unknown;cues:Scoped[]};audio?:Scoped[];
     shots:(VideoShot&{visualEffects?:unknown;renderDependencies?:unknown})[];
   };
   const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
   const all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d,sheet.town,sheet.townScenes,sheet.townRevision,designs,
-    sheet.format,sheet.selectedFps,sheet.levels,sheet.stickSounds,sheet.intro,sheet.compositionEdits,sheet.captions?.enabled,sheet.captions?.styles,
+    sheet.format,sheet.selectedFps,sheet.levels,sheet.stickSounds,sheet.intro,sheet.compositionEdits,...(sheet.videoCharacterSignature?[sheet.videoCharacterSignature]:[]),sheet.captions?.enabled,sheet.captions?.styles,
     sheet.attachments,sheet.adjustments,sheet.staleClips]));
   return new Map(sheet.shots.map(q=>{
     const applies=(x:Scoped)=>x.shotId?x.shotId===q.id:x.sceneId?x.sceneId===q.sceneId:true;
