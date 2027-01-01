@@ -59,3 +59,12 @@ test('a drawn cup follows its chosen hand and lands on the destination',async()=
   assert.ok(Math.abs(at(1).position[1]-(2-.225)*S)<1e-8);
   assert.deepEqual(at(2).position,[2,.88,1]);
 });
+
+test('a wide carried object is centered between both hands',async()=>{
+  const {objectAtHands}=await import('../app/shared/worlds/contact.mjs');
+  const grip={kind:'sides',box:[-.6,0,.6,.4],both:true};
+  const left={left:[-1,2],right:[1,2]},right={left:[-2,3],right:[2,3]};
+  const a=objectAtHands(left,actor,camera,grip),b=objectAtHands(right,actor,camera,grip);
+  assert.equal(a[0],0);assert.equal(b[0],0);assert.ok(b[1]>a[1]);
+  assert.equal(objectAtHands({left:left.left},actor,camera,grip),null);
+});

@@ -6189,3 +6189,6 @@ Market counters and fruit now have stable world placement targets. Market fruit 
 
 ### Family portraits — 2027-01-01
 World picture frames now show the assigned household residents using their selected character artwork. Picture textures stay fixed on the world frames and follow character look changes. A native 96-frame diagnostic render was inspected at 720p/24 fps. Unassigned homes retain plain frames.
+
+### Saved projects and grip verification — 2027-01-01
+A real isolated project was composed, assigned a saved town, reopened from its database, and rendered from the restored preview. The saved town and stage matched before and after restart. Native output: 192 frames at 720p/24 fps. A separate 336-frame native grip/phone fixture exposed an instance-ID mismatch; fixed pickup ownership and phone-to-ear handling. Wide objects use both hand positions for placement. Outdoor benches now have walking and collision volumes, with intentional seat entry allowed. Targeted world tests, grip tests, and TypeScript checking passed. Collision checks use conservative volumes, and visual contact remains dependent on the character artwork and camera.

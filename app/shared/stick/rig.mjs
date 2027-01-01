@@ -130,6 +130,7 @@ export function rigPose(asked){
   const arm=call.side<0?left:right,r=poseState.headSize??1,target=[head[0]+call.side*((B.ear??.8)*r),head[1]-.3*r],elbow=kneeFor(arm.shoulder,target,...B.arm,-call.side),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
   const hand=target.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],call.k));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],call.k));
+  if(call.k>.5){arm.grip="fist";arm.over=true;}
  }
  // A world contact is projected into this figure's picture plane. Keep both
  // arm segments at their authored lengths while reaching toward it.

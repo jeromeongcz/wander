@@ -192,7 +192,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // How everybody here is built, for whoever works out where their hands can get to.
   if(checking==='bodies')return new Map(actors.map(a=>{const look=lookOf(a.id);return [a.id,{scale:a.scale??1,body:look?cast.body(look):standard,child:!!look?.child}];}));
   // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
-  const calls=new Map((stage.props??[]).flatMap((p,i)=>{const who=callerOf(p,actions),a=who&&isPhone(designs.models?.find(m=>m.id===p.model))&&actors.find(a=>a.id===who);return a&&!a.head?[[who,{object:p.model,at:i,side:a.face<0?1:-1}]]:[];}));
+  const calls=new Map((stage.props??[]).flatMap((p,i)=>{const who=callerOf(p,actions),a=who&&isPhone(designs.models?.find(m=>m.id===p.model))&&actors.find(a=>a.id===who);return a&&!a.head?[[who,{object:p.instance??p.model,at:i,side:a.face<0?1:-1}]]:[];}));
   const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:directedFocus(stage),intent:stage.intent,readers:(stage.props??[]).map(p=>p.reader).filter(Boolean),refocus:stage.refocus,book:isBook(style),environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(id=>id&&!(calls.get(id)?.side<0))};
   scene.lines=linesOf({...scene,cues});
@@ -267,7 +267,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
       if(aim)pose.face=mix(pose.face,Math.sign(aim.point[0])||1,reach);
     }
   }
-  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
+  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].instance??stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
   const carried=new Set(),half=new Map();
   placedProps.props=placedProps.props.map((p,i)=>{
     if(!p.holder)return p;
@@ -291,6 +291,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     // A second thing goes in the other hand, and then each has one.
     if(holds.length>1){holds[1].side=-holds[0].side;for(const h of holds)h.alone=true;}
     if(holds.length)pose.holds=holds.slice(0,2);
+    // A wide carried object reads clearly when both hands face the viewer.
+    if(holds.some(h=>h.both&&h.owned)&&stage.worldGrips)pose.face*=.25;
     if(holds.some(h=>h.owned)){carried.add(id);half.set(id,Math.max(...holds.map(h=>(h.box[3]-h.box[1])*size/2)));}
   }
   // From the moment the phone is in the hand until it is put down it is at the ear, but for what the hands do with it.

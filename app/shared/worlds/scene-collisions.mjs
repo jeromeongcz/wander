@@ -131,6 +131,7 @@ export function sceneCollisionWarnings(world,town,stage,layout,stand,nav={},inte
       if(!overlaps(tr.bounds,bounds(solid)))continue;
       // A named seat may be entered intentionally.
       const seat=actions.find(a=>a.subject===tr.id&&a.kind==='sit'&&a.worldTarget);
+      if(seat?.worldTarget===solid.id)continue;
       const seatKind=seat?.worldTarget?.split('/').at(-1);
       if(seatKind&&solid.id.endsWith('/furniture/'+({ 'kitchen-chair':'chair','living-sofa':'sofa','living-armchair':'armchair','bedroom-bed':'__bed'}[seatKind]??'__none')))continue;
       for(let i=1;i<ts.length;i++){

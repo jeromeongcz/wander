@@ -126,3 +126,9 @@ test('in the 3D world a phone alone in the shot is whole and in the middle of th
     assert.ok((Math.max(...ys) - Math.min(...ys)) * size < 2 * half, 'nothing is cut off');
   }
 });
+
+test('a named phone instance is picked up and brought to the ear',()=>{
+  const phone={model:'phone',instance:'handset',side:'ear'};
+  assert.equal(callerOf(phone,[{kind:'pickup',subject:'ben',object:'handset'}]),'ben');
+  assert.equal(callerOf(phone,[{kind:'pickup',subject:'ben',object:'other'}]),undefined);
+});

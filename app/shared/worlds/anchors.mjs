@@ -68,9 +68,9 @@ export function anchorsAt(world,spot){
   }));
   return [...features,...ground.map(([x,z],i)=>({id:'place:'+spot.key+'/ground/'+(i+1),label:'Ground · '+(i+1),kind:'floor',surface:'ground',x,y:0,z:z*.65-.25}))];
 }
-const portable=/\b(plate|plato|cup|mug|glass|bowl|bottle|food|fruit|rice|book|notebook|paper|photo|picture|phone|bag|box|tin|basket|tray|spoon|fork|coin|letter|kettle|pot|laptop|tablet|pagkain|baso|mga plato|larawan|telepono|supot|kahon|libro|pera)\b/i;
+const portable=/\b(plate|plato|cup|mug|glass|bowl|bottle|food|fruit|orange|apple|mango|banana|grape|prutas|kahel|rice|book|notebook|paper|photo|picture|phone|bag|box|tin|basket|tray|spoon|fork|coin|letter|kettle|pot|laptop|tablet|pagkain|baso|mga plato|larawan|telepono|supot|kahon|libro|pera)\b/i;
 const preferred=name=>/\b(book|notebook|paper|laptop|libro)\b/i.test(name)?['desk','coffee-table','dining-table']:
-  /\b(food|fruit|rice|plate|plato|cup|bowl|glass|spoon|fork|pagkain|baso)\b/i.test(name)?['dining-table','counter','coffee-table','market-counter']:
+  /\b(food|fruit|orange|apple|mango|banana|grape|prutas|kahel|rice|plate|plato|cup|bowl|glass|spoon|fork|pagkain|baso)\b/i.test(name)?['market-fruit','dining-table','counter','coffee-table','market-counter']:
   ['coffee-table','dining-table','desk','counter','bedside-table'];
 /** Names remain available when the world supplies an object and no separate
  * drawing was prepared. The plate placeholder is only used to animate its

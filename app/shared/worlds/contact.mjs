@@ -48,8 +48,8 @@ export function gripOffset(grip,side,provided=false){
   if(provided)return [-side*.08/S,-.025/S];
   if(!grip)return [0,0];
   const [x1,y1,x2,y2]=grip.box,w=x2-x1,h=y2-y1,
-    x=(x1+x2)/2+(grip.both?side*w*.34:0),
-    y=grip.kind==='handle'?y2-.05*h:grip.kind==='under'?y1+.12*h:y1+.45*h;
+    x=(x1+x2)/2+(grip.both?side*w*(grip.kind==='under'?.15:.48):0),
+    y=grip.kind==='handle'?y2-.05*h:grip.kind==='under'?y1:y1+.45*h;
   return [x,y];
 }
 export function contactTargets(town,stage,actors,camera,streetZ,time,blocked=[],specs={},sides={}){
@@ -75,3 +75,13 @@ export function objectAtHand(hand,actor,camera,grip,side=1,provided=false){
   return [actor.x+r[0]*(hand[0]-x)*S,(hand[1]-y)*S,actor.z+r[1]*(hand[0]-x)*S];
 }
 export const plateAtHand=(hand,actor,camera,side=1)=>objectAtHand(hand,actor,camera,null,side,true);
+
+/** Keep a wide object's center between the two hands while it is carried. */
+export function objectAtHands(hands,actor,camera,grip,side=1){
+  if(!hands?.left||!hands?.right||!grip?.both)return null;
+  const [x1,y1,x2,y2]=grip.box,w=x2-x1,h=y2-y1,
+    mid=[(hands.left[0]+hands.right[0])/2,(hands.left[1]+hands.right[1])/2];
+  const offset=grip.kind==='under'?[side*.175*w,y1+Math.min(.45*h,.22)/2]:[0,y1+.4*h];
+  mid[0]+=offset[0];
+  return objectAtHand(mid,actor,camera,{kind:'pinch',box:[0,offset[1],0,offset[1]]},side);
+}

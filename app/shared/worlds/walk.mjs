@@ -63,7 +63,8 @@ function solidsOf(it,options={}){
     case 'chapel':return all([0,0,4.8,6.2]);
     case 'gazebo':return [];
     case 'gas':return all([0,-5,4,2.6],[-2.4,0,.6,.4],[0,0,.6,.4],[2.4,0,.6,.4]);
-    case 'terminal':return all([-8,-4,3,2],...[0,1,2,3,4].flatMap(i=>[[-9+i*4.5,-5,.3,.3],[-9+i*4.5,0,.3,.3]]));
+    case 'terminal':return all([-8,-4,3,2],...[0,1,2,3,4].flatMap(i=>[[-9+i*4.5,-5,.3,.3],[-9+i*4.5,0,.3,.3]]),...[0,1,2,3,4].map(i=>[-7+i*3.5,-4.6,1.6,.45]));
+    case 'busstop':return all([0,-.45,3.4,.5]);
     case 'cemetery':{const W=w??18,D=d??12;return all([-W/2,0,.3,D],[W/2,0,.3,D],[0,-D/2,W,.3],[-(W/4+.7),D/2,W/2-1.4,.3],[W/4+.7,D/2,W/2-1.4,.3],[0,-.3,W-2.6,D-2.8]);}
     case 'barn':return all([0,-2,6,.3],[-3,0,.3,4]);
     case 'bridge':return all([-(it.w??5)/2,0,.25,it.d??19],[(it.w??5)/2,0,.25,it.d??19]);
@@ -84,7 +85,10 @@ export function solidVolumes(world,options={}){
     const v=shape.volume,top=hasRooms(it)?3.2:
       ['tree','palm','banana','lamp','pole'].includes(it.type)?4.5:
       it.kind==='bridge'?2.2:it.type==='fence'?1.3:it.type==='stall'?2.5:4;
-    return [{...v,id:v.id??(it.id??'item-'+index)+'/solid/'+n,label:v.label??it.address??it.label??it.kind??it.type,bottom:0,top:v.top??top}];
+    const seat=it.type==='civic'?(it.kind==='terminal'&&n>=11?n-11:it.kind==='busstop'&&n===0?0:null):null;
+    return [{...v,id:seat!==null?'outdoor-'+index+'/bench/'+seat:v.id??(it.id??'item-'+index)+'/solid/'+n,
+      label:seat!==null?(it.kind==='terminal'?'Terminal bench ':'Bus stop bench ')+(seat+1):v.label??it.address??it.label??it.kind??it.type,
+      bottom:0,top:seat!==null?.6:v.top??top}];
   }));
 }
 
