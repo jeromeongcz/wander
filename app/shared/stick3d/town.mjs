@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
-import {stageTransform} from '../worlds/room-layout.mjs';
+import {stageTransform,localPoint} from '../worlds/room-layout.mjs';
+import {worldFloor} from '../worlds/walk.mjs';
 import {townStand} from '../worlds/stage-frame.mjs';
 export {townStand};
 import {suppliedInRoom} from '../worlds/provided.mjs';
@@ -68,7 +69,10 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
     const walker=actors.find(a=>a.id===(c.of??c.id.split(':')[0])&&a.worldPosition);
     if(walker){
       const [x,,z]=townStand(town,[walker.x,0,walker.z],streetZ,walker.id);
-      position=[position[0]+walker.worldPosition[0]-x,position[1],position[2]+walker.worldPosition[1]-z];
+      const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world,
+        [wx,wz]=localPoint(town.at,walker.worldPosition[0],walker.worldPosition[1]-streetZ),
+        lift=world?worldFloor(world,wx,wz)-(town.at.y??0):0;
+      position=[position[0]+walker.worldPosition[0]-x,position[1]+lift,position[2]+walker.worldPosition[1]-z];
     }
     // Portable objects use the same grip for the reach and the carried image.
     if(a&&(a.providedId||c.staticPicture)){

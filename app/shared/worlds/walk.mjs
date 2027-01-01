@@ -63,6 +63,35 @@ function solidsOf(it){
 const SIZES={bus:[6.6,2.1],firetruck:[4.6,1.9],jeepney:[5.4,1.9],van:[3.8,1.7],tricycle:[1.8,1.6],motorcycle:[1.6,.5],bicycle:[1.5,.4]};
 export const rideSize=kind=>SIZES[kind]??[2,1];
 
+const floors=new WeakMap();
+/** The same surface height used by walking, including the porch and steps. */
+export function worldFloor(world,x,z){
+  let floor=floors.get(world);
+  if(!floor){
+    const houses=world.items.filter(hasRooms),lookout=world.items.find(i=>i.kind==='lookout'),
+      decks=world.items.filter(i=>i.kind==='bridge'||i.kind==='footbridge').map(i=>i.kind==='bridge'
+        ?{box:box(i,0,0,(i.w??5)-.3,(i.d??19)+5),y:.74}:{box:box(i,0,0,4.6,1.5),y:.5});
+    floor=(x,z)=>{
+      for(const deck of decks){const [a,b,c,d]=deck.box;if(x>a&&x<c&&z>b&&z<d){
+        const end=(c-a>d-b)?Math.min(x-a,c-x):Math.min(z-b,d-z);
+        return deck.y*Math.max(0,Math.min(1,end/(deck.y>.6?2.5:.6)));
+      }}
+      for(const home of houses){
+        const a=home.turn??0,c=Math.cos(a),s=Math.sin(a),xx=x-home.x,zz=z-home.z,
+          dx=xx*c-zz*s,dz=xx*s+zz*c,{w,d}=roomSize(home);
+        if(dx<=-w/2-LIVING-BEDROOM||dx>=w/2)continue;
+        if(Math.abs(dz)<d/2)return .2;
+        if(dz>=d/2&&dz<d/2+1.435)return .25;
+        if(dz>=d/2+1.435&&dz<d/2+2.07&&Math.abs(dx-1.45)<.7)return dz<d/2+1.77?.155:.06;
+      }
+      if(lookout&&Math.abs(x-lookout.x)<1.9){const dz=z-lookout.z;if(dz>-1.9&&dz<9)return dz<2.2?5.2:Math.max(0,5.4*Math.sqrt(Math.max(0,1-(dz/9)**2))-.1);}
+      return 0;
+    };
+    floors.set(world,floor);
+  }
+  return floor(x,z);
+}
+
 export function walkMap(world){
   const items=world.items,xs=items.map(i=>i.x),zs=items.map(i=>i.z),X=Math.min(-20,...xs)-8,Z=Math.min(-30,...zs)-8,cols=Math.ceil((Math.max(20,...xs)+8-X)/CELL),rows=Math.ceil((Math.max(12,...zs)+8-Z)/CELL);
   const water=items.filter(i=>i.type==='water'&&i.points).map(i=>({w:i.w,line:curve(i.points,.5)}));
@@ -83,14 +112,8 @@ export function walkMap(world){
   const cell=(x,z)=>{const i=Math.round((x-X)/CELL),j=Math.round((z-Z)/CELL);return i<0||j<0||i>=cols||j>=rows?-1:j*cols+i;};
   const at=k=>[X+(k%cols)*CELL,Z+Math.floor(k/cols)*CELL];
   const blocked=(x,z,vehicle=false)=>{const k=cell(x,z);return k<0||!!(vehicle?wheels:feet)[k];};
-  const houses=items.filter(hasRooms),lookout=items.find(i=>i.kind==='lookout');
   /** How high the floor, porch, bridge or step is here. */
-  function height(x,z){
-    for(const deck of decks)if(inside(deck.box,x,z)){const [a,b,c,d]=deck.box,end=(c-a>d-b)?Math.min(x-a,c-x):Math.min(z-b,d-z);return deck.y*Math.max(0,Math.min(1,end/(deck.y>.6?2.5:.6)));}
-    for(const home of houses){const a=home.turn??0,c=Math.cos(a),s=Math.sin(a),xx=x-home.x,zz=z-home.z,dx=xx*c-zz*s,dz=xx*s+zz*c,{w,d}=roomSize(home);if(dx>-w/2-LIVING-BEDROOM&&dx<w/2){if(Math.abs(dz)<d/2)return .2;if(dz>=d/2&&dz<d/2+1.45)return .25;if(dz>=d/2+1.45&&dz<d/2+2.1&&Math.abs(dx-1.45)<.7)return dz<d/2+1.78?.16:.07;}}
-    if(lookout&&Math.abs(x-lookout.x)<1.9){const dz=z-lookout.z;if(dz>-1.9&&dz<9)return dz<2.2?5.2:Math.max(0,5.4*Math.sqrt(Math.max(0,1-(dz/9)**2))-.1);}
-    return 0;
-  }
+  const height=(x,z)=>worldFloor(world,x,z);
   /** The open place closest to a spot. */
   function nearest(x,z,vehicle=false){
     if(!blocked(x,z,vehicle))return [x,z];

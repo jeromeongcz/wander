@@ -29,8 +29,11 @@ export function rigPose(asked){
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,B=poseState.body??standard,blend=(value,key)=>w?mix(value,custom[key],w):value;
  // Depth travel foreshortens the horizontal stride. Keep each foot on
  // its own track while retaining the grounded and lifted phases.
- const depth=(actor.walkDepth??0)*stride,profile=stride*(1-(actor.walkDepth??0));
- const projected=feet.map((p,i)=>depth?{...p,x:mix(p.x,i?.19:-.19,depth*.88),rotation:(p.rotation??0)*(1-depth*.8)}:p);
+ const depth=actor.walkDepth??0,profile=stride*(1-depth);
+ const travel=poseState.movement?.face??(face<0?-1:1);
+ const projected=feet.map((p,i)=>depth?{...p,x:mix(p.x,i?.19:-.19,depth),
+   y:p.y-Math.max(-.10,Math.min(.10,(p.x-(i?.2:-.2))*travel*(actor.walkToward??0)*.24))*depth*stride,
+   rotation:(p.rotation??0)*(1-depth*.8)}:p);
  // Sitting puts the feet out in front, so the bent knees read as a seat.
  const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=seat?.open?seat.d:face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=seat?.open?0:(gesture.turn??0)*(1-face*face),[p1,p2]=projected.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:seat?.side?p:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut&&!seat?{...p,x:p.x+reachOut}:p);
  const {acting}=poseState,play=(value,side,part)=>acting?.[side].weight?mix(value,acting[side][part],acting[side].weight):value;
@@ -39,9 +42,15 @@ export function rigPose(asked){
   -(actor.bed&&!actor.head?ahead*.95*lying*(1-(poseState.call?.k??0)):0);
  const think=gesture.think??0,breathing=.013*Math.sin(t*3.0+(old?1.8:0))-(gesture.laugh??0)*.07*Math.abs(Math.sin(t*12));
  const desiredHip=B.hip-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*B.sit-.1*crossing-stoop*.42*B.hip*(1-sitting);
- const hipSpread=mix(.17,.075,stride);
+ const hipSpread=mix(.17,.075,profile);
  const reach=(p,hx)=>p.y+Math.sqrt(Math.max(.25,(B.leg[0]+B.leg[1]-.01)**2-(p.x-hx)**2))-.016;
- const limit=Math.min(reach(p1,-hipSpread),reach(p2,hipSpread));
+ const projection=actor.walkDepth??0;
+ const limit=Math.min(...[p1,p2].map((p,i)=>{
+  const side=i?hipSpread:-hipSpread,flat=reach(p,side);
+  // The hidden forward component still uses leg length when walking
+  // toward the camera. Keep the hip low enough for the planted foot.
+  return mix(flat,reach({x:(feet[i].x-(i?.2:-.2))*(face<0?-1:1),y:feet[i].y},0),projection);
+ }));
  const hipY=mix(Math.min(desiredHip,limit),B.leg[0]+.18,kneeling)-(w?custom.crouch*w:0);
  const shirt=actor.color,tone=old?'#547c71':'#857053';
  // Arms counter-swing against the opposite leg; elbow trails the shoulder. The arm that holds something hardly swings.
@@ -140,7 +149,18 @@ export function rigPose(asked){
  // Whatever else moved the hand since, such as a hat on its way to the head, took the thing along.
  for(const [id,arm,was] of led||[])if(got.placed[id])got.placed[id].at=got.placed[id].at.map((v,i)=>v+arm.hand[i]-was[i]);
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const bend=sitting>.3&&face<0?-1:1,[kneeL,kneeR]=[[hipL,ankL],[hipR,ankR]].map(([hip,ank])=>{const knee=kneeFor(hip,ank,...B.leg,bend);return kneeling?[mix(knee[0],hip[0]+ahead*.12,kneeling),mix(knee[1],.2,kneeling)]:lap?[mix(knee[0],ank[0]-.03*ahead,lap),mix(knee[1],ank[1]+B.leg[1]*.96,lap)]:knee;});
+ const bend=sitting>.3&&face<0?-1:1,[kneeL,kneeR]=[[hipL,ankL],[hipR,ankR]].map(([hip,ank],i)=>{
+  let knee=kneeFor(hip,ank,...B.leg,bend);
+  if(projection&&!sitting&&!kneeling&&!lying){
+   // Solve the bend in the direction of travel, then project it back
+   // onto the image. Knees must not swing sideways on a frontal walk.
+    const forward=(feet[i].x-(i?.2:-.2))*travel,
+    sagittal=kneeFor([0,hipY],[forward,feet[i].y],...B.leg,1),
+    frontal=[mix(hip[0],ank[0],.5),sagittal[1]];
+   knee=knee.map((v,j)=>mix(v,frontal[j],projection));
+  }
+  return kneeling?[mix(knee[0],hip[0]+ahead*.12,kneeling),mix(knee[1],.2,kneeling)]:lap?[mix(knee[0],ank[0]-.03*ahead,lap),mix(knee[1],ank[1]+B.leg[1]*.96,lap)]:knee;
+ });
 
  return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,kneeling,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone,ahead,...(got?{placed:got.placed,morsel:got.morsel}:{})};
 }

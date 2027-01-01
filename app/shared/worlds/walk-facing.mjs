@@ -18,7 +18,7 @@ export function facingFor(heading,camera){
     rx=camera.position[2]-camera.target[2],rz=-(camera.position[0]-camera.target[0]),
     side=dx*rx+dz*rz;
   const depth=Math.max(0,Math.min(1,(Math.abs(toward)-.4)/.55));
-  return {view:toward<-.45?'back':toward>.65?'front':'side',face:Math.abs(side)>.01?Math.sign(side):1,depth};
+  return {view:toward<-.45?'back':toward>.65?'front':'side',face:Math.abs(side)>.01?Math.sign(side):1,depth,toward};
 }
 /** The route closest in time controls orientation until another route or turn. */
 export function walkingViews(town,layout,stage,nav,interactions,camera,time){

@@ -59,7 +59,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
     // The cut-out must face the direction of travel, including a walk into
     // the scene. Its position still comes from the same world route.
     const viewStage=Object.keys(views).length?{...movingStage,
-      actors:movingStage.actors.map(a=>views[a.id]?{...a,view:views[a.id].view,face:views[a.id].face,walkDepth:views[a.id].depth}:a),
+      actors:movingStage.actors.map(a=>views[a.id]?{...a,view:views[a.id].view,face:views[a.id].face,walkDepth:views[a.id].depth,walkToward:views[a.id].toward}:a),
       actions:movingStage.actions.map(a=>views[a.subject]&&['walk','run'].includes(a.kind)?{...a,face:views[a.subject].face}:a)
     }:movingStage;
     const worldGrips=gripSides(town,stage,interactions,cam.position,layout.streetZ);

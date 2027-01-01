@@ -1,3 +1,10 @@
+## 2027-01-01: Correct depth-walking legs and ground contact
+
+- The Cinematic Cartoon 3D character uses a separate storybook drawing rig. Its knees now bend along the direction of travel and project onto separate tracks for front/back walks. Feet retain alternating lift and a small depth-dependent projection.
+- Routed characters and carried items now follow world floor heights at houses, steps and bridges. The porch height matches the actual geometry.
+- Focused gait, contact, door and navigation tests and TypeScript passed. A native 8-second 720p/24 fps export produced 192 frames. Sampled leg frames were reviewed and black detection found no black interval. Video is at `C:/Awesome/wander-door-grounded-final/render/result.mp4`.
+- Depth gait remains a projected 2D drawing and does not provide exact 3D foot planting. The test is a local fixture.
+
 ## 2027-01-01: Door approach walking correction
 
 - World routes now finish at the requested clear point instead of the nearby grid cell. The drawn figure faces the current route direction, including movement away from the camera. Depth walking compresses lateral foot and arm swing.
