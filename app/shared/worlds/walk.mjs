@@ -9,12 +9,15 @@ function localPosition(it,x,z){const a=it.turn??0;return [it.x+x*Math.cos(a)+z*M
 function box(it,x,z,w,d){
   const c=Math.cos(it.turn??0),s=Math.sin(it.turn??0),cx=it.x+x*c+z*s,cz=it.z-x*s+z*c,hw=(Math.abs(c)*w+Math.abs(s)*d)/2,hd=(Math.abs(s)*w+Math.abs(c)*d)/2;
   const bounds=[cx-hw,cz-hd,cx+hw,cz+hd];
+  bounds.volume={x:cx,z:cz,turn:it.turn??0,w,d};
   if(it.turn)bounds.contains=(px,pz,r)=>{const dx=px-cx,dz=pz-cz;return Math.abs(dx*c-dz*s)<=w/2+r&&Math.abs(dx*s+dz*c)<=d/2+r;};
   return bounds;
 }
 /** The story house: walls with their doorways, and the furniture in its four rooms. */
 function storyHouse(it,options={}){
-  const {w,d}=roomSize(it),x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b)=>out.push(box(it,x,z,a,b));
+  const {w,d}=roomSize(it),x1=-w/2-LIVING,x0=x1-BEDROOM,out=[],add=(x,z,a,b,top=3.2)=>{
+    const shape=box(it,x,z,a,b);shape.volume.top=top;out.push(shape);
+  };
   const wall=(from,to,z)=>add((from+to)/2,z,to-from,.14);
   wall(x0,w/2,-d/2);
   // The front, open at the kitchen door and the living room door.
@@ -22,7 +25,7 @@ function storyHouse(it,options={}){
   for(const x of [x0,w/2])add(x,0,.14,d);
   for(const x of [-w/2,x1])for(const [a,b] of [[-d/2,.82],[1.98,d/2]])add(x,(a+b)/2,.16,b-a);
   // Table, counter and fridge; sofa, low table, television and shelf; bed, cabinet and desk.
-  add(-1.44,.17,1.9,.9);add(0,-d/2+.42,5.2,.68);add(2.22,-d/2+.45,.76,.64);
+  add(-1.44,.17,1.9,.9,1.08);add(0,-d/2+.42,5.2,.68,1.12);add(2.22,-d/2+.45,.76,.64,2.1);
   const s=(x1-w/2)/2,b=(x0+x1)/2;
   for(const f of furnitureIn({items:[{...it,id:it.id??'__house'}]})){
     if(f.id===options.ignoreFurniture)continue;
@@ -30,9 +33,10 @@ function storyHouse(it,options={}){
     addBox(f,p);
   }
   function addBox(f,p){
-    const [cx,cz]=localPosition(it,p.x,p.z);out.push(box({x:cx,z:cz,turn:(it.turn??0)+f.turn},0,0,f.w,f.d));}
-  add(-w/2-.34,-.55,.52,1.1);
-  add(b-.35,-d/2+1.3,1.8,2.3);add(x1-.38,-.35,.66,1.22);add(x0+.42,.7,.6,.95);
+    const [cx,cz]=localPosition(it,p.x,p.z),shape=box({x:cx,z:cz,turn:(it.turn??0)+f.turn},0,0,f.w,f.d);
+    shape.volume.top=f.grip+.35;shape.volume.id=f.id;shape.volume.label=f.label;out.push(shape);}
+  add(-w/2-.34,-.55,.52,1.1,1.35);
+  add(b-.35,-d/2+1.3,1.8,2.3,1.05);add(x1-.38,-.35,.66,1.22,2.4);add(x0+.42,.7,.6,.95,1.0);
   // The porch rail, open before both doors.
   wall(x0,x1,d/2+1.4);wall(x1,sala-.6,d/2+1.4);wall(sala+.6,.6,d/2+1.4);
   return out;
@@ -71,6 +75,19 @@ function solidsOf(it,options={}){
 }
 const SIZES={bus:[6.6,2.1],firetruck:[4.6,1.9],jeepney:[5.4,1.9],van:[3.8,1.7],tricycle:[1.8,1.6],motorcycle:[1.6,.5],bicycle:[1.5,.4]};
 export const rideSize=kind=>SIZES[kind]??[2,1];
+
+/** Named collision volumes use the same footprints as walking. Heights are
+ * conservative for buildings and furnishings. The floor itself is walkable. */
+export function solidVolumes(world,options={}){
+  return (world?.items??[]).flatMap((it,index)=>solidsOf(it,options).flatMap((shape,n)=>{
+    if(!shape.volume||shape.volume.w<=0||shape.volume.d<=0)return [];
+    const v=shape.volume,top=hasRooms(it)?3.2:
+      ['tree','palm','banana','lamp','pole'].includes(it.type)?4.5:
+      it.kind==='bridge'?2.2:it.type==='fence'?1.3:it.type==='stall'?2.5:4;
+    return [{...v,id:v.id??(it.id??'item-'+index)+'/solid/'+n,label:v.label??it.address??it.label??it.kind??it.type,bottom:0,top:v.top??top}];
+  }));
+}
+
 
 const floors=new WeakMap();
 /** The same surface height used by walking, including the porch and steps. */

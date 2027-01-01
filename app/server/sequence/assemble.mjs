@@ -1,4 +1,5 @@
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {sceneCollisionWarnings} from '../../shared/worlds/scene-collisions.mjs';
 import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {townShot} from '../../shared/worlds/spots.mjs';
 import {placeWorldStages,placementModels,suppliedPlateModel} from '../../shared/worlds/anchors.mjs';
@@ -203,7 +204,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   };
   const portraits=portraitLinks(source);
   const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
-  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
+  const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,seconds:shot.seconds,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
   const placementNames=placementModels(all.models,source.props??[]);
   const placements=placeWorldStages(worldPlaces,placementNames);
   if(townWorld)for(const entry of worldPlaces){
@@ -211,7 +212,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     const here={at:entry.spot,placement:placements.get(entry.id)},layout=layout3d(entry.stage),
       plan=interactionRoutes(townWorld,here,entry.stage,layout,townStand),
       nav=worldRoutes(townWorld,here,entry.stage,layout,townStand),
-      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan)];
+      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan,all.models,entry.seconds)];
     if(warnings.length)fail(warnings.join(' '));
   }
   if(townWorld)for(const [i,shot] of shots.entries()){

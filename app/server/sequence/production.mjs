@@ -1,5 +1,6 @@
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {interactionRoutes} from '../../shared/worlds/interaction-routes.mjs';
+import {sceneCollisionWarnings} from '../../shared/worlds/scene-collisions.mjs';
 import {worldMotionWarnings} from '../../shared/worlds/collision.mjs';
 import {worldById,worldDesigns} from '../worlds/library.mjs';
 import {coveredByTown,placesIn,spotFor,homeSpot} from '../../shared/worlds/spots.mjs';
@@ -460,14 +461,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const world=town.world??builtInWorlds.find(w=>w.id===town.id)?.world;
     const scenes=loaded.draft.scenes,sceneOf=new Map(scenes.flatMap(s=>(s.production?.shots??[]).map(q=>[q.id,s]))),
       shots=scenes.flatMap(s=>s.production?.shots??[]);
-    const entries=shots.map((q,i)=>({id:q.id,stage:q.stage,world,spot:townShot(shots,i,sceneOf,town)?.at}));
+    const entries=shots.map((q,i)=>({id:q.id,seconds:q.seconds,stage:q.stage,world,spot:townShot(shots,i,sceneOf,town)?.at}));
     const placements=placeWorldStages(entries,placementModels(loaded.draft.stickDesigns?.models??[],loaded.draft.props??[]));
     const townAnchors=Object.fromEntries(entries.filter(e=>e.spot).map(e=>[e.spot.key,anchorsAt(world,e.spot)]));
     const townPlacementWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage).map(e=>{
       const placement=placements.get(e.id),here={at:e.spot,placement},layout=layout3d(e.stage),
         plan=interactionRoutes(world,here,e.stage,layout,townStand),
         nav=worldRoutes(world,here,e.stage,layout,townStand);
-      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan)]];
+      return [e.id,[...(placement?.warnings??[]),...plan.warnings,...worldMotionWarnings(world,here,e.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(world,here,e.stage,layout,townStand,nav,plan,loaded.draft.stickDesigns?.models??[],e.seconds)]];
     }).filter(([,warnings])=>warnings.length));
     const townTargets=navigationTargets(world,town.places).map(({id,label,kind})=>({id,label,kind}));
     const navigationWarnings=Object.fromEntries(entries.filter(e=>e.spot&&e.stage?.actions?.some(a=>a.worldTarget)).map(e=>{

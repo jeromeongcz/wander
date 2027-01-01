@@ -6176,3 +6176,10 @@ Church forecourt with hedges and benches, flag moved off the church door, market
 - Movement is a straight slide within one room. Blocked paths, insufficient time and incompatible destinations are reported. Lifting, rotating, multiple people moving one piece and arbitrary mesh collision remain outside this phase.
 - TypeScript and 84 focused tests passed. A native HyperFrames H.264 export produced 216 frames at 1280 × 720, 24 fps, 9 seconds. Reviewed sampled frames including the push at C:/Awesome/wander-furniture-check-20270101-final/frames.png. Video is C:/Awesome/wander-furniture-check-20270101-final/render/result.mp4.
 - No provider requests or new dependencies were used. Full saved-project browser acceptance and broader collision and outdoor interaction phases remain open.
+
+## 2027-01-01: World collision checks
+
+- Added continuous swept oriented-box checks for characters, vehicles and moving furniture against named world footprints and each other. Height separates overhead and resting objects, and authored contact and riders are exempted.
+- Shot planning and export report the colliding pair and time. Water is checked as a ground obstacle, with bridge height respected.
+- Collision volumes are conservative boxes, with moving poses sampled at 30 Hz and swept between samples. Arbitrary mesh geometry and automatic avoidance remain outside this phase.
+- Focused collision, navigation, door, furniture and interaction tests passed. Native HyperFrames exported a four-second, 96-frame H.264 video at C:/Awesome/wander-collision-check-20270101/render/result.mp4. No provider requests or dependencies were used.
