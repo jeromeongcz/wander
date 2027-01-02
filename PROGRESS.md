@@ -1,3 +1,8 @@
+## 2027-01-02: Autopilot video setup layout
+
+- The new-video language, character style and format controls are now equal-width cards with clear labels, short hints and focus treatment. The simple Autopilot form uses the full studio width and collapses responsively.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. Live visual inspection was not available in this environment.
+
 ## 2027-01-02: Simplified new-video Autopilot entry
 
 - New videos now open on a compact story form with language, 3D character style, aspect ratio, optional title, Save as draft and Create with Autopilot. Length, scene and shot counts default to AI choice.
