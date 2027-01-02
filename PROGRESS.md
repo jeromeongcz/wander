@@ -6347,3 +6347,4 @@ A real isolated project was composed, assigned a saved town, reopened from its d
 
 - The uncommitted world-movement diagnostics, room scale, smart actions and camera changes from the local world-movement branch were integrated into feature/wander-autopilot without changing main or the original working tree.
 - TypeScript and 23 focused world tests passed in the isolated combined checkout. No full video was rendered; saved-project preview/export parity, physical contact and audio acceptance remain unverified.
+- Startup correction: restored the missing closing JSX brace in Creative Studio, removed a duplicate continuity declaration in Autopilot export recheck, and removed a duplicate test import. A syntax scan of 56 other changed .mjs files found no further parser errors. The isolated checkout passed TypeScript before these remote parser corrections; a production build of the updated user worktree remains to be run after pull.
