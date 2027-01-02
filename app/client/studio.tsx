@@ -477,11 +477,11 @@ export function Studio() {
   const renderAutopilotStart=()=>(
     <section className="panel form autopilot-start" aria-label="Create with Autopilot">
       <div className="section-head"><span className="section-icon"><Sparkles size={18}/></span><div><h2>Tell Wander your story</h2><p>AI writes the screenplay, plans scenes and shots, directs the characters, prepares audio, and checks its work.</p></div></div>
+      <label><span>Title <small>(optional)</small></span><input maxLength={100} value={newProject.title} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name it from your story"/></label>
       <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={8} value={draft} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Tell us the story, the characters, the problem and the twist. A few sentences are enough."/></label>
       <div className="inline"><label>Language<select value={draftConfig[0].language} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Character style<select value={draftConfig[0].renderingStyle} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,renderingStyle:e.target.value as CreativeConfig['renderingStyle']}))}>{characterStyles.map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Video format<select value={newProject.format} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select></label></div>
-      <label>Title <small>(optional)</small><input maxLength={100} value={newProject.title} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name it from your story"/></label>
       <p className="muted">AI decides the length, number of scenes, shots, timing, cameras and reusable 3D settings. It stops before video rendering; you start the render when your laptop is ready.</p>
       <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with Autopilot</button>
       <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button>
