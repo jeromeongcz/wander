@@ -1,4 +1,5 @@
 import {solidVolumes,worldFloor,rideSize} from './walk.mjs';
+import {worldPersonScale} from './person-scale.mjs';
 import {furnitureIn,furnitureCenter} from './furniture.mjs';
 import {localPoint} from './room-layout.mjs';
 import {curve} from './footprints.mjs';
@@ -61,7 +62,7 @@ export function sceneCollisionWarnings(world,town,stage,layout,stand,nav={},inte
   for(const [id,parts] of Object.entries(furniture.segments??{}))segments[id]=[...(segments[id]??[]),...parts].sort((a,b)=>a.start-b.start);
   for(const actor of stage.actors??[]){
     if(riderIds.has(actor.id)||town.ride?.actor===actor.id)continue;
-    const scale=actor.scale??1,hasMove=actions.some(a=>a.subject===actor.id&&['walk','run','jump','fly','sit','stand'].includes(a.kind))||!!segments[actor.id]?.length;
+    const scale=worldPersonScale(actor),hasMove=actions.some(a=>a.subject===actor.id&&['walk','run','jump','fly','sit','stand'].includes(a.kind))||!!segments[actor.id]?.length;
     const at=t=>{
       const pose=actorPose({...actor,seed:1},actorScene,t,{}),depth=depthAt(layout,actor.id,t);
       const [sx,,sz]=stand(town,[pose.x*S,0,Z-depth],Z,actor.id);
@@ -72,7 +73,7 @@ export function sceneCollisionWarnings(world,town,stage,layout,stand,nav={},inte
       for(const p of segments[actor.id]??[]){if(t<p.start)break;last=alongRoute(p.points,clamp((t-p.start)/(p.end-p.start||1)));if(t<p.end)break;}
       if(last)point=last;
       const floor=worldFloor(world,...point),bottom=floor+Math.max(0,pose.altitude??0)*S;
-      const h=(2.15-(pose.sitting??0)*.45-(pose.lying??0)*1.3)*scale;
+      const h=(2.36-(pose.sitting??0)*.45-(pose.lying??0)*1.3)*scale;
       return boxAt(point,.36*scale,.36*scale,bottom,bottom+h,0);
     };
     tracks.push({id:actor.id,label:actor.id,kind:'actor',moving:hasMove,at});

@@ -3,8 +3,8 @@ import {copyText} from './copy-text.ts';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ListChecks, ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
+import { ListChecks, ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
+  Compass, Cpu, Globe, Image, Languages, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -22,13 +22,20 @@ import {filterProjects, isExported, noFilter, projectTabs, type ProjectTab,synop
 import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
+import { AutopilotSteps } from './autopilot-steps.tsx';
+import {WorkflowChoice,defaultWorkflow,type Workflow} from './autopilot-options.tsx';
+const AutopilotWorkspace=lazy(()=>import('./autopilot-workspace.tsx').then(m=>({default:m.AutopilotWorkspace})));
+import { Storyboard } from './storyboard.tsx';
+import {studioRoute,newVideoId} from '../shared/studio-navigation.ts';
 import { JobToasts } from './job-toast.tsx';
 import { PublishStep } from './publish-step.tsx';
 import { watermarkOf } from '../shared/publish.ts';
-import { configDefault } from '../shared/creative.ts';
+import { configDefault, languages, genres } from '../shared/creative.ts';
 import { currentWorld, defaultWorld } from '../shared/stick3d/looks.mjs';
 import { generationDefaults, migrateVisualConfig, renderingStyles } from '../shared/image-generation-v2.ts';
-import { characterStyles } from '../shared/rendering-styles.ts';
+import { characterStyles, renderingStyleByName, renderingStyles as supportedStyles } from '../shared/rendering-styles.ts';
+import { styleThumbnail } from './style-thumbnail.ts';
+import { SampleGrid } from './concept-samples.tsx';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { Settings, useSettings } from './settings.tsx';
 import { AudioAssets } from './audio-assets.tsx';
@@ -45,30 +52,28 @@ const ImportExport=lazy(()=>import('./import-export.tsx').then(module=>({default
 const SequenceProduction=lazy(()=>import('./sequence-production.tsx').then(module=>({default:module.SequenceProduction})));
 const ProjectCover=lazy(()=>import('./project-cover.tsx'));
 const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module.SeriesStudio})));
-const AudioProduction=lazy(()=>import('./audio-production.tsx').then(module=>({default:module.AudioProduction})));
 const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
 const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:module.StoryDiscovery})));
 const Worlds = lazy(()=>import('./worlds.tsx').then(m=>({default:m.Worlds})));
+const WorldPicker = lazy(()=>import('./worlds.tsx').then(m=>({default:m.WorldPicker})));
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Audio Production',AudioLines],['Socials',MessagesSquare],['Settings',Gear]] as const;
-const navShort:Record<string,string>={'Story Discovery':'Discover','Audio Production':'Audio'};
+const nav=[['Home',House],['Create',Sparkles],['Create Video',Film],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Socials',MessagesSquare],['Settings',Gear]] as const;
+const navShort:Record<string,string>={'Story Discovery':'Discover'};
 // Series is out of the navigation for now; its page is kept.
 type Page=typeof nav[number][0]|'Workspace'|'Series';
 type DialogType='jobs'|'notices'|'rename'|null;
-const unsavedId='new-video';
+const unsavedId=newVideoId;
 const newVideo:Project={id:unsavedId,title:'',title_custom:0,kind:kinds[0],format:'9:16',premise:'',step:0,updated:0};
 const date=(ms:number)=>new Date(ms).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const pageNames:readonly string[]=nav.map(n=>n[0]);
 const savedView=():{page?:string;setting?:string}=>{
   try{const v=JSON.parse(localStorage.getItem('wanderer.view')||'null');return v&&typeof v==='object'?v:{};}catch{return {};}
 };
-const projectFromHash=()=>location.hash.startsWith('#project=')?location.hash.slice(9):'';
-const isCreateVideoRoute=()=>location.hash==='#create-video';
 // Opening the page saves the form, also when nothing was filled in. An empty form from before 9:16 was the default takes the new one.
 const loadNewVideo=():Project=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');if(!saved||typeof saved!=='object')return newVideo;return {...newVideo,...saved,...(saved.portrait||saved.title||saved.premise?{}:{format:newVideo.format})};}catch{return newVideo;}};
-const newVideoConfigDefault:CreativeConfig={...configDefault,renderingStyle:characterStyles.at(-1)!,world3d:defaultWorld,town:'built-in-isidro',storyPlan:true,generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
+const newVideoConfigDefault:CreativeConfig={...configDefault,autoLength:true,renderingStyle:characterStyles.at(-1)!,world3d:defaultWorld,town:'built-in-isidro',storyPlan:true,generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
 // The same for the artwork style: an empty form from before Cinematic Cartoon was the default takes it, and a removed style is replaced.
 const loadNewVideoConfig=():CreativeConfig=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo.config')||'null'),form=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');const config=saved&&typeof saved==='object'?{...newVideoConfigDefault,...saved}:newVideoConfigDefault;return {...config,renderingStyle:form?.styled||form?.title||form?.premise?characterStyles.find(name=>name===migrateVisualConfig(config).renderingStyle)??newVideoConfigDefault.renderingStyle:newVideoConfigDefault.renderingStyle,world3d:currentWorld(config.world3d)||defaultWorld,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}};}catch{return newVideoConfigDefault;}}
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:'Something went wrong.';
@@ -241,8 +246,9 @@ export function Studio() {
   const draftConfig=useState(loadNewVideoConfig);
   const [connected,setConnected]=useState(false);
   const [fetching,setFetching]=useState(true);
-  const [page,setPage]=useState<Page>(()=>{const v=savedView().page;const id=projectFromHash();return id&&id!==unsavedId?'Workspace':id===unsavedId||isCreateVideoRoute()?'Workspace':v&&pageNames.includes(v)?v as Page:'Home';});
-  const [selected,setSelected]=useState(()=>{const id=projectFromHash();return id===unsavedId||isCreateVideoRoute()?unsavedId:id;});
+  const [page,setPage]=useState<Page>(()=>{const route=studioRoute(location.hash),v=savedView().page;
+    return route?.page??(v==='Create'?'Create':v==='Create Video'?'Workspace':v&&pageNames.includes(v)?v as Page:'Home');});
+  const [selected,setSelected]=useState(()=>studioRoute(location.hash)?.selected??unsavedId);
   const [notes,setNotes]=useState<{project:string;value:string}|null>(null);
   const [creativeRetry,setCreativeRetry]=useState<Job|null>(null);
   const [creativeRecovery,setCreativeRecovery]=useState<Job|null>(null);
@@ -265,6 +271,7 @@ export function Studio() {
   // Counted up by a project tile's Refresh button, which also draws its cover again.
   const [projectTab,setProjectTab]=useRemembered<ProjectTab>('projects.tab','all',oneOf(...projectTabs.map(([id])=>id))),[projectFilter,setProjectFilter]=useState(noFilter);
   const [coverTurn,setCoverTurn]=useState<Record<string,number>>({});
+  const [autopilotPromptId,setAutopilotPromptId]=useState('');
   // State carries the full creative plan of the open project only.
   const openId=useRef('');openId.current=selected===unsavedId?'':selected;
   const {look,setLook}=useSettings();
@@ -310,7 +317,7 @@ export function Studio() {
   },[]);
   useEffect(()=>{refresh.current();},[selected]);
   useEffect(()=>{
-    const changed=()=>{const id=projectFromHash();const creating=id===unsavedId||isCreateVideoRoute();setSelected(creating?unsavedId:id);setPage(id&&id!==unsavedId&&!creating?'Workspace':creating?'Workspace':'Home');};
+    const changed=()=>{const route=studioRoute(location.hash);setSelected(route?.selected??unsavedId);setPage(route?.page??'Home');};
     addEventListener('hashchange',changed);
     return()=>removeEventListener('hashchange',changed);
   },[]);
@@ -376,6 +383,13 @@ export function Studio() {
     history.replaceState(null,'','#project='+p.id);
     setSelected(p.id);setPage('Workspace');setDialog(null);setError('');setFeedback('');
   }
+  const canOpenCreate=(p:Project)=>{
+    const plan=state.creative[p.id];
+    return !!plan&&!plan.unreadable&&wantsSequences(plan.config.details?.fields);
+  };
+  function openProject(p:Project){if(canOpenCreate(p))openAutopilot(p);else open(p);}
+  function openAutopilot(p:Project){history.replaceState(null,'','#autopilot='+p.id);setSelected(p.id);setPage('Create');setDialog(null);setError('');setFeedback('');}
+  function createSimple(){if(pendingRef.current)return;history.replaceState(null,'',location.pathname+location.search+'#create');setSelected(unsavedId);setPage('Create');setDialog(null);setError('');setFeedback('');}
   async function action<T>(label:string,fn:()=>Promise<T>,after?:(value:T)=>void,success?:string) {
     if(pendingRef.current)return;
     pendingRef.current=true;setPending(label);setError('');setFeedback('');
@@ -408,13 +422,30 @@ export function Studio() {
     if(!online||pendingRef.current)return;
     void action('Saving project',async()=>{
       const {id}=await request<{id:string}>('/projects',{
-        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config:draftConfig[0]
+        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config:page==='Create'?{...draftConfig[0],autopilot:draftConfig[0].autopilot??{artChoice:'AI Decide',workflow:defaultWorkflow}}:draftConfig[0]
       });
-      history.replaceState(null,'','#project='+id);
-      setSelected(id);setPage('Workspace');setDialog(null);
+      history.replaceState(null,'',page==='Create'?'#autopilot='+id:'#project='+id);
+      setSelected(id);setPage(page==='Create'?'Create':'Workspace');setDialog(null);
       setNewProject(newVideo);draftConfig[1](newVideoConfigDefault);
       localStorage.removeItem('wanderer.newVideo');localStorage.removeItem('wanderer.newVideo.config');
     },undefined,'Project saved.');
+  };
+  const startAutopilot=()=>{
+    if(!online||pendingRef.current||!draft.trim()||!ai)return;
+    void action('Saving story for Autopilot',async()=>{
+      const chosen=draftConfig[0];
+      const config:CreativeConfig={...chosen,...(page==='Create'?{sceneCount:0,shotsPerScene:0,autopilot:chosen.autopilot??{artChoice:'AI Decide',workflow:defaultWorkflow}}:{}),
+        quality:'Cinematic',mode:'Guided',details:{...chosen.details,fields:chosen.details?.fields??{},research:'automatic'},
+        generation:{...migrateVisualConfig(chosen).generation,productionMode:'guided'}};
+      const {id}=await request<{id:string}>('/projects',{
+        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config
+      });
+      history.replaceState(null,'','#autopilot='+id);
+      setSelected(id);setPage('Create');
+      setNewProject(newVideo);draftConfig[1](newVideoConfigDefault);
+      localStorage.removeItem('wanderer.newVideo');localStorage.removeItem('wanderer.newVideo.config');
+      setAutopilotPromptId(id);
+    });
   };
   const generateNewProject=(config:CreativeConfig)=>{
     if(!online||pendingRef.current)return;
@@ -454,11 +485,37 @@ export function Studio() {
                 {projectJobs.length?jobRows(projectJobs.slice(0,3)):<p className="muted">No jobs yet. Imported previews will appear here.</p>}
               </section>
   </>:null;
-  // Creative Studio is the sole editable creative planning workspace.
+
+  const createWorkflow:Workflow=draftConfig[0].autopilot?.workflow??defaultWorkflow;
+  const artChoice=draftConfig[0].autopilot?.artChoice??'AI Decide';
+  const renderAutopilotStart=()=>(
+    <section className="panel form autopilot-start" aria-label="Create with AI">
+      <div className="section-head"><span className="section-icon"><Sparkles size={18}/></span><div><h2>Tell Wander your story</h2><p>Enter an idea and let Wander prepare the production.</p></div></div>
+      <label>Title <small>(optional)</small><input maxLength={100} value={newProject.title} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name your story"/></label>
+      <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={7} value={draft} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Describe the characters, their problems, and any details you want to keep."/></label>
+      <div className="autopilot-setup">
+        <label>Genre<select value={draftConfig[0].genre[0]??'AI decides'} onChange={e=>draftConfig[1](p=>({...p,genre:[e.target.value]}))}>{genres.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Language<select value={draftConfig[0].language} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Duration<select value={draftConfig[0].autoLength?'auto':String(draftConfig[0].duration)} onChange={e=>draftConfig[1](p=>({...p,autoLength:e.target.value==='auto',duration:e.target.value==='auto'?30:Number(e.target.value),sceneCount:0}))}>
+          <option value="auto">AI Decide</option>{[15,30,60,120,180,300,480,600].map(n=><option key={n} value={n}>{n<60?n+' seconds':n/60+' minutes'}</option>)}</select></label>
+        <label>Art style<select value={artChoice} onChange={e=>{const choice=e.target.value;draftConfig[1](p=>({...p,...(choice==='AI Decide'?{}:{renderingStyle:choice as CreativeConfig['renderingStyle']}),autopilot:{artChoice:choice as NonNullable<CreativeConfig['autopilot']>['artChoice'],artResolved:choice!=='AI Decide',workflow:p.autopilot?.workflow??defaultWorkflow}}));}}>
+          <option>AI Decide</option>{supportedStyles.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Video format<select value={newProject.format} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select></label>
+      </div>
+      <details><summary>Production mode</summary><WorkflowChoice value={createWorkflow} onChange={v=>draftConfig[1](p=>({...p,autopilot:{artChoice:p.autopilot?.artChoice??'AI Decide',artResolved:p.autopilot?.artResolved,workflow:v}}))}/></details>
+      <p className="muted">Autopilot plans and checks the production continuously. Start the native video render when your computer is ready.</p>
+      <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with AI</button>
+        <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button></div>
+      {!ai&&<p role="status">Choose an AI provider in <button type="button" className="text-button" onClick={()=>{goto('Settings');setSetting('ai');}}>Settings</button> to start.</p>}
+      {pending&&<Progress label={pending}/>}
+    </section>
+  );
+
   const renderPlanner=()=>project?(
             <CreativePlanner key={project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
               limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
-              newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
+              newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan,autopilot:startAutopilot}:undefined}
+              onAutopilot={!isNew?()=>{openAutopilot(project);setAutopilotPromptId(project.id);}:undefined}
               online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
               work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
               titleField={isNew?<div className="project-title-field"><label><span>Project title <small>(optional)</small></span>
@@ -512,8 +569,8 @@ export function Studio() {
     <aside className="sidebar" aria-label="Main navigation">
       <nav aria-label="Main navigation">{nav.map(([label,Icon])=><button key={label} aria-label={label} title={label} aria-current={page===label||(label==='Create Video'&&page==='Workspace')?'page':undefined}
         className={page===label||(label==='Create Video'&&page==='Workspace')?'selected':''}
-        disabled={label==='Create Video'&&!!pending}
-        onClick={()=>{if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{navShort[label]?<><i className="nav-long">{label}</i><i className="nav-short">{navShort[label]}</i></>:label}</span></button>)}</nav>
+        disabled={(label==='Create Video'||label==='Create')&&!!pending}
+        onClick={()=>{if(label==='Create'){if(page!=='Create')createSimple();}else if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{navShort[label]?<><i className="nav-long">{label}</i><i className="nav-short">{navShort[label]}</i></>:label}</span></button>)}</nav>
       <div className="sidebar-art" aria-hidden="true"><div/><div/><div/></div>
     </aside>
     <main>
@@ -539,12 +596,17 @@ export function Studio() {
           const thumbnail=state.publish[p.id]?.thumbnail;
           const plan=state.creative[p.id],synopsis=synopsisOf(p.premise,plan?.draft??plan?.synopsis);
           return <article className="project-tile" key={p.id} hidden={!shownProjects.has(p)}>
-            <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
-            <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
+            <button type="button" className="project-tile-art project-cover-open" aria-label={"Open "+p.title+" in default workspace"} onClick={()=>openProject(p)}><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></button>
+            <button type="button" className="project-tile-body project-body-open" onClick={()=>openProject(p)}><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
-            </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
+            </button><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>openProject(p)}><ArrowRight size={18}/></button>
+            <div className="project-open-options" role="group" aria-label={'Open '+p.title+' in a workspace'}>
+              <button type="button" className={canOpenCreate(p)?'primary':''} disabled={!canOpenCreate(p)} onClick={()=>openAutopilot(p)}>Open in Create</button>
+              <button type="button" onClick={()=>open(p)}>Open in Create Video</button>
+              {!canOpenCreate(p)&&<small>This project is available in Create Video.</small>}
+            </div>
             {!!synopsis.length&&<details className="project-tile-synopsis"><summary aria-label={'Synopsis of '+p.title}>Synopsis</summary>{synopsis.map(text=><p key={text}>{text}</p>)}</details>}
-            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))}/>
+            <CreateWithAi projectId={p.id} title={p.title} autoPrompt={autopilotPromptId===p.id} onAutoPromptDone={()=>setAutopilotPromptId('')} planVersion={state.creative[p.id]?.version} exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.sequenceStale} exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.result} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))} onReview={()=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewScene={(sceneId,change)=>{try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,change:change.trim()}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening scene plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewShot={(sceneId,shotId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve the acting, camera and continuity in this shot while preserving approved speech.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening shot plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewNarration={(sceneId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration in this scene while preserving its facts, clues and reveal.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('script'));}catch{/* The planner opens on its saved section. */}open(p);void action('Opening narration',()=>request('/projects/'+p.id,{step:0}));}}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div></ProjectFilters>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
@@ -555,8 +617,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
         <button type="button" role="tab" aria-selected={assetTab==='worlds'} onClick={()=>setAssetTab('worlds')}>Worlds</button>
-      </div>{assetTab==='worlds'?<Suspense fallback={panelLoading}><Worlds/></Suspense>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs} projects={state.projects}/></Suspense>}
+      </div>{assetTab==='worlds'?<Suspense fallback={panelLoading}><Worlds/></Suspense>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
       {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/></Suspense>}
@@ -565,10 +626,25 @@ export function Studio() {
         {setting==='transfer'?<Suspense fallback={panelLoading}><ImportExport online={online}/></Suspense>:setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='production'?<ProductionSettings jobs={state.jobs} tab={productionSettingTab} setTab={setProductionSettingTab} onChange={()=>refresh.current()}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
+      {page==='Create'&&isNew&&<section className="work creative-studio autopilot-layout">
+        <div className="studio-col"><h1>Create</h1><AutopilotSteps active="Story"/>{renderAutopilotStart()}</div>
+      </section>}
+      {page==='Create'&&!isNew&&!project&&online&&!pending&&<section className="panel form"><h1>Opening Autopilot</h1><button onClick={()=>goto('Projects')}>All projects</button></section>}
+      {page==='Create'&&project&&!isNew&&(legacyArchived||planUnreadable)&&<section className="panel form">
+        <h2>Project needs attention</h2><p>Open this project in Create Video to review its saved workspace status.</p>
+        <button type="button" onClick={()=>open(project)}>Open in Create Video</button>
+      </section>}
+      {page==='Create'&&project&&!isNew&&!legacyArchived&&!planUnreadable&&creativeDoc&&!creativeDoc.summary&&<Suspense fallback={panelLoading}>
+        <AutopilotWorkspace key={project.id} project={project} doc={creativeDoc} state={state}
+          run={state.autopilot?.find(r=>r.projectId===project.id)} autoStart={autopilotPromptId===project.id}
+          onStarted={()=>setAutopilotPromptId('')} refresh={()=>refresh.current()}
+          onAdvanced={()=>{open(project);void action('Opening Creative Studio',()=>request('/projects/'+project.id,{step:0}));}}/>
+      </Suspense>}
       {page==='Workspace'&&project&&<section className="work">
         <div className="project-title">
           <button className="icon" title="All projects" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>
           <div className="project-info">{isNew?<h1>New video</h1>:<button className="title-button" title="Rename project" onClick={()=>setDialog('rename')}><h1>{project.title}</h1></button>}<small>{project.format}</small></div>
+          {!isNew&&!legacyArchived&&<button type="button" onClick={()=>openAutopilot(project)}>Autopilot view</button>}
           <span className={'saved'+(dirty?' unsaved':'')}>{!dirty&&!isNew&&<Check size={14}/>} {pending?'Saving…':isNew?'Unsaved video':dirty?'Unsaved notes':'Saved locally'}</span>
         </div>
         <nav className="stepper" aria-label="Production steps">{steps.map((name,i)=><button key={name} aria-current={i===project.step?'step':undefined} data-done={stepDone[i]||undefined}
@@ -589,6 +665,7 @@ export function Studio() {
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
         {project.step===0&&workspaceReady&&<div className="creative-studio">
           <div className="studio-col">
+          {!isNew&&creativeDoc?.draft&&<Storyboard draft={creativeDoc.draft}/>}
           <Suspense fallback={panelLoading}>{renderPlanner()}</Suspense>
           </div>
         </div>}

@@ -10,6 +10,8 @@ import {homeViews} from './ready-places.mjs';
 import {cleanMatch} from './views.mjs';
 import {ofPlace,thingActions} from './seating.mjs';
 import {handKinds,workKinds} from './hands.mjs';
+import {smartKinds,smartKind} from '../worlds/smart-objects.mjs';
+import {worldCameraKinds} from '../worlds/camera-kinds.mjs';
 export {handKinds,workKinds};
 
 export const environments=['village','room','forest','school','stage'];
@@ -21,10 +23,10 @@ function followed({with:whom,...a},actors,actions,cast,fail){
   const goes=actions.findLast(q=>q.subject===whom&&(q.kind==='walk'||q.kind==='run')&&Number.isFinite(q.targetX))?.targetX??them.x;
   return {...a,kind:'walk',targetX:goes+(me.x<=goes?-1.4:1.4)};
 }
-export const actionKinds=['idle','walk','run','follow','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','moveFurniture','look','kneel',...handKinds,'drive','sail','path','custom'];
+export const actionKinds=['idle','walk','run','follow','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','moveFurniture','look','kneel',...handKinds,...smartKinds,'drive','sail','path','custom'];
 const choices={environment:environments,camera:['static','track','pan','zoom','push','reveal'],shot:['wide','medium','close','shoulder'],time:dayTimes,life:['still','gentle','lively'],transition:transitionKinds};
-export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,moveFurniture:1.2,write:1};
-const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],moveFurniture:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
+export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,moveFurniture:1.2,write:1,washDishes:2,knock:.5,waitDoor:.3,openDoor:.8,peek:.6,wipeSurface:1,sweepFloor:1};
+const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],moveFurniture:['human'],...Object.fromEntries([...handKinds,...smartKinds].map(k=>[k,['human']]))};
 const objectKinds=['drive','sail','path','fly'];
 
 /** 3D world limits. Depth is in world units: 0 is the street line, larger is farther from the camera. Ignored when the 3D world is Off. */
@@ -43,7 +45,7 @@ export const stageSchema=object({
   memory:optional(string),
   environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),refocus:optional(object({to:string,start:number})),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
-  actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
+  actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number),worldStart:optional(string)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
     worldTarget:optional(string),targetAnchor:optional(string),distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
@@ -52,6 +54,7 @@ export const stageSchema=object({
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
   view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)})),
+  worldCamera:optional(object({kind:choice(worldCameraKinds),target:optional(string)})),
   inserts:optional(array(object({preset:choice(['document','phone','sign','card','notebook','calendar']),presentation:choice(['overlay','fullFrame']),purpose:string,beat:optional(string),start:number,duration:number,
     title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments','call'])),app:optional(choice(chatApps)),mark:optional(number),month:optional(number),year:optional(number),circles:optional(array(number)),style:optional(choice(['plain','banner','celebration'])),model:optional(string),device:optional(string),
     lines:optional(array(string)),rows:optional(array(object({label:string,value:string}))),messages:optional(array(object({from:choice(['me','them']),text:string,note:optional(string)}))),comments:optional(array(object({author:string,text:string})))})))
@@ -95,10 +98,20 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     if(!characterIds.includes(a.id))fail(`unknown character "${a.id}".`);
     if(!(a.x>=-5&&a.x<=5))fail(`${a.id} must stand between -5 and 5.`);
     if(a.depth!==undefined){depth(a.depth,a.id);behindCamera(a.depth,a.id);}
-    return {id:a.id,x:a.x,...(a.depth!==undefined?{depth:a.depth}:{}),face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{}),...(a.fixed===true?{fixed:true}:{})};
+    if(a.worldStart!==undefined&&!/^[\w:/%.-]{1,160}$/.test(a.worldStart))fail('Invalid world standing spot.');
+    return {id:a.id,x:a.x,...(a.worldStart?{worldStart:a.worldStart}:{}),...(a.depth!==undefined?{depth:a.depth}:{}),face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{}),...(a.fixed===true?{fixed:true}:{})};
   });
   if(new Set(out.actors.map(a=>a.id)).size!==out.actors.length)fail('a character appears twice.');
   const cast=new Set(out.actors.map(a=>a.id)),type=id=>characterTypes[id]??'human',fits=(kind,body)=>body==='any'||!allowed[kind]||allowed[kind].includes(body);
+  if(stage.worldCamera!==undefined){
+    const {kind,target}=stage.worldCamera;
+    if(!worldCameraKinds.includes(kind))fail('Unknown world camera direction.');
+    const door=typeof target==='string'&&/^[\w.-]+\/door\/(kitchen|living)$/.test(target);
+    if(kind==='doorPeek'&&!door)fail('World camera door peek needs a house door.');
+    if(kind==='pov'&&(!target||(!door&&!cast.has(target))||target===(out.focus??out.actors[0]?.id)))
+      fail('World camera point of view needs another character or a house door.');
+    out.worldCamera={kind,...(['pov','doorPeek'].includes(kind)&&target?{target}:{})};
+  }
   // Where the focus goes to somebody else during the shot. One that goes nowhere is dropped, not worth losing the scene over.
   if(cast.size>1&&cast.has(stage.refocus?.to)&&stage.refocus.to!==out.focus&&Number.isFinite(stage.refocus.start))out.refocus={to:stage.refocus.to,start:within(stage.refocus.start,0,Math.max(0,seconds-.3),0)};
   out.objects=list(stage.objects).map(o=>{
@@ -145,7 +158,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     else if(workKinds.includes(a.kind)){if(!actionProp(a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
     else if(handKinds.includes(a.kind)&&!actionProp(a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
     if(a.kind==='moveFurniture'&&(!a.worldTarget||!a.targetAnchor))fail('moveFurniture needs a furniture ID and floor destination.');
-    if(a.worldTarget!==undefined&&(!['walk','run','sit','stand','moveFurniture'].includes(a.kind)||!/^[\w:/%.-]{1,160}$/.test(a.worldTarget)))fail('Invalid world movement target.');
+    if(smartKind(a.kind)&&!a.worldTarget)fail(a.kind+' needs a world object target.');
+    if(a.worldTarget!==undefined&&(!['walk','run','sit','stand','moveFurniture',...smartKinds].includes(a.kind)||!/^[\w:/%.-]{1,160}$/.test(a.worldTarget)))fail('Invalid world movement target.');
     if(a.targetAnchor!==undefined&&(!['putdown','moveFurniture'].includes(a.kind)||!/^[\w:/.-]{1,160}$/.test(a.targetAnchor)))fail('Invalid placement destination.');
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}

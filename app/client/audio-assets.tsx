@@ -10,7 +10,7 @@ import type {Job} from '../shared/model.ts';
 const categories=[['profiles','Voice profiles'],['clones','Cloned voices'],['recordings','Recordings & audio'],['samples','Reference samples'],['generated','Generated audio']] as const;
 type Category=typeof categories[number][0];
 /** Shared audio records and their existing review/dependency rules, accessible from Assets. */
-export function AudioAssets({jobs,onChange,onSetup,onNarrate}:{jobs:Job[];onChange:()=>void;onSetup:()=>void;onNarrate:(versionId:string)=>void}){
+export function AudioAssets({jobs,onChange,onSetup,onNarrate}:{jobs:Job[];onChange:()=>void;onSetup:()=>void;onNarrate?:(versionId:string)=>void}){
   const [category,setCategory]=useState<Category>('profiles'),[files,setFiles]=useState(0),[details,setDetails]=useState<string|null>(null),[error,setError]=useState('');
   const [adding,setAdding]=useState<File|null>(null),[sending,setSending]=useState(false),input=useRef<HTMLInputElement>(null);
   const refresh=useCallback(()=>{onChange();void request<{globalAssets:number}>('/audio-production').then(data=>{setFiles(data.globalAssets);setError('');}).catch(e=>setError(e instanceof Error?e.message:'Audio assets could not be loaded.'));},[onChange]);

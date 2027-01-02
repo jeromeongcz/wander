@@ -3838,3 +3838,57 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .character-studio-project{border-top:1px solid var(--border);padding-top:10px}
 @media(max-width:1050px){.character-studio{grid-template-columns:minmax(145px,180px) minmax(0,1fr) minmax(175px,220px);gap:8px}.character-studio-library,.character-studio-appearance{padding:8px}.character-studio-groups{grid-template-columns:1fr}}
 @media(max-width:760px){.character-studio{grid-template-columns:minmax(0,1fr)}.character-studio-center{grid-row:1}.character-studio-stage{min-height:240px}.character-platform{width:min(100%,52vh)}.character-studio-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.character-studio-list{display:flex;max-height:none;overflow-x:auto}.character-studio-card{flex:none;max-width:170px}.character-studio-hair>div{grid-template-columns:repeat(4,minmax(0,1fr));max-height:300px}}
+
+/* New video: compact Autopilot setup cards. */
+.creative-studio.autopilot-layout{grid-template-columns:minmax(0,1fr)}
+.autopilot-start{width:min(100%,960px);margin-inline:auto;gap:18px}
+.autopilot-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.form .autopilot-option{min-width:0;display:grid;grid-template-rows:auto auto 1fr;align-content:start;gap:10px;padding:16px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(145deg,var(--surface-top),var(--surface));box-shadow:0 7px 18px var(--shadow);font-weight:600;transition:border-color .15s ease,box-shadow .15s ease}
+.form .autopilot-option:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 7px 18px var(--shadow)}
+.autopilot-option-heading{display:inline-flex;align-items:center;gap:9px;color:var(--fg)}
+.autopilot-option-heading svg{color:var(--accent);flex:none}
+.form .autopilot-option select{width:100%;min-width:0;min-height:44px;border-radius:9px;background:var(--bg);font-weight:600}
+.form .autopilot-option small{color:var(--muted);font-size:12px;font-weight:400;line-height:1.35}
+
+/* Autopilot preview choices use the same pictures and world picker as the detailed planner. */
+.autopilot-visuals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.autopilot-choice{min-width:0;display:grid;align-content:start;gap:12px;padding:16px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(145deg,var(--surface-top),var(--surface))}
+.autopilot-choice header{display:flex;align-items:flex-start;gap:10px}
+.autopilot-choice header>svg{flex:none;color:var(--accent);margin-top:2px}
+.autopilot-choice header>div{display:grid;gap:2px}
+.autopilot-choice header strong{font-size:14px}
+.autopilot-choice header small,.autopilot-choice-note{font-size:12px;color:var(--muted);font-weight:400;line-height:1.4}
+.autopilot-choice .sample-grid,.autopilot-choice .world-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),180px));gap:9px}
+.autopilot-choice .sample-tile{min-width:0;width:100%;border-radius:10px}
+.autopilot-choice .sample-cover{aspect-ratio:16/9}
+.autopilot-choice .sample-name{font-size:11px;padding:6px 8px}
+.autopilot-choice .world-pick{grid-template-rows:auto auto;align-content:start}
+.autopilot-choice .world-pick .sample-name{font-size:11px}
+.autopilot-choice .world-pick>.subtle{min-height:30px;padding:4px 7px;font-size:11px}
+.autopilot-choice .world-pick>button.world-redraw{width:25px;height:25px}
+
+
+/* Keep Autopilot's visual choices readable on phones. */
+@media(max-width:620px){
+  .autopilot-start{padding:12px;gap:12px}
+  .autopilot-setup,.autopilot-visuals{grid-template-columns:minmax(0,1fr);gap:10px}
+  .autopilot-choice{padding:10px;gap:9px}
+  .autopilot-choice .sample-grid,.autopilot-choice .world-picks{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:8px
+  }
+  .autopilot-choice .sample-name,.autopilot-choice .world-pick .sample-name{
+    font-size:12px;line-height:1.25;overflow-wrap:anywhere;min-height:2.5em
+  }
+  .autopilot-choice .world-pick{min-width:0}
+  .autopilot-choice .world-pick>.subtle{min-height:44px;font-size:12px}
+  .autopilot-choice .world-pick>button.world-redraw{width:34px;height:34px}
+  .autopilot-choice .sample-cover{width:100%;height:auto}
+  .autopilot-choice .sample-tile{min-height:44px}
+}
+
+.project-tile-art.project-cover-open{border:0;border-radius:0;justify-content:flex-start;text-align:left}
+.project-open-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 14px}
+.project-open-options button{flex:1 1 auto;font-size:13px}
+.project-open-options small{flex-basis:100%;color:var(--muted)}
+
+.project-tile-body.project-body-open{border:0;border-radius:0;background:transparent;text-align:left;justify-content:initial}

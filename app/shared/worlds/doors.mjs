@@ -39,8 +39,11 @@ export function doorOpenings(world,town,stage,layout,nav,interactions){
     for(const p of parts)(tracks[id]??=[]).push(...timedPath(p.points,p.start,p.end));
   const result={};
   for(const door of worldDoors(world)){
+    const explicit=(interactions?.smart?.events??[]).filter(e=>e.target.door===door.id&&e.action.kind==='openDoor');
+    const [house,room]=door.id.split('/door/');
+    const requested=(stage.actions??[]).some(a=>a.kind==='openDoor'&&a.worldTarget?.startsWith(house+'/'+room+'/smart/door-'));
     const intervals=[];
-    for(const parts of Object.values(tracks)){
+    if(!explicit.length&&!requested)for(const parts of Object.values(tracks)){
       parts.sort((a,b)=>a.start-b.start);
       let prev=null;
       for(const p of parts){
@@ -50,10 +53,15 @@ export function doorOpenings(world,town,stage,layout,nav,interactions){
           if(held)intervals.push([prev.end,p.start]);
         }
         const hit=doorInterval(p.from,p.to,door.at);
-        if(hit)intervals.push(hit.map(k=>p.start+(p.end-p.start)*k));
+        if(hit&&!explicit.length&&!requested)intervals.push(hit.map(k=>p.start+(p.end-p.start)*k));
         prev=p;
       }
       if(prev&&doorInterval(prev.to,prev.to,door.at))intervals.push([prev.end,Infinity]);
+    }
+    for(const {action:a} of explicit){
+      const end=a.start+a.duration;
+      const crossing=Object.values(tracks).flat().filter(p=>p.end>=end&&doorInterval(p.from,p.to,door.at));
+      intervals.push([a.start+.15,Math.max(end,...crossing.map(p=>p.end))]);
     }
     if(intervals.length)result[door.id]=intervals;
   }

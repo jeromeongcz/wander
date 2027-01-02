@@ -5,7 +5,7 @@ const base={id:'plain',color:c=>c};
 export const defaultTreatment=Object.freeze(base);
 export function artTreatment(style,region='environment'){return paintedStyles.includes(style)&&region==='environment'?(isFine(style)?cinematic:storytime):defaultTreatment}
 /** The styles whose rooms are painted: a table in front, a drifting camera and lamp light. They differ in how people are drawn. */
-export const paintedStyles=['Storytime Stickman','Cinematic Cartoon','Storybook Cartoon 3D','Cinematic Cartoon 3D'];
+export const paintedStyles=['Bold Line Cartoon Stickman','Storytime Stickman','Cinematic Cartoon','Storybook Cartoon 3D','Cinematic Cartoon 3D'];
 /** Styles with full-bodied people, whose places are drawn as solid, lit material. */
 export const isFine=style=>style==='Cinematic Cartoon'||isBook(style);
 /** The styles whose people are those of the storybook rig: the same drawings, measures and movements in another light. */

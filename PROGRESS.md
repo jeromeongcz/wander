@@ -1,3 +1,172 @@
+## 2027-01-02: Sculta story object references
+
+- Added local Sculta generation for phones, cups, chairs, tables, shoe boxes and books. Storyboard → Visual identity → Story object references → Sculta model opens the editor.
+- Autopilot creates and links supported objects before shot planning when no reference is already linked. Unsupported objects retain the existing workflow.
+- Models include a downloadable GLB, five reference views, geometry checks and revision history. Approved reference images use the existing storyboard conditioning workflow. GLB meshes are available for inspection and download and are not rendered directly in exported shots.
+- Registered model records and files for project backups. TypeScript, the production build, focused Sculta and transfer tests, and a mobile Chromium generation and approval test passed. Live provider conditioning and a full video export were not verified.
+
+## 2027-01-02: Clearer Autopilot navigation and timing
+
+- Projects offers Open in Create and Open in Create Video. Compatible project cards open in Create by default; older projects remain available in Create Video.
+- Storyboard now separates scene overviews and expandable shots, with camera, action, continuity and shot-scoped Director Chat controls.
+- Audio has visible sections for narration and voices, speech timing, music and effects, and captions. Its scene and shot scope is independent of Create Video.
+- Made the speech planning instruction explicitly prohibit overlapping narration and dialogue.
+- TypeScript, the production build, 61 focused tests and mobile navigation and identity browser tests passed. Live AI generation and native rendering were not exercised.
+
+## 2027-01-02: Storyboard visual identity and object references
+
+- Added a Visual identity section to Autopilot Storyboard with story objects, characters, locations and project art direction.
+- Added scoped object creation, visual specification editing and approved image selection from the asset library. Linked images appear on the reference cards.
+- New objects are saved as specifications. Drawing generation and shot placement remain separate production tasks.
+- TypeScript, the production build, focused server tests and a mobile Chromium test passed, including image selection and persistence. Live AI generation and native rendering were not exercised.
+
+## 2027-01-02: Show Autopilot steps before creating a project
+
+- The initial Create screen now shows Story, Script, Storyboard, Audio, Video and Export above the story form. Story is active and the remaining steps are pending.
+- The mobile layout uses two rows so all six steps are visible. Saved projects retain editable step navigation with production status labels as Autopilot runs.
+- TypeScript, the production build, two status tests and a Chromium smoke test at 1280, 390 and 320 pixels passed. The browser test also saved a draft and opened Script. No live AI or video rendering was used.
+
+## 2027-01-02: Integrated Autopilot production review
+
+- Video and Export now show a shared review of saved plan blockers, creative suggestions and unverified checks. It includes first-viewer concerns, prop continuity, shot and audio checks, and available measurements from the latest full export.
+- Review findings link to the relevant workspace. A shot finding or feedback marked in a saved full video opens Director Chat scoped to that shot. The user reviews the proposal before applying it and starts any subsequent render.
+- The Video workspace can review a saved full export using its original timing map. Earlier exports are labeled as stale and cannot directly submit changes to the current shot.
+- TypeScript, the production build, 40 focused server tests and a Chromium review smoke test at desktop and phone widths passed. The browser test used an offline fixture. No live AI provider, native video render or audible acceptance was exercised in this slice.
+
+## 2027-01-02: Six-step Autopilot workspace
+
+- Added Story, Script, Storyboard, Audio, Video and Export views over the shared project data.
+- Added contextual Director Chat, character cards, scoped change review, export settings and optional Guided checkpoints. Native rendering remains user-started.
+- TypeScript, the production build and 54 targeted tests passed. Live provider calls, native rendering and phone interaction remain unverified.
+
+## 2027-01-02: Mobile Autopilot layout and preview worlds
+
+- Display visual choices in two responsive columns on phones, with more space for labels and touch controls.
+- Serve read-only built-in worlds and designs in the static preview so the world picker loads without a simulated-action error.
+- TypeScript, the preview build, and targeted navigation and preview-world tests passed.
+
+## 2027-01-02: Separate Create and Create Video
+
+- Added Create as the simplified Autopilot entry point, including saved storyboard review and links to Creative Studio.
+- Restored the full Creative Studio and production stepper under Create Video. Saved project links retain the selected workspace.
+- Navigation tests, TypeScript, and the static preview build passed. Live AI generation was not exercised.
+
+## 2027-01-02: Simplified Autopilot storyboard
+
+- Made Autopilot the default view for saved video projects, with Creative Studio available through an explicit advanced-tools button.
+- Added a storyboard to Create Video and the Autopilot workspace. Saved scenes and shots appear as planning progresses. The static preview includes a labeled sample.
+- TypeScript, the production build, and the storyboard rendering test passed. Live AI generation was not exercised.
+
+## 2027-01-02: Smart object furniture fixes
+
+- Fixed saved furniture positions being read as arrays and included furniture moves in the smart-action plan cache key.
+- Added regression tests for rotated houses and moving furniture. All 27 targeted tests and TypeScript checks passed.
+
+## 2027-01-02: Compact visual choices in Autopilot
+
+- Added the existing two character style previews and reusable 3D world picker to the new-video Autopilot form. Style and world selections are saved in the same creative config as the detailed planner; the character style dropdown was replaced by thumbnails.
+- Autopilot-specific CSS caps preview tiles at 180px wide and keeps the two choice sections responsive. Existing planner previews are unchanged.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. No live visual or provider acceptance was run from this environment.
+
+## 2027-01-02: Standalone Audio Production hidden
+
+- Removed Audio Production from the sidebar and page routing for now. An older saved navigation choice returns to Home; the Assets voice library no longer links to the hidden page.
+- Autopilot audio preparation, project audio, voice assets and existing files remain available. No audio data was removed.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. This navigation change was not visually exercised in the user's checkout.
+
+## 2027-01-02: Autopilot video setup layout
+
+- The new-video language, character style and format controls are now equal-width cards with clear labels, short hints and focus treatment. The simple Autopilot form uses the full studio width and collapses responsively.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. Live visual inspection was not available in this environment.
+
+## 2027-01-02: Simplified new-video Autopilot entry
+
+- New videos now open on a compact story form with language, 3D character style, aspect ratio, optional title, Save as draft and Create with Autopilot. Length, scene and shot counts default to AI choice.
+- Creating with Autopilot saves the brief, opens its project card and immediately presents the provider, budget and stop-before-render confirmation. No AI request or video render starts before the user's confirmation. Video rendering remains user-started.
+- The detailed planner remains available through Advanced controls. Its footer also has Create All with AI / Autopilot. The quality, workflow mode, research mode and visual production mode switches are removed from the visible editor; the new flow uses cinematic, guided and automatic research defaults. Research sources are hidden for new videos, while older projects retain their source review.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. Autopilot repair tests: 30 passed, 1 could not connect to a loopback server because this sandbox denied 127.0.0.1 access. No live provider run or visual browser acceptance was performed here.
+
+## 2027-01-02: Earlier export label after edits
+
+- The Autopilot project card now uses the existing native export staleness result. When the saved video no longer matches the current production version, it labels Watch earlier video and offers Render updated video after preflight. The prior file remains watchable for comparison.
+- TypeScript passed. This is a UI connection to the existing export version check; it has not been exercised in a live browser or native re-render in this sandbox.
+
+## 2027-01-02: Ready summary rechecks current blockers
+
+- The prepared-film summary now derives current blocking shot and audio findings from the saved production sheet plus prop continuity. If a recording is later missing or a shot loses approval, the primary action changes to Continue preparation instead of presenting the film as ready to render.
+- Focused recovery tests and TypeScript passed. The summary is deterministic plan preflight, not a substitute for listening to rendered audio or inspecting physical acting in a video.
+
+## 2027-01-02: Environment revision impact
+
+- The visual identity impact preview now resolves the saved environment ID for each scene and counts its shots. Refining a location no longer reports zero affected shots merely because it is neither a character nor a prop.
+- Seven focused continuity tests and TypeScript passed. This reports impact before AI dispatch; saved media invalidation continues to rely on existing shot and composition fingerprints and has not been verified with a live location refinement.
+
+## 2027-01-02: Explicit scene knowledge record
+
+- New story outlines ask which named character learns which fact in each scene and from what event or line. The derived ledger resolves names to saved character identity IDs after the script exists and accumulates only explicit learned facts.
+- The same review shows viewer questions, clues already seen, revealed answers, and first-viewer suspicions at each scene. A character knowing a secret does not mark it revealed to the viewer. Unknown character names and fact entries without a source are reported by story-plan validation. Older outlines without knowledge entries remain readable.
+- Three focused story-plan tests and TypeScript passed locally. The older pacing assertion was aligned with the current narration direction; the browser-backed story generation fixture still cannot connect to its local test server (127.0.0.1 EACCES). No live provider response, artistic judgment, or rendered film was used to verify whether the AI wrote accurate knowledge entries.
+
+## 2027-01-02: Cross-scene continuity and prepared film review
+
+- The derived continuity record now follows explicit prop instance IDs across scene boundaries. Reusing an ID for a different model blocks a full native export. Holder changes without a shown transfer are surfaced as review notes in Creative Studio.
+- When a saved shot changes the model or holder of an explicit prop instance, later scene planning receipts that reuse it become stale; unrelated scene plans retain their receipts and approvals. The creative approval reopens when dependent scenes need planning, and both Autopilot export-only and normal full native export refuse stale scene plans. This is selective scene-level invalidation, not complete dependency tracking for every story fact, voice, asset, or render.
+- Ready to Render now shows saved scene and shot counts, duration, current output settings, a compact storyboard of shot purpose, camera, actions and speech cues, and deterministic audio plan findings. A selected scene can carry a written change request into Creative Studio's scoped AI refinement form. Each shot can carry a written fix request to the existing targeted shot repair route, and a scene can request a targeted rewrite of its saved narration. Both open the provider confirmation before dispatch. Approved plans show a waiting message until unlocked; no AI request is sent on navigation. The Ready summary refreshes when the creative plan version changes and stays available after export for review. A changed plan that lost approval or has stale scenes offers Continue preparation; completed runs can ask the AI to recheck and fix with a new confirmation. The user still starts rendering.
+- Six continuity tests, 42 staged planning tests, focused Autopilot tests including a stale-scene export block and TypeScript passed locally. The export fixture could not reach its local server (127.0.0.1 EACCES) in this sandbox. No live provider, native video export, audible Filipino acceptance, desktop/mobile UI inspection, or process-restart recovery was performed in this slice.
+
+## 2027-01-02: Autopilot recovery and manual render regression
+
+- Added a focused interrupted-run test: a temporary music failure stops the run after voice recording, Continue retries music without rerecording audio, and neither run starts rendering. The separate export-only action starts one render.
+- The export-only path now rechecks duplicate prop instance IDs after later shot edits and stops before rendering until the conflict is fixed.
+- Three focused recovery and export tests plus TypeScript passed locally. These are stubbed flows; they do not prove process-restart recovery, a live provider, a multi-scene project, or a native video export.
+
+## 2027-01-02: Identity revision impact preview
+
+- Targeted AI visual identity refinement now shows the number of planned shots using the selected character or object ID. Project style refinement counts all planned shots. This is a review aid before dispatch, without touching approvals or saved media.
+- TypeScript and four focused continuity tests passed. The existing plan fingerprint and Check video signature mechanisms were inspected; end-to-end invalidation through an actual saved project remains unverified. No native export or provider request was made.
+
+## 2027-01-02: Scene revision impact preview
+
+- The derived continuity record now identifies the shots directly in a selected scene and later shots that reuse its explicit prop instance IDs. Creative Studio's scene AI refinement confirmation shows those counts and asks for review of shared-prop shots. This is a preview, not automatic invalidation or regeneration.
+- TypeScript and three focused continuity tests passed. No native video or live provider request was made.
+
+## 2027-01-02: Derived prop continuity checks
+
+- Added a continuity ledger derived from the saved creative shots. It records stable scene, shot, character, object and explicit prop instance IDs. Autopilot blocks duplicate prop instance IDs in one shot and rechecks that before a user-started export. Between adjacent shots in a scene it records holder changes and surfaces those without a visible pickup, putdown or give action as review notes. An intentional cut is allowed.
+- TypeScript and two focused continuity tests passed, alongside focused Autopilot tests. No full saved-project or native video acceptance was run. This is an initial continuity record; persistent cross-scene physical state and dependency invalidation remain unimplemented.
+
+## 2027-01-02: Bounded screenplay pacing rewrite
+
+- Careful script generation now offers one additional screenplay rewrite when a complete first-viewer review reports boredom. It preserves the story outline and checks every scene of the candidate again. The candidate is retained only if the full review has fewer bored scenes; otherwise the original draft is saved with an explanation. The Autopilot budget reserves up to one rewrite plus a second viewer pass.
+- TypeScript, syntax, a pure selection check, and focused Autopilot tests passed. The rewrite has not been exercised with a live provider or a native export. Attention signals are subjective and a no-boredom reading is not artistic acceptance.
+
+## 2027-01-01: Incomplete screenplay review blocks Autopilot approval
+
+- Autopilot checks whether the saved first-viewer review covered every scripted scene before approving the script. An interrupted review now stops with the provider-limit and regeneration action stated, preserving the draft and skipping render.
+- TypeScript and three focused Autopilot tests passed. This handles an incomplete check, not automatic repair of a weak screenplay. No live provider call or native render was performed.
+
+## 2027-01-01: Story viewer concern opens scoped AI scene refinement
+
+- A first-viewer boredom finding in Story Plan now offers Improve scene with AI. It selects the affected scene and fills the existing scene refinement form with the reported reason and continuity constraints. The user reviews and submits the request through the existing provider and approval flow.
+- TypeScript passed. This is an assisted fix, not the proposed automatic screenplay repair and re-review loop. No provider call or rendered video was run.
+
+## 2027-01-01: Story reader concerns shown in review
+
+- Story Plan now opens and reports a first-viewer review that flagged a boring scene or did not cover every scene. These are review signals, not an automatic screenplay repair or an artistic pass.
+- TypeScript and three focused story plan tests passed. A separate older story prompt assertion still fails because its expected wording no longer matches the current prompt. Full browser and native video acceptance remain pending.
+
+## 2027-01-01: Autopilot manual render boundary, first implementation slice
+
+- Autopilot now stops at Ready to Render by default after preparation, shot checks, Video Fix, and approvals. The Create with AI confirmation explains that the user starts the render later. The separate Render the video action retains export-only recheck and does not repeat creative AI work.
+- Three focused server tests passed, including default no-render and later user-started export. TypeScript passed. The broader Autopilot repairs suite had two assertion failures corrected for the new wording and explicit legacy auto-render path; one browser-backed fixture remains blocked by local 127.0.0.1 EACCES in this sandbox. No live provider call or native video was run.
+- Remaining phases in `docs/AI-STORY-DIRECTOR-PLAN.md` are not complete. Story and screenplay checks exist but are not yet a full bounded auto-fix cycle. Director Chat, one authoritative continuity plan, long-video recovery and end-to-end acceptance remain pending.
+
+## 2027-01-01: AI Story Director proposal with manual render
+
+- Added `docs/AI-STORY-DIRECTOR-PLAN.md` on a documentation branch. It consolidates story, screenplay, storyboard, existing 3D places and characters, Edge voice direction, quality checks, AI Fix, drafts, and revision dependencies.
+- Added the six review gaps: an authoritative film plan, capability preflight, review of major changes, voice audition, long-video recovery, and measurable before/after video quality. AI prepares production, then waits at Ready to Render for the user to start native video rendering on a slow laptop. Repairs return to that boundary.
+- Documentation only. No runtime change, provider request, test, or video export. Implementation and video acceptance remain pending phase review.
+
 ## 2027-01-01: Correct depth-walking legs and ground contact
 
 - The Cinematic Cartoon 3D character uses a separate storybook drawing rig. Its knees now bend along the direction of travel and project onto separate tracks for front/back walks. Feet retain alternating lift and a small depth-dependent projection.
@@ -6192,3 +6361,78 @@ World picture frames now show the assigned household residents using their selec
 
 ### Saved projects and grip verification — 2027-01-01
 A real isolated project was composed, assigned a saved town, reopened from its database, and rendered from the restored preview. The saved town and stage matched before and after restart. Native output: 192 frames at 720p/24 fps. A separate 336-frame native grip/phone fixture exposed an instance-ID mismatch; fixed pickup ownership and phone-to-ear handling. Wide objects use both hand positions for placement. Outdoor benches now have walking and collision volumes, with intentional seat entry allowed. Targeted world tests, grip tests, and TypeScript checking passed. Collision checks use conservative volumes, and visual contact remains dependent on the character artwork and camera.
+
+### Saved-video moment review - 2027-01-02
+
+- A completed native export now exposes a read-only timing map from its saved manifest. It includes teaser, title cards, frame-rounded shot windows and the final card. If the saved timings disagree with the decoded MP4 duration, review mapping is withheld instead of guessing.
+- The Autopilot Ready card can play the saved MP4, mark its paused moment, and route feedback for a matching current storyboard shot to the existing scoped AI repair flow. Older shots that no longer exist in the current storyboard direct the user to scene review. The user still starts any new render.
+- Two pure timing tests and TypeScript passed. No live provider request or native render was started for this UI slice. Browser interaction remains unverified in this sandbox, where loopback browser tests are blocked.
+- Ready to Render now shows the latest measured native render wall time for the same project when an earlier completed export recorded one. This is a past measurement, not a forecast. TypeScript passed. A combined focused test run passed 30 of 31 tests; the one browser-backed test could not connect to local loopback (`EACCES`), and no render was initiated.
+- The Ready to Render preflight now fails closed when a production sheet cannot be inspected, so a completed Autopilot run cannot present an unverified plan as render-ready. The export folder reports measured available GiB when the platform supplies it. Two focused readiness tests and TypeScript passed; no render or provider request was made.
+- The first-viewer screenplay pass now asks for a concrete story concern when a reveal seems unearned, a cause is missing, or a character appears to use information too early. The existing single bounded rewrite can address it, and the Story Plan view exposes the concern with a scoped scene improvement action. Four focused story-plan tests and TypeScript passed; a live provider response and actual film review have not been verified.
+- The Projects card also waits for the current readiness response before enabling the user-started render button. If the check request fails, it shows a retry message and Refresh reruns the check. TypeScript passed; browser interaction is unverified due loopback access in this sandbox.
+- Ready storyboard shot cards now show saved audio cue names, voice selection when available, measured recording length, and whether each cue is recorded or awaiting approval. The summary reloads after production jobs finish. A focused Autopilot readiness test and TypeScript passed. Listening, Tagalog pronunciation, lip movement, mix balance and actual video acceptance still need a user-started short render.
+- Video Review now displays the completed MP4's saved native decode details and technical quality report: frames, duration, audio presence, measured peak, longest detected quiet span, sampled frames and exact quality concerns. These are technical observations, not an artistic pass. TypeScript passed. No new render or provider request was started.
+- Review fixes: bounded screenplay rewrites now reject changed story structure, unrequested scenes, and removal of planned clue/answer wording that existed in the original script. The Ready card includes final composition approval, stale clips and blocking visual preflight findings. Review of an older MP4 remains watchable but cannot send a shot fix directly to a changed plan. Focused story and readiness tests (5 selected) and TypeScript passed. A live provider rewrite and browser interaction remain unverified.
+- Follow-up review fixes: a bounded screenplay rewrite must keep a planned clue/answer in spoken screenplay content when it was spoken in the original, even when its scene beat still names it. A prop with no explicit ID gets a derived model identity only when it is the sole copy in that shot; ambiguous copies become continuity review notes. Eight continuity tests, a focused screenplay test, and TypeScript passed. These checks cannot prove an implied visual clue or artistic delivery without a rendered scene; no render or provider request was started.
+
+## 2027-01-01: World movement Phase 1 diagnostic
+
+- Added a read-only top-down diagnostic using world collision volumes, resolved routes, actor positions, travel facing and the existing camera. Run `node tests/world-movement-debug.mjs <output-directory>` to produce the interactive map and JSON report.
+- The two-person house fixture supplies the requested door and kitchen starts through a diagnostic adapter. The normal stage position conversion cannot independently place both starts across rooms. The fixture resolves the sofa walk, sit, approach, stand and a walk to the kitchen doorway. Collision checking flags A and B near 14.54 seconds.
+- The existing give pose is scheduled. Physical hand contact, a straight exit toward the camera, actual rendered scene continuity and preview/export parity remain unverified. No movement behavior was changed.
+- Typecheck and nine targeted tests passed. No sounds were added or auditioned. No video was exported. Diagnostic stills and report are in `C:/Awesome/wander-phase1-debug`. Phase 2 awaits review.
+
+## 2027-01-01: World movement Phase 2
+
+- Added per-character standing spots and approaches to another character. The stage editor and scene planner expose these choices. Free walks in a town now use the walk map and report blocked destinations.
+- Routes use distance and walking or running speed for travel time, with the existing gait easing applied to position. Standing people can cause a detour. The approach planner leaves room for a seated person to stand. Collision validation still checks crossings between moving people.
+- Consecutive shots in the same house or place carry resolved positions and seated state. An explicit standing spot or memory cut resets that character's continuity. Existing scene dialogue times are unchanged.
+- The two-character fixture resolved the door walk, sit, approach, stand and exit with no reported route or collision warnings. Typecheck and 17 targeted tests passed.
+- Actual browser stills were captured before and after at `C:/Awesome/wander-phase2-debug`. The fixture uses default character looks. The camera can crop a character or show the back of a figure. A straight path toward the camera and exact foot planting remain unverified. The handoff uses the existing pose and has no verified physical contact.
+- Preview and export share the movement resolver and drawing code. A saved-project export parity check was not run because the user requested no video export. No sounds were added or auditioned. Phase 3 awaits review.
+
+## 2027-01-01: Room scale review before Phase 3
+
+- Rechecked the Phase 2 house and movement fixture. Wide indoor shots now fit the people at their actual depths using the existing camera. Explicit camera views remain under their existing controls. Reduced the shared world figure scale to 0.76 and adjusted school-age figures by 1.15 relative to their previous child factor.
+- Indoor stage depth now uses the room boundaries. Walking and interactions use the world walk map, and the interaction planner no longer treats the camera's horizontal framing as a wall. Moved the kitchen table and chair 0.45 units toward the room center. Their drawing, collision footprints, seat approach and placement slots share the same positions. Room dimensions and walls did not change.
+- In the rendered cinematic fixture, adult height changed from 2.36 to 1.80 units and child height from 1.40 to 1.22. Nominal door opening 1.10 × 2.20, ceiling 3.00, chair seat 0.535, table 0.864, counter 0.90 and bed blanket 0.64. The kitchen counter/table gap is 1.16, table/chair gap 0.38 (seat access), and table/left wall clearance increased from 0.23 to 0.68. The living sofa/coffee-table gap is approximately 1.12. Measurements use world units.
+- The Phase 2 fixture reports no route or collision warnings. Twenty targeted tests and TypeScript checking passed. Browser-rendered stills and maps are in `C:/Awesome/wander-room-scale`. The before maps reconstruct the earlier furniture positions; before stills were captured before the changes.
+- The visual check covers one cinematic style and a fixed house fixture. Other styles and saved-project export parity have not been visually verified in this review. No sounds were added or auditioned and no video was exported. Phase 3 awaits approval.
+
+## 2027-01-01: World actions Phase 3
+
+- Added room-specific targets for washing dishes, knocking, waiting, opening doors, peeking, wiping tables and sweeping floors. Targets declare standing and facing points, hand contacts, tools and associated doors or furniture. The planner and shot editor offer the targets for the selected room.
+- Approaches use the walk map and avoid standing characters. The planner reports blocked, unreachable, overlapping, occupied and insufficient-time actions. The sink uses a world dish that moves to its drying rack and persists across consecutive shots in the same house.
+- The existing renderer draws water during rinsing, moves door leaves, and reveals the relevant window or doorway during a peek. Work strokes and hand targets are calculated from time. The same drawing path is used for preview and export.
+- Fourteen focused tests and TypeScript checking passed, including rotated houses and dish continuity. Browser stills are in `C:/Awesome/wander-phase3-smart`. These use one cinematic fixture and default character artwork.
+- The stills show hands reaching the work area, but exact grip, cloth placement, broom contact and occlusion are not consistently verified across artwork styles. Moving-character crossings still rely on the scene collision checker. Saved-project export parity and motion between stills were not visually verified. No dedicated sounds were added or auditioned and no video was exported.
+- Phase 4 awaits review. No commit, merge or push was performed.
+
+### Phase 3 contact correction
+
+- Removed the generic hand solver from world-targeted work actions so it cannot also bend the character toward an unrelated prop. Lowered the work camera and added a check that replaces a saved view when it projects the surface above shoulder height.
+- Targeted tests, typecheck and the local client build passed. New browser stills are in `C:/Awesome/wander-phase3-contact-fix`. The fixture shows hands near the sink, with some crossing of the arms still visible.
+- The supplied screenshot has no shot identifier. The exact saved shot and motion have not been verified. No project data was changed and no video was exported.
+- The existing server on port 4318 continued serving an older build. Automatic process restart was blocked by the environment. The source preview on port 4387 serves the updated client and connects to the existing local API.
+
+### Phase 3 hand pose follow-up
+
+- Washing now tilts and lifts the dish, assigns hands consistently for the selected camera, and uses a closed grip. The character turns toward the work surface.
+- Reviewed scrub, rinse and rack stills at `C:/Awesome/wander-phase3-hand-contact-final` using the cinematic fixture. The hands reach the plate in the scrub and rinse stills. The rack still has partial counter occlusion.
+- Targeted tests and TypeScript were checked. Exact finger contact, motion between stills, other artwork styles and the user's saved shot remain unverified. No video was exported. Phase 3 remains open for review. No commit, merge or push was performed.
+
+## 2027-01-01: World camera Phase 4
+
+- Extended the existing world camera with low and high angles, point of view, side follow, slow orbit and door peek. The shot editor exposes the direction and the relevant character or target.
+- Camera placement checks walls, furniture and character sight lines. Follow uses the resolved walking route. Orbit and follow check the camera path. When a directed view cannot be placed safely, the existing shot camera is used and a warning is saved.
+- Consecutive explicitly directed shots in the same place retain the camera side of the action axis where possible. Memory cuts reset that continuity. Point of view hides the viewer's own cutout.
+- Thirty-five focused tests and TypeScript checking passed. Browser stills for the baseline and all six directions are in C:/Awesome/wander-phase4-camera-reviewed/comparison.png. The fixture uses one cinematic house and default character artwork.
+- Camera checks use conservative world volumes and sampled sight lines. Flat artwork limits side angles. General cut continuity and saved-project preview/export parity have not been visually verified. Preview and export share the world drawing code.
+- No sounds were added or auditioned. No video was exported. Phase 5 awaits review. No commit, merge or push was performed.
+
+## 2027-01-02: World movement work integrated into Autopilot branch
+
+- The uncommitted world-movement diagnostics, room scale, smart actions and camera changes from the local world-movement branch were integrated into feature/wander-autopilot without changing main or the original working tree.
+- TypeScript and 23 focused world tests passed in the isolated combined checkout. No full video was rendered; saved-project preview/export parity, physical contact and audio acceptance remain unverified.
+- Startup correction: restored the missing closing JSX brace in Creative Studio, removed a duplicate continuity declaration in Autopilot export recheck, and removed a duplicate test import. A syntax scan of 56 other changed .mjs files found no further parser errors. The isolated checkout passed TypeScript before these remote parser corrections; a production build of the updated user worktree remains to be run after pull.

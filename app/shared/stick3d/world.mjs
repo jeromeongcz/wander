@@ -61,7 +61,7 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
   // picture plane is behind it. Draw the reaching arms over the table.
   live.figures.forEach((f,i)=>{
     const contact=posed[i].worldContact;
-    if(!contact||!Object.values(contact).some(q=>q.weight>0))return;
+    if(!contact||!Object.values(contact).some(q=>q.weight>0&&q.front!==false))return;
     const c=cutouts[i];
     things.push({...c,id:f.id+':contact',of:f.id,frontContact:true,key:c.key+'|contact',
       picture:{...c.picture,nodes:()=>['arms','grip'].flatMap(part=>partOf(posed[i].nodes(),part))}});

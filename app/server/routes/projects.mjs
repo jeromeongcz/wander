@@ -4,7 +4,7 @@ import { formats, kinds } from '../../shared/model.ts';
 import { next, idRoute, Fault, required, member, expect, projectBody, jsonBody, rawBody, reply } from '../http.mjs';
 
 /** Projects, publishing, references and jobs. Answers the request, or returns `next` when the address is not one of these. */
-export async function projectRoutes({req,res,url,p,method},{all,run,tx,sequences,creative,publish,get,gates,publishKits,postWords,rangeResponse,receive,requirements,referenceUpload,imagegen,audioDiscovery,contentTransfers,
+export async function projectRoutes({req,res,url,p,method},{all,run,tx,sequences,creative,publish,get,gates,publishKits,postWords,rangeResponse,receive,requirements,referenceUpload,imagegen,sculta,audioDiscovery,contentTransfers,
   transfers,replies,storyDna,artwork,sound,exporter,facebook,uploads,getJob,assetResponse}){
   // Names only: a page that lists videos must not load every plan (the state is many megabytes).
   if (method==='GET'&&p==='/api/project-list') return reply(res,200,{projects:all('SELECT id,title FROM projects ORDER BY updated DESC')});
@@ -138,7 +138,7 @@ export async function projectRoutes({req,res,url,p,method},{all,run,tx,sequences
   if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
   match=idRoute('jobs','/cancel').exec(p);
   if (method==='POST'&&match) {
-    if(audioDiscovery.cancel(match[1])||contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
+    if(sculta.cancelIfActive(match[1])||audioDiscovery.cancel(match[1])||contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
     const active=uploads.get(match[1]);
     if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
     active.cancelled=true;

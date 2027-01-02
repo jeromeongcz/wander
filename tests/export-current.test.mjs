@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {stickProject} from './helpers/stick-project.mjs';
 import {until} from './helpers/app-fixtures.mjs';
 import {wavOf} from './helpers/synthetic-recording.mjs';
+import {passVideoCheck} from './helpers/pass-video-check.mjs';
 import {defaultExport} from '../app/shared/export.ts';
 
 test('changing the teaser, the music or its level marks the finished video as an older one; undoing it does not',{timeout:60_000},async t=>{
@@ -28,6 +29,7 @@ test('changing the teaser, the music or its level marks the finished video as an
   await teaser(null);assert.equal(await old(whole),false);
 
   await music('POST',wavOf([['tone',2]]),'audio/wav');assert.equal(await old(whole),true,'music was added');assert.equal(await old(scene),false,'one scene on its own has no background music');
+  await passVideoCheck(f.call,f.id);
   const sung=await render(null);assert.equal(await old(sung),false);
   await music('PATCH',JSON.stringify({gain:.1}),'application/json');assert.equal(await old(sung),true,'the music is quieter now');
 });

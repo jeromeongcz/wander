@@ -5,7 +5,7 @@ import {needsPaint,paintNodes} from '../stick/paint.mjs';
 import {figureEntry,peekFigure,trimFigures,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
-type Cutout3d={id:string;frontContact?:boolean;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
+type Cutout3d={id:string;frontContact?:boolean;peekClip?:{x:number;side:number};position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Figure3d={mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
@@ -125,8 +125,11 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
     const map=figureEntry(c.key,()=>paint(s.renderer,c.picture),c.picture.w*c.picture.h).texture;
     if(slot.material.map!==map){slot.material.map=map;slot.depth.map=map;slot.material.needsUpdate=true;slot.depth.needsUpdate=true;for(const r of slot.rims){r.material.map=map;r.material.needsUpdate=true;}}
     const {mesh}=slot;
+    const clip=c.peekClip?[new THREE.Plane(new THREE.Vector3(c.peekClip.side,0,0),-c.peekClip.side*c.peekClip.x)]:[];
+    slot.material.clippingPlanes=clip;
+    for(const r of slot.rims)r.material.clippingPlanes=clip;
     slot.material.color.set(world.light??'#ffffff');
-    mesh.visible=true;mesh.castShadow=!c.frontContact&&world.shadows!==false;
+    mesh.visible=true;mesh.castShadow=!c.frontContact&&!c.peekClip&&world.shadows!==false;
     slot.material.depthTest=!c.frontContact;
     // What stands nearer is drawn later. By itself Three.js goes by the middle of each picture, so a wide bench could cover whoever sits on it.
     mesh.renderOrder=c.frontContact?1000:1+(c.position[2]+100)/1000;

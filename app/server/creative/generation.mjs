@@ -1,10 +1,11 @@
 import {worldById} from '../worlds/library.mjs';
-import {placesIn} from '../../shared/worlds/spots.mjs';
+import {placesIn,homeSpot,spotFor} from '../../shared/worlds/spots.mjs';
+import {smartObjects} from '../../shared/worlds/smart-objects.mjs';
 import {anchorsAt} from '../../shared/worlds/anchors.mjs';
 import {furnitureIn} from '../../shared/worlds/furniture.mjs';
 import {navigationTargets} from '../../shared/worlds/navigation.mjs';
 import {worldReferences} from '../../shared/worlds/provided.mjs';
-import {planProblems} from '../../shared/story-plan.mjs';
+import {planProblems,viewerImproved,screenplayRewriteProblems} from '../../shared/story-plan.mjs';
 import {drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
 import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema,viewShape} from './stick-design.mjs';
@@ -163,8 +164,10 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
       const spot=placesIn(world).find(s=>s.houseId===f.houseId&&s.room===f.room);
       return {id:f.id,label:f.label,destinations:spot?anchorsAt(world,spot).filter(a=>a.furnitureId===f.id).map(a=>a.id):[]};
     }):[];
-    const promptConfig=world?{...c.config,availableTownPlaces:placesIn(world).map(p=>p.label),
-      ...(stage==='scene-shots'?{availableFurniture:furniture,availableTownTargets:navigationTargets(world,placesIn(world)).filter(t=>{
+    const places=world?placesIn(world):[],sceneSpot=stageScene&&places.find(p=>p.key===(c.config.townSpots?.[stageScene?.production?.id]??homeSpot(stageScene,c.draft?.households,places)??spotFor(stageScene?.environment,places)));
+    const promptConfig=world?{...c.config,availableTownPlaces:places.map(p=>p.label),
+      ...(stage==='scene-shots'?{availableSmartObjects:smartObjects(world,sceneSpot).map(({id,label,actions})=>({id,label,actions})),availableFurniture:furniture,availableTownTargets:navigationTargets(world,places).filter(t=>{
+        if(t.kind==='smart')return false;
         if(t.kind==='place')return true;
         const house=world.items.find(i=>i.id&&t.id.startsWith(i.id+'/'));
         const home=c.draft?.households?.find(h=>h.name===stageScene?.home?.family);
@@ -400,7 +403,7 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
           !Number.isSafeInteger(s?.seconds)||s.seconds<1||!Array.isArray(s?.production?.shots)||s.production.shots.length===0);
         // A design is merged into the plan as it is now, so anything saved while it was drawn is kept.
         const base=stage==='stick-design'?read(id):c;
-        const draft=stage?compileStage(parsed,base,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
+        let draft=stage?compileStage(parsed,base,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         if(careful){
           const problems=planProblems(storyPlan,draft.scenes.length);
@@ -422,6 +425,43 @@ export function createGeneration({store,savedDesigns,designing,read,publish,noti
             }
           }
           storyPlan.reader=reader;
+          // One bounded rewrite before the draft is saved. Keep the first script if the
+          // second fails validation, exceeds the provider budget, or reads no better.
+          const drift=reader.filter(r=>r.bored?.trim()||r.concern?.trim());
+          if(reader.length===draft.scenes.length&&drift.length){
+            update('Improving screenplay pacing');
+            try{
+              const feedback=drift.slice(0,4).map(r=>({scene:r.scene,reason:[r.bored?.trim(),r.concern?.trim()].filter(Boolean).join(' ')}));
+              const rewritePrompt=narrativePrompt(scriptProject(p,body.leaveOutShotNotes),promptConfig,continuity,referToExisting?c.draft:null,storyPlan)+
+                ' Rewrite the screenplay to address this first-viewer pacing feedback. Preserve the story outline, cast, clue order, reveals and intended silences. Return the same narrative schema. Feedback: '+JSON.stringify(feedback);
+              if(Buffer.byteLength(rewritePrompt)>28_000)throw error(400,'The screenplay and feedback are too long for a safe rewrite request.');
+              const revised=await request(rewritePrompt,narrativeSchema,undefined,true);
+              const candidate=compileStage(revised.result,base,stageScene);
+              const rewriteIssues=screenplayRewriteProblems(draft,candidate,storyPlan,feedback.map(f=>f.scene));
+              if(rewriteIssues.length)throw error(422,'The rewrite changed protected story content: '+rewriteIssues.slice(0,3).join(' '));
+              const outlineIssues=planProblems(storyPlan,candidate.scenes.length);
+              if(outlineIssues.length)throw error(422,'The revised screenplay no longer fits its outline: '+outlineIssues.join(' '));
+              const second=[];
+              for(let count=1;count<=candidate.scenes.length;count++){
+                update('Checking revised scene '+count+' of '+candidate.scenes.length);
+                const checked=await request(readerPrompt(candidate,count),readerSchema,undefined,true);
+                const impression=parsePlan(checked.result).scenes?.find(s=>s.scene===count);
+                if(!impression)break;
+                second.push(impression);
+              }
+              if(viewerImproved(reader,second,candidate.scenes.length)){
+                parsed=revised.result;
+                draft=candidate;
+                storyPlan.reader=second;
+                draft.stagedPlanning.storyPlan=storyPlan;
+                repairNotes.push('A first-viewer pacing concern was improved in one checked rewrite.');
+              }else repairNotes.push('The first screenplay was kept because the checked rewrite did not improve the first-viewer concern.');
+            }catch(e){
+              if(controller.signal.aborted)throw e;
+              if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
+              repairNotes.push('The first screenplay was kept because the pacing rewrite could not be checked: '+e.message);
+            }
+          }
         }
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).

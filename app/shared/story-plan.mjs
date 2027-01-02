@@ -23,7 +23,75 @@ export function planProblems(plan,scenes=plan?.scenes?.length??0){
     const first=Math.min(...secrets.map(s=>s.answered));
     if(first<=Math.floor(count*.4))out.push(`The first answer comes in scene ${first} of ${count}, before the viewer has had time to suspect anything.`);
   }
+  const people=new Set((plan.people??[]).map(p=>p.name));
+  for(const scene of plan.scenes??[])for(const item of scene.knowledge??[]){
+    if(!people.has(item.person))out.push(`Scene ${scene.scene} gives knowledge to an unregistered person: ${item.person}.`);
+    if(!item.learns?.trim()||!item.source?.trim())out.push(`Scene ${scene.scene}: ${item.person} needs a fact and a visible source for what they learned.`);
+  }
   const tension=(plan.scenes??[]).map(s=>s.tension);
   if(!quiet&&tension.length>=4&&Math.max(...tension.slice(Math.floor(tension.length*.55)))<Math.max(...tension))out.push('The tension peaks too early.');
   return out;
+}
+
+/** First-viewer impressions are review signals, never a guaranteed artistic score. */
+export function readerConcerns(plan){
+  const reader=plan?.reader??[],scenes=plan?.scenes??[],issues=[];
+  for(const impression of reader){
+    if(impression.bored?.trim())issues.push(`Scene ${impression.scene}: the first viewer lost interest. ${impression.bored.trim()}`);
+    if(impression.concern?.trim())issues.push(`Scene ${impression.scene}: the first viewer questions the story. ${impression.concern.trim()}`);
+  }
+  if(reader.length<scenes.length)issues.push(`First-viewer review covered ${reader.length} of ${scenes.length} scenes.`);
+  return issues;
+}
+
+/** A rewrite is kept only after every scene was read and fewer scenes lost attention. */
+export function viewerImproved(before,after,scenes){
+  const concerns=rows=>rows.reduce((n,r)=>n+!!r.bored?.trim()+!!r.concern?.trim(),0);
+  return after.length===scenes&&concerns(after)<concerns(before);
+}
+
+/** Explicit story knowledge, grounded in the outline rather than inferred from narration. */
+export function knowledgeLedger(plan,characters=[]){
+  const ids=new Map(characters.map(c=>[c.name,c.id]));
+  const known=new Map((plan?.people??[]).map(p=>[p.name,[]]));
+  return (plan?.scenes??[]).map(scene=>{
+    for(const item of scene.knowledge??[]){
+      if(!known.has(item.person)||!item.learns?.trim()||!item.source?.trim())continue;
+      const facts=known.get(item.person);
+      if(!facts.some(f=>f.fact===item.learns))facts.push({fact:item.learns,source:item.source,scene:scene.scene});
+    }
+    const secrets=plan?.secrets??[];
+    const viewer={questions:secrets.filter(s=>s.asked<=scene.scene&&s.answered>scene.scene).map(s=>s.question),
+      clues:secrets.flatMap(s=>(s.clues??[]).filter(c=>c.scene<=scene.scene).map(c=>({question:s.question,what:c.what,scene:c.scene}))),
+      answers:secrets.filter(s=>s.answered<=scene.scene).map(s=>({question:s.question,truth:s.truth})),
+      suspects:plan?.reader?.find(r=>r.scene===scene.scene)?.suspects??null};
+    return {scene:scene.scene,viewer,characters:[...known].map(([name,facts])=>({name,id:ids.get(name)??null,knows:facts.map(f=>({...f}))}))};
+  });
+}
+/** A bounded polish may change delivery, but cannot silently replace the planned film. */
+export function screenplayRewriteProblems(before,after,plan,affected=[]){
+  const problems=[],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  for(const key of ['title','logline','storyArc','narrator','script','continuity','artDirection','households'])
+    if(!same(before[key],after[key]))problems.push('The rewrite changed '+key+'.');
+  for(const key of ['characters','environments','props'])
+    if(!same((before[key]??[]).map(x=>[x.name,x.description]),(after[key]??[]).map(x=>[x.name,x.description])))
+      problems.push('The rewrite changed '+key+'.');
+  if(before.scenes.length!==after.scenes.length)return [...problems,'The rewrite changed the scene count.'];
+  const normalize=s=>String(s??'').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  for(let i=0;i<before.scenes.length;i++){
+    const old=before.scenes[i],next=after.scenes[i],number=i+1;
+    for(const key of ['title','beat','environment','characters','seconds','home'])
+      if(!same(old[key],next[key]))problems.push('Scene '+number+' changed '+key+'.');
+    if(!affected.includes(number)&&(!same(old.narration,next.narration)||!same(old.dialogue,next.dialogue)))
+      problems.push('Scene '+number+' changed outside the requested repair.');
+    const anchors=(plan.secrets??[]).flatMap(s=>[
+      ...(s.answered===number?[s.truth]:[]),
+      ...(s.clues??[]).filter(c=>c.scene===number).map(c=>c.what)
+    ]).map(normalize).filter(Boolean);
+    const oldWords=normalize(JSON.stringify([old.narration,old.dialogue]));
+    const nextWords=normalize(JSON.stringify([next.narration,next.dialogue]));
+    for(const anchor of anchors)if(oldWords.includes(anchor)&&!nextWords.includes(anchor))
+      problems.push('Scene '+number+' removed a spoken clue or answer: '+anchor+'.');
+  }
+  return problems;
 }

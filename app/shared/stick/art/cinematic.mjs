@@ -33,6 +33,12 @@ const rim=shapes=>[[-.024,-.014,'#ffab4a',.8],[.018,-.01,'#6fa8f2',.55]].map(([x
 function hand(elbow,wrist,kind,side){
   const g=Math.atan2(wrist[1]-elbow[1],wrist[0]-elbow[0]),c=Math.cos(g),s=Math.sin(g),p=(x,y)=>`${n(wrist[0]+x*c-y*side*s)} ${n(wrist[1]+x*s+y*side*c)}`,F=(w,...q)=>({d:`M${p(...q[0])} ${q.length>2?'Q'+p(...q[1])+' '+p(...q[2]):'L'+p(...q[1])}`,w});
   const palm=F(.15,[-.02,0],[.075,0]);
+    if(kind==='grip')return {parts:[palm,
+      F(.06,[.08,-.045],[.16,-.065],[.16,-.005]),
+      F(.06,[.09,-.005],[.18,-.015],[.16,.035]),
+      F(.055,[.08,.035],[.15,.035],[.13,.075]),
+      F(.06,[.025,-.05],[.08,-.12],[.12,-.08])],
+      lines:[`M${p(.12,-.035)} L${p(.15,-.025)}`,`M${p(.11,.005)} L${p(.15,.015)}`]};
   if(kind==='open')return {parts:[palm,F(.058,[.1,-.055],[.235,-.115]),F(.06,[.11,-.02],[.27,-.035]),F(.06,[.11,.02],[.265,.045]),F(.055,[.1,.05],[.225,.115]),F(.06,[.02,-.05],[.05,-.13],[.12,-.165])],lines:[]};
   if(kind==='point')return {parts:[palm,F(.06,[.1,-.045],[.3,-.05]),F(.12,[.09,.02],[.115,.03]),F(.055,[.03,-.05],[.09,-.1],[.13,-.085])],lines:[`M${p(.13,-.005)} L${p(.16,0)}`,`M${p(.12,.04)} L${p(.155,.045)}`]};
   return {parts:[palm,F(.06,[.09,-.045],[.17,-.05],[.195,-.02]),F(.06,[.1,-.01],[.19,-.01],[.21,.015]),F(.06,[.09,.03],[.17,.035],[.19,.05]),F(.055,[.02,-.05],[.07,-.105],[.13,-.09])],lines:[`M${p(.13,-.028)} L${p(.19,-.018)}`,`M${p(.13,.012)} L${p(.19,.022)}`]};
@@ -224,7 +230,7 @@ function torso(look,s,sitting,behind,turn=0){
 /** One arm with its hand and sleeve. The sleeve is open at the shoulder, so it grows out of the top. */
 function arm(a,side,look,pose,turned){
   const S=look.skin,c=look.topColor,g=pose.gesture,[s,e,h]=[a.shoulder,a.elbow,a.hand].map(flip),raised=a.hand[1]>a.shoulder[1]+.05,way=k=>side===(pose.directions[k]??facing(pose));
-  const kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':g.surprised>.5||g.shrug>.4||pose.acting?.[side<0?'left':'right'].weight>.5?'open':'rest',hd=hand(e,h,kind,raised?side:-side);
+    const kind=pose.worldContact?.[side<0?'left':'right']?.grip&&pose.worldContact[side<0?'left':'right'].weight>.5?'grip':g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':g.surprised>.5||g.shrug>.4||pose.acting?.[side<0?'left':'right'].weight>.5?'open':'rest',hd=hand(e,h,kind,raised?side:-side);
   const len=look.long?.8:look.fem?.52:.72,end=at(s,e,len),w1=.12,w2=look.long?.1:.172,l=Math.hypot(end[0]-s[0],end[1]-s[1])||1,cx=(end[0]-s[0])/l,cy=(end[1]-s[1])/l,q=(t,o,k=0)=>{const m=at(s,end,t);return `${n(m[0]+cy*side*o+cx*k)} ${n(m[1]-cx*side*o+cy*k)}`;};
   // Somebody walking is seen from the side: the whole shoulder shows, round, with its seam on the body.
   if(turned){
@@ -264,7 +270,7 @@ function lapOf(look,hip,knee,d,sitting){
   return [P(shape,L(-.5*d,0,.75*d,0,[0,light(c,.12)],[.5,c],[1,dark(c,.28)]),INK,O*1.05),print&&P(shape,print),P(`M${p(.1,hip-.02)} Q${p(.3,knee+.06)} ${p(.3,knee-.2)} M${p(-.12,hip-.08)} Q${p(-.02,knee)} ${p(-.02,knee-.18)}`,undefined,dark(c,.45),.028,.5)];
 }
 export function CinematicPerson({poseState,look:given,z=.8}){
-  const pose=rigPose(poseState),{x,scale,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,p1,p2,head:at_,bodyS,torsoX,hipY,nod,stride,sitting,actor}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back',d=facing(pose),S=look.skin,B=poseState.body??cinemaBody(look),shown={...pose,actor,acting:poseState.acting};
+  const pose=rigPose(poseState),{x,scale,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,p1,p2,head:at_,bodyS,torsoX,hipY,nod,stride,sitting,actor}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back',d=facing(pose),S=look.skin,B=poseState.body??cinemaBody(look),shown={...pose,actor,acting:poseState.acting,worldContact:poseState.worldContact};
   const depth=actor.walkDepth??0,profile=stride*(1-depth);
   const legs=[leg(hipL,kneeL,ankL,p1,look,d,depth,behind),leg(hipR,kneeR,ankR,p2,look,d,depth,behind)],turned=profile>.35,arms=[arm(left,-1,look,shown,turned&&d>0),arm(right,1,look,shown,turned&&d<0)],[near,far]=d>0?arms:[arms[1],arms[0]],h=head(look,shown,behind);
   const flow=n((-.05*profile+.018*Math.sin(pose.t*2.1))*d+.05*Math.sin(pose.gait)*stride),sy=(B.shoulder-B.hip)/.8,m=[n(d*(1-.14*profile)*look.build*(look.child?1:look.fem?1.06:1.2)),0,0,n(sy),0,0],top=torso(look,flow*d,sitting,behind,profile),low=look.lower==='skirt'&&skirt(look,flow*d,sitting);

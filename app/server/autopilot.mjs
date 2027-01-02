@@ -1,3 +1,4 @@
+import {productionReview} from './creative/production-review.mjs';
 // Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
 import {worldById} from './worlds/library.mjs';
@@ -6,7 +7,8 @@ import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
 import {cardSeconds} from './creative/speech-rebalance.mjs';
 import {factualKinds} from '../shared/creative.ts';
-import {defaultExport} from '../shared/export.ts';
+import {defaultExport,exportSizes} from '../shared/export.ts';
+import {continuityLedger} from '../shared/creative-continuity.mjs';
 import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
 import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
@@ -23,6 +25,7 @@ import {designTargets} from './creative/stick-design.mjs';
 import {createVideoCheck} from './video-check.mjs';
 import {roomedIn} from '../shared/stick/design-check.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
+import {workflowOptions,checkpointAfter} from './creative/director-workflow.mjs';
 
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','video-fix','approve','export'];
 /** The export of a video that is finished: nothing is changed, so it only looks again when something was. */
@@ -50,7 +53,7 @@ export function shareSeconds(needs,had,total){
   return out;
 }
 
-export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
+export function createAutopilot({store,creative,sculta,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
   const {all,get,run}=store,active=new Map();
   // Work on this computer belongs to one run at a time, first come first served. A run keeps it until it asks the AI again or ends, so the first video is not held up by every step of the second.
   let turn=null;const line=[];
@@ -58,11 +61,12 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
     requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
   if(!all('PRAGMA table_info(autopilot_runs)').some(c=>c.name==='export_only'))store.exec('ALTER TABLE autopilot_runs ADD COLUMN export_only INTEGER NOT NULL DEFAULT 0');
+  if(!all('PRAGMA table_info(autopilot_runs)').some(c=>c.name==='workflow'))store.exec(`ALTER TABLE autopilot_runs ADD COLUMN workflow TEXT NOT NULL DEFAULT '{"mode":"autopilot","checkpoints":[],"passed":[],"pending":null}'`);
   // A run belongs to this process: one left running by a closed app waits for Continue.
   run("UPDATE autopilot_runs SET state='stopped',detail=CASE export_only WHEN 1 THEN 'The app was closed. Press Export the video to go on.' ELSE 'The app was closed. Press Continue to go on.' END,updated=? WHERE state='running'",Date.now());
   const read=id=>creative.read(id);
   const videoCheck=createVideoCheck({store,sequences,shotLook}),{kept,keep}=videoCheck;
-  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,choosing:r.state==='paused'&&JSON.parse(r.log).at(-1)?.text===CHOOSE,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
+  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,workflow:JSON.parse(r.workflow),choosing:r.state==='paused'&&JSON.parse(r.log).at(-1)?.text===CHOOSE,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title,shotIds:s.production.shots.map(q=>q.id)}));
 
@@ -94,7 +98,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     // A place that is drawn new takes two requests, and the saved designs are looked through once.
     const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle,c.config).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
     const likely=(c.draft?0:c.config.storyPlan?3+scenes:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
-    return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft,c.config).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
+    return {problem,route,scenes,references:again||!asked(id)&&(!c.draft||choosable(c.draft,c.config).length>0),seconds:c.config.autoLength&&!c.draft?null:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4+(c.config.storyPlan?scenes+1:0),songs:autoMusic.list().length};
   }
 
   const save=(ctx,values)=>{
@@ -196,6 +200,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(!out.ok)throw new Stop('The story could not be written: '+out.detail);
     }
     if(read(ctx.id).approved)return;
+    const written=read(ctx.id).draft,viewer=written.stagedPlanning?.storyPlan;
+    if(viewer&&viewer.reader?.length!==written.scenes.length){
+      if(!ctx.resumeIncompleteReview)throw new Stop('The first-viewer screenplay review did not finish. Press Continue to keep the saved script and proceed, or review its pacing in Creative Studio.');
+      note(ctx,'First-viewer review was incomplete. Continuing with the saved script; review its pacing in Creative Studio.');
+    }
     for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
     fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
     note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
@@ -216,6 +225,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function shots(ctx){
     if(read(ctx.id).approved)return;
+    // Build reusable references before planning shots. Unsupported objects retain the existing workflow.
+    if(sculta&&!ctx.choose&&read(ctx.id).staging.scenes.every(s=>!s.planned)){
+      say(ctx,'Preparing story object references');
+      await sculta.automatic(ctx.id,message=>note(ctx,message),ctx.signal);
+    }
     // Somebody who wants to choose does so once Video Production is open, so no place is drawn ahead of them.
     if(!ctx.choose&&read(ctx.id).staging.scenes.every(s=>!s.planned))await references(ctx,true);
     let out={detail:''};
@@ -347,6 +361,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function check(ctx){
     const meant=new Set(kept(ctx.id)),bad=f=>!meant.has(findingKey(f));
+    const continuity=continuityLedger(read(ctx.id).draft);
+    if(continuity.problems.length)throw new Final('Shot '+continuity.problems[0].shotId+': '+continuity.problems[0].text+' Open it in Scene Production.');
+    for(const move of continuity.transitions.filter(t=>!t.explained).slice(0,6))note(ctx,`Review continuity: ${move.instance} changes holder between shots ${move.fromShotId} and ${move.shotId}. This may be an intentional cut.`);
     await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
     // Another framing or caption place changes only the scene it is in, and no recording.
     const again=async shotIds=>{const own=new Set(shotIds);result=await inspectShots(ctx,[...new Set(sheetOf(ctx).shots.filter(q=>own.has(q.id)).map(q=>q.sceneId))],result);};
@@ -507,6 +524,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   /** Before an export by itself: says what is wrong and changes nothing. */
   async function recheck(ctx){
+    const continuity=continuityLedger(read(ctx.id).draft);
+    if(continuity.problems.length)throw new Final('Not exported: '+continuity.problems[0].text+' Open the named shot in Scene Production.');
+    const stale=read(ctx.id).staging?.scenes.find(s=>!s.planned);
+    if(stale)throw new Final('Not exported: '+stale.title+' needs its scene plan checked again. Open Scene & Shot Planning, then press Continue.');
     if(!read(ctx.id).approved)throw new Final('Not exported: the plan is open for changes. Approve it in Creative Studio, then press Continue.');
     if(!mustFix(ctx).length&&videoCheck.passed(ctx.id)){note(ctx,'Nothing changed since Check video passed');return;}
     say(ctx,'Checking every shot');ctx.drawn=await inspectShots(ctx);const wrong=mustFix(ctx);
@@ -565,7 +586,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(let tries=0;tries<2;tries++){
       if(tries){note(ctx,'The video did not render, so it was started again: '+(row?.detail??row?.stage??'no reason was given.'));await approve(ctx);}
       say(ctx,'Rendering the video');
-      job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded',watermark:watermark(ctx.id)??undefined});
+      job=await exporter.start(ctx.id,{...defaultExport,...ctx.output,fps:sheetOf(ctx).selectedFps??30,captions:ctx.output?.captions??(read(ctx.id).config.captions===false?'off':'embedded'),watermark:watermark(ctx.id)??undefined});
       row=await finished(ctx,'export_jobs',job.id);
       if(row?.state!=='failed'||/disk space|Install the local|HYPERFRAMES_BROWSER_PATH/.test(row.detail??''))break;
     }
@@ -590,7 +611,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** What a run needs before it may start; returns its estimate. */
   function agreed(id,body,again=false){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
-    if([body.stopBeforeExport,body.stopAtReferences,body.exportOnly].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop at References and before the export.');
+    workflowOptions(body.workflow);
+    if(body.output&&(!exportSizes.includes(body.output.resolution)||!['off','embedded','srt'].includes(body.output.captions)))
+      throw error(400,'Choose a valid resolution and caption mode.');
+    if([body.stopBeforeExport,body.stopAtReferences,body.exportOnly,body.resumeCheckpoint].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop at References and before the export.');
     if(!again&&(active.has(id)||fixes.running(id)))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     if(body.exportOnly){if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');if(!read(id).draft)throw error(409,'There is no video to export yet.');return {budget:0};}
@@ -611,20 +635,33 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {id:next,...start(next,{...body,budget:estimate(next).budget})};
   }
   function start(id,body){
-    const plan=agreed(id,body),{exportOnly=false}=body,stopBeforeExport=!exportOnly&&!!body.stopBeforeExport,steps=exportOnly?exportSteps:autopilotSteps;
+    const plan=agreed(id,body),{exportOnly=false}=body,stopBeforeExport=!exportOnly&&body.stopBeforeExport!==false,steps=exportOnly?exportSteps:autopilotSteps;
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
     if(!exportOnly)allowAgain();
-    const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
-    const ctx={id,exportOnly,signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
+    const controller=new AbortController(),old=get('SELECT log,state,step,detail,workflow FROM autopilot_runs WHERE project_id=?',id);
+    const prior=old?JSON.parse(old.workflow):null;
+    const options=body.workflow===undefined&&prior?workflowOptions(prior):workflowOptions(body.workflow);
+    const same=prior&&prior.mode===options.mode&&JSON.stringify(prior.checkpoints)===JSON.stringify(options.checkpoints);
+    const workflow={...options,passed:same&&old.state!=='completed'?[...(prior.passed??[])]:[],pending:null};
+    if(body.resumeCheckpoint===true&&same&&prior.pending&&!workflow.passed.includes(prior.pending))workflow.passed.push(prior.pending);
+    const saveWorkflow=()=>{run('UPDATE autopilot_runs SET workflow=?,updated=? WHERE project_id=?',JSON.stringify(workflow),Date.now(),id);publish();};
+    const ctx={id,exportOnly,output:body.output,resumeIncompleteReview:old?.state==='stopped'&&old?.step==='script'&&old?.detail?.includes('first-viewer screenplay review did not finish'),signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
     run(`INSERT INTO autopilot_runs(project_id,state,step,detail,requests,budget,log,export_id,created,updated,export_only) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',export_only=excluded.export_only,step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now(),exportOnly?1:0);
+    saveWorkflow();
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
-      let state='completed',detail=stopBeforeExport?'Every shot passed Check video. Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
-      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);}}
+      let state='completed',detail=stopBeforeExport?'Ready to render. Every shot passed Check video. Start the export when your laptop is ready.':'Your video is ready.';
+      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);
+        const checkpoint=checkpointAfter[step];
+        if(checkpoint&&workflow.mode==='guided'&&workflow.checkpoints.includes(checkpoint)&&!workflow.passed.includes(checkpoint)){
+          workflow.pending=checkpoint;saveWorkflow();ctx.chosen=true;
+          throw new Final('Paused for '+checkpoint+' review. Edit any tab, then continue when ready.');
+        }
+      }}
       catch(e){
         state=controller.signal.aborted?'cancelled':ctx.pausing||ctx.chosen?'paused':'stopped';
-        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'&&!ctx.chosen?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
+        detail=ctx.chosen&&workflow.pending?e.message:state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'&&!ctx.chosen?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
         if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
       }
       letGo(ctx);if(exportOnly)detail=detail.replace('press Continue','press Export the video').replace('Press Continue','Press Export the video');
@@ -670,8 +707,44 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** What the project has by now, counted from the project itself. */
   function made(id){
     if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');
-    const {draft,staging}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
-    return {scenes:scenes.length,seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length};
+    const {draft,staging,config,approved}=read(id),scenes=draft?.scenes??[],plans=staging?.scenes??[];
+    const continuity=continuityLedger(draft);
+    let fps=defaultExport.fps,audioCheck=null,preflight=null;
+    const audioByShot=new Map();
+    try{
+      const sheet=sequences.inspect(id);fps=sheet.selectedFps??fps;
+      for(const cue of sheet.audio??[]){
+        if(!audioByShot.has(cue.shotId))audioByShot.set(cue.shotId,[]);
+        audioByShot.get(cue.shotId).push({title:cue.title,kind:cue.kind,voice:cue.voiceName??cue.voice??null,recorded:!!cue.hasAudio,pending:!!cue.pending,seconds:Number.isFinite(cue.duration)?Math.round(cue.duration*10)/10:null});
+      }
+      const audioLines=new Set(['recorded','fits','music','voices','captions','quiet']);
+      const allFindings=planFindings(sheet,scenesOf(draft)),findings=allFindings.filter(f=>audioLines.has(f.line));
+      const blocking=allFindings.filter(isMust).map(f=>f.text).concat(continuity.problems.map(p=>p.text));
+      if(sheet.approvals?.compose===false)blocking.push('Approve the final video composition in Video Production before rendering.');
+      if(sheet.staleClips?.length)blocking.push(sheet.staleClips.length+' source clips no longer match the current shots. Review them in Scene Production.');
+      for(const finding of sheet.preflight?.findings??[])if(finding.severity==='blocking')blocking.push(finding.detail);
+      preflight={blockers:blocking.length,findings:blocking.slice(0,5)};
+      audioCheck={blockers:findings.filter(isMust).length,notes:findings.filter(f=>!isMust(f)).length,findings:findings.slice(0,5).map(f=>f.text)};
+    }catch{/* An unfinished draft may have no production sheet. */
+      preflight={blockers:1,findings:['The production sheet is unavailable. Open Check shots and finish the scene plan before rendering.']};
+    }
+    let renderHistory=null;
+    try{
+      const prior=get("SELECT result,options FROM export_jobs WHERE project_id=? AND state='completed' ORDER BY updated DESC LIMIT 1",id);
+      const result=prior&&JSON.parse(prior.result),settings=prior&&JSON.parse(prior.options);
+      if(Number.isFinite(result?.quality?.wallSeconds)&&result.quality.wallSeconds>0&&Number.isFinite(result.seconds))
+        renderHistory={seconds:Math.round(result.quality.wallSeconds),videoSeconds:Math.round(result.seconds),resolution:settings?.resolution??'unknown'};
+    }catch{/* Saved older jobs may lack readable measurements. */}
+    const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,narration:scene.narration??'',shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length,audio:audioByShot.get(shot.id)??[]}))}));
+    return {storyboard,audioCheck,preflight,renderHistory,disk:exporter.capacity?.()??null,approved:!!approved,staleScenes:plans.filter(s=>!s.planned).length,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length+continuity.untracked.length,continuityUntracked:continuity.untracked.length,continuityBlockers:continuity.problems.length};
+  }
+  /** Read-only review. This never requests AI work or starts a render. */
+  function review(id){
+    if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');
+    const {draft,staging,approved}=read(id);
+    let sheet=null,unavailable=false;
+    if(draft)try{sheet=sequences.inspect(id);}catch{unavailable=true;}
+    return productionReview({draft,staging,approved,sheet,unavailable});
   }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
@@ -687,6 +760,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     publish();return {pausing:true};
   }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,review,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

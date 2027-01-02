@@ -7,14 +7,14 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={},words='',more=()=>{}}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},manualDefault=false,incompleteReview=false,sceneStale=()=>false,things=null,watched=()=>[],stages={},words='',more=()=>{},inspectFails=()=>false,finalCompose=()=>true,staleClips=()=>[]}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
   const seen={page:[],voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=words?0:1,n=0;
   const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
   const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
-  const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:words?[{line:words}]:[]}]}}]};
+  const draft={stagedPlanning:incompleteReview?{storyPlan:{reader:[]}}:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:words?[{line:words}]:[]}]}}]};
   // One designed thing the only shot shows; `things.redraw` is what the AI returns for it.
   if(things)Object.assign(draft,{props:[{id:'mesa',name:'Mesa'}],environments:things.place?[{identity:{id:things.place.slice(6),fields:{}},name:'Bakuran'}]:[],stickDesigns:{characters:[],models:[things.design],effects:[],approved:{}}});
   more(draft);
@@ -27,12 +27,12 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
       speechRebalance:(_id,body)=>{if(body.scope==='all')throw Object.assign(new Error('This timing change would break the plan.'),{status:409});if(body.scope==='lengthen')body={...body,targets:[9]};if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x',config};},
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
-      read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
-    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:things.use??'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
+      read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:sceneStale()?[{id:'s',title:'One',planned:false}]:[]},draft})},
+    sequences:{inspect:()=>{if(inspectFails())throw new Error('No production sheet');return {audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:things.use??'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}],compose:finalCompose()},staleClips:staleClips(),captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}};},approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},saveCaptionStyle:(_id,body)=>{seen.moved=[...(seen.moved??[]),[body.targetId,body.style.position]];},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
-  return go(choice);
+  const go=(more={stopBeforeExport:false})=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,audio,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
+  return go(manualDefault?choice:{stopBeforeExport:false,...choice});
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
 
@@ -83,10 +83,90 @@ test('scene lengths may only add up to a longer video when that is asked for',{t
 });
 test('it stops before the export when asked, and goes on to export the next time',async t=>{
   const first=await project(t,{choice:{stopBeforeExport:true}});
-  assert.equal(first.run.state,'completed',first.run.detail);assert.equal(first.run.exportId,null);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Stopped before the export/);
+  assert.equal(first.run.state,'completed',first.run.detail);assert.deepEqual({scenes:first.auto.made('p').scenes,shots:first.auto.made('p').shots,seconds:first.auto.made('p').seconds,continuityBlockers:first.auto.made('p').continuityBlockers},{scenes:1,shots:1,seconds:4,continuityBlockers:0});assert.equal(first.run.exportId,null);assert.equal(first.auto.made('p').audioCheck?.blockers,0);assert.deepEqual(first.auto.made('p').storyboard[0].shots[0].audio,[{title:'Dialogue 1',kind:'dialogue',voice:null,recorded:true,pending:false,seconds:3.7}]);assert.deepEqual(first.auto.made('p').storyboard.map(s=>[s.title,s.shots.map(q=>q.title)]),[['One',[undefined]]]);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Ready to render/);
   const next=await first.go({stopBeforeExport:false});
   assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
   assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
+});
+test('Continue retries a failed production step without repeating completed audio or rendering',async t=>{
+  const first=await project(t,{manualDefault:true,music:async n=>{
+    if(n<=2)throw Object.assign(new Error('Music source is temporarily unavailable.'),{status:409});
+    return {kept:true,name:'Song'};
+  }});
+  assert.equal(first.run.state,'stopped');
+  assert.equal(first.run.step,'music');
+  assert.equal(first.seen.voices,1);
+  assert.equal(first.seen.music,2);
+  assert.equal(first.seen.renders,0);
+
+  const resumed=await first.go({stopBeforeExport:true});
+  assert.equal(resumed.run.state,'completed',resumed.run.detail);
+  assert.match(resumed.run.detail,/Ready to render/);
+  assert.equal(resumed.seen.voices,1,'the completed recording remains in use');
+  assert.equal(resumed.seen.music,3,'only the failed step is retried');
+  assert.equal(resumed.seen.renders,0,'Continue does not start a render');
+
+  const exported=await first.go({exportOnly:true});
+  assert.equal(exported.run.state,'completed',exported.run.detail);
+  assert.equal(exported.seen.voices,1);
+  assert.equal(exported.seen.music,3);
+  assert.equal(exported.seen.renders,1);
+});
+test('ready summary notices a lost recording before another render',async t=>{
+  const first=await project(t,{choice:{stopBeforeExport:true}});
+  assert.equal(first.auto.made('p').preflight?.blockers,0);
+  first.audio[0].hasAudio=false;
+  const summary=first.auto.made('p');
+  assert.ok(summary.preflight.blockers>0);
+  assert.match(summary.preflight.findings.join(' '),/not recorded/);
+  assert.equal(first.seen.renders,0);
+});
+test('ready summary blocks rendering when the production sheet cannot be inspected',async t=>{
+  let unavailable=false;
+  const first=await project(t,{choice:{stopBeforeExport:true},inspectFails:()=>unavailable});
+  assert.equal(first.auto.made('p').preflight?.blockers,0);
+  unavailable=true;
+  const summary=first.auto.made('p');
+  assert.equal(summary.preflight.blockers,1);
+  assert.match(summary.preflight.findings[0],/production sheet is unavailable/);
+  assert.equal(first.seen.renders,0);
+});
+test('ready summary includes final composition and outdated source clips',async t=>{
+  let compose=true,clips=[];
+  const first=await project(t,{choice:{stopBeforeExport:true},finalCompose:()=>compose,staleClips:()=>clips});
+  assert.equal(first.auto.made('p').preflight.blockers,0);
+  compose=false;clips=[{shotId:'q'}];
+  const ready=first.auto.made('p');
+  assert.equal(ready.preflight.blockers,2);
+  assert.match(ready.preflight.findings.join(' '),/final video composition/);
+  assert.match(ready.preflight.findings.join(' '),/source clips no longer match/);
+});
+test('a later stale scene plan blocks user-started full render',async t=>{
+  let stale=false;
+  const first=await project(t,{choice:{stopBeforeExport:true},sceneStale:()=>stale});
+  stale=true;
+  const blocked=await first.go({exportOnly:true});
+  assert.equal(blocked.run.state,'stopped');
+  assert.match(blocked.run.detail,/scene plan checked again/);
+  assert.equal(blocked.seen.renders,0);
+  stale=false;
+  const fixed=await first.go({exportOnly:true});
+  assert.equal(fixed.run.state,'completed',fixed.run.detail);
+  assert.equal(fixed.seen.renders,1);
+});
+test('a later prop edit must pass continuity again before the manual render',async t=>{
+  const first=await project(t,{choice:{stopBeforeExport:true}});
+  assert.equal(first.run.state,'completed');
+  const shot=first.draft.scenes[0].production.shots[0];
+  shot.stage={props:[{model:'cup',instance:'cup-1'},{model:'cup',instance:'cup-1'}]};
+  const blocked=await first.go({exportOnly:true});
+  assert.equal(blocked.run.state,'stopped');
+  assert.match(blocked.run.detail,/same object instance cup-1/);
+  assert.equal(blocked.seen.renders,0);
+  shot.stage.props.pop();
+  const fixed=await first.go({exportOnly:true});
+  assert.equal(fixed.run.state,'completed',fixed.run.detail);
+  assert.equal(fixed.seen.renders,1);
 });
 test('a shot whose action is wrong is changed at once, one that is only unclear before Check video passes',async t=>{
   const look=check=>seen=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:!seen.asked.length,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
@@ -141,7 +221,7 @@ test('nothing is exported while Check video does not pass; what a person keeps i
   // Stopping before the export is no way around it.
   assert.equal((await first.go({stopBeforeExport:true})).run.state,'stopped');
   assert.throws(()=>first.auto.videoCheck.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.videoCheck.keep('nobody',[]),/not found/);
-  first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
+  first.auto.videoCheck.keep('p',['q '+big.text]);const next=await first.go({stopBeforeExport:false});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
 });
 
 test('Video Fix follows Check video and retries a failed AI repair before exporting',async t=>{
@@ -182,4 +262,42 @@ test('what a run saw of a shot goes along with every later question about it, an
   const {seen,go}=await project(t),told=()=>seen.page.filter(([kind,q])=>kind==='video'||kind==='check'&&q.scenes.length).map(([kind,q])=>[kind,q.looks.q?.key]);
   assert.deepEqual(told().slice(0,2),[['check',undefined],['video','check']]);
   seen.page.length=0;await go({});assert.equal(told()[0][1],undefined);
+});
+
+test('preparation stops before rendering by default and the owner can start export later',async t=>{
+  const first=await project(t,{manualDefault:true});
+  assert.equal(first.run.state,'completed',first.run.detail);
+  assert.match(first.run.detail,/Ready to render/);
+  assert.equal(first.seen.renders??0,0);
+  const result=await first.go({exportOnly:true});
+  assert.equal(result.run.state,'completed',result.run.detail);
+  assert.equal(result.seen.renders,1);
+});
+
+test('Autopilot keeps an incomplete first-viewer review open before script approval',async t=>{
+  const {run,seen}=await project(t,{incompleteReview:true,words:'Hello'});
+  assert.equal(run.state,'stopped');
+  assert.match(run.detail,/first-viewer screenplay review did not finish/);
+  assert.equal(seen.renders,0);
+});
+
+test('Continue can retain a saved script after an incomplete viewer review',async t=>{
+  const first=await project(t,{incompleteReview:true,words:'Hello'});
+  assert.equal(first.run.state,'stopped');
+  const next=await first.go();
+  assert.equal(next.run.state,'completed',next.run.detail);
+  assert.match(next.said,/First-viewer review was incomplete/);
+});
+
+test('Guided checkpoints pause and resume without repeating earlier work',async t=>{
+  const workflow={mode:'guided',checkpoints:['script','audio','video']};
+  const first=await project(t,{choice:{stopBeforeExport:true,workflow}});
+  assert.equal(first.run.state,'paused');assert.equal(first.run.workflow.pending,'script');assert.equal(first.seen.voices,0);
+  const second=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(second.run.state,'paused');assert.equal(second.run.workflow.pending,'audio');
+  assert.deepEqual(second.run.workflow.passed,['script']);
+  const third=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(third.run.state,'paused');assert.equal(third.run.workflow.pending,'video');
+  const last=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(last.run.state,'completed');assert.equal(last.run.workflow.pending,null);assert.equal(last.seen.renders,0);
 });

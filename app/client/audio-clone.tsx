@@ -194,7 +194,7 @@ function UseInVideo({ versionId, name, onClose }: { versionId: string; name: str
 }
 
 /** My Voices: the voices that are ready, the ones still being made, and the guided way to make one. Everything else about a voice is under Voice Details. */
-export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup, onNarrate, onDetails, folded = false }: { folded?: boolean; jobs: Job[]; files: number; /** Above zero: open the guided flow for a new voice, once. */ start?: number; onStarted?: () => void; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
+export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup, onNarrate, onDetails, folded = false }: { folded?: boolean; jobs: Job[]; files: number; /** Above zero: open the guided flow for a new voice, once. */ start?: number; onStarted?: () => void; onChange: () => void; onSetup: () => void; onNarrate?: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [clones, setClones] = useState<Clone[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
@@ -261,7 +261,7 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
           {approved && pending && <p className="muted">A newer version is unfinished: {WAITING[pending.step]}. This one keeps working.</p>}
           <div className="clone-actions">
             {approved && !revoked && <button type="button" className="primary" aria-expanded={using === p.id} onClick={() => setUsing(using === p.id ? '' : p.id)}>Use in Video Production</button>}
-            {approved && !revoked && <button type="button" onClick={() => onNarrate(approved.id)}>Generate narration</button>}
+            {approved && !revoked && onNarrate && <button type="button" onClick={() => onNarrate(approved.id)}>Generate narration</button>}
             {!revoked && <button type="button" disabled={busy} onClick={() => begin(p.id)}>{approved && !pending ? 'Improve voice' : 'Continue'}</button>}
             <button type="button" onClick={() => onDetails(p.id)}>Voice Details</button>
           </div>

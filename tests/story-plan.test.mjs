@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems} from '../app/shared/story-plan.mjs';
-import {readerPrompt,writeStoryPlan} from '../app/server/creative/story-plan.mjs';
+import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,screenplayRewriteProblems} from '../app/shared/story-plan.mjs';
+import {readerPrompt,writeStoryPlan,planRule} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 
@@ -21,7 +21,7 @@ test('a weak plan is asked for once more, with what was wrong',async()=>{
 });
 test('a planned story asks for room to breathe instead of filling every second',()=>{
   const p={premise:'p',kind:'Story',title:'',format:'9:16'},write=plan=>narrativePrompt(p,{...configDefault,duration:60},undefined,null,plan);
-  assert.match(write(null),/fill nearly all/);assert.match(write(good),/about two thirds/);assert.doesNotMatch(write(good),/fill nearly all/);
+  assert.match(write(null),/Use the requested duration for meaningful action/);assert.match(write(good),/Allow up to 2.2 spoken words per second/);assert.doesNotMatch(write(good),/Use the requested duration for meaningful action/);
 });
 
 test('a reaction leaves silence around the words, only when there is time',()=>{
@@ -54,11 +54,11 @@ test('careful script generation counts each provider call and saved reuse keeps 
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:2,reasoning:null}});
     if(schema.properties.secrets)return reply({
       shape:'quiet story',question:'Where is Mira going?',people:[],secrets:[],
-      scenes:[1,2].map(scene=>({scene,happens:'Mira walks.',feeling:'Calm',tension:1,silence:''})),
+      scenes:[1,2].map(scene=>({scene,happens:'Mira walks.',feeling:'Calm',tension:1,silence:'',knowledge:[]})),
     });
     if(schema.properties.scenes?.items?.properties?.suspects){
       const excerpt=JSON.parse(prompt.slice(prompt.indexOf('Scenes: ')+8));
-      return reply({scenes:[{scene:excerpt.length,suspects:'She is going home.',bored:''}]});
+      return reply({scenes:[{scene:excerpt.length,suspects:'She is going home.',bored:'',concern:''}]});
     }
     return fixture.generate(...args);
   };
@@ -83,4 +83,57 @@ test('careful script generation counts each provider call and saved reuse keeps 
   assert.equal(reused.body.cached,true);
   assert.deepEqual((await doc()).draft.stagedPlanning.storyPlan,saved);
   assert.equal(requests.length,4);
+});
+
+test('first-viewer drift and incomplete coverage remain visible for review',()=>{
+  const p={...good,reader:[{scene:1,suspects:'A neighbor knows.',bored:'The scene repeats itself.'}]};
+  assert.deepEqual(readerConcerns(p),['Scene 1: the first viewer lost interest. The scene repeats itself.','First-viewer review covered 1 of 10 scenes.']);
+  assert.deepEqual(readerConcerns({...good,reader:scenes.map(s=>({scene:s.scene,suspects:'',bored:''}))}),[]);
+});
+
+test('a screenplay rewrite is kept only after a complete viewer review improves attention',()=>{
+  const before=[{bored:'slow'},{bored:''}];
+  assert.equal(viewerImproved(before,[{bored:''}],2),false);
+  assert.equal(viewerImproved(before,[{bored:'still slow'},{bored:''}],2),false);
+  assert.equal(viewerImproved(before,[{bored:''},{bored:''}],2),true);
+});
+
+test('a first-viewer story concern is visible and can drive one bounded improvement',()=>{
+  const before=[{scene:1,suspects:'',bored:'',concern:'The answer appears before a clue.'}];
+  const after=[{scene:1,suspects:'',bored:'',concern:''}];
+  assert.match(readerConcerns({...good,reader:before})[0],/first viewer questions the story/);
+  assert.equal(viewerImproved(before,after,1),true);
+  assert.equal(viewerImproved(before,before,1),false);
+  assert.match(readerPrompt({scenes:[{beat:'',narration:'',dialogue:[]}]},1),/reveal feels unearned/);
+});
+test('viewer and character knowledge accumulate without leaking a future reveal',()=>{
+  const plan={...good,people:[{name:'Mira',wants:'Help',hides:'The answer',changes:'Trusts him'}],
+    scenes:scenes.map(s=>({...s,knowledge:s.scene===2?[{person:'Mira',learns:'The receipt is forged.',source:'She reads the stamp.'}]:[]}))};
+  const ledger=knowledgeLedger(plan,[{name:'Mira',id:'person-mira'}]);
+  assert.deepEqual(ledger[0].viewer.clues,[]);
+  assert.deepEqual(ledger[1].viewer.clues.map(c=>c.what),['a bag']);
+  assert.deepEqual(ledger[1].viewer.answers,[]);
+  assert.equal(ledger[1].characters[0].id,'person-mira');
+  assert.deepEqual(ledger[1].characters[0].knows,[{fact:'The receipt is forged.',source:'She reads the stamp.',scene:2}]);
+  assert.equal(ledger[8].viewer.answers[0].question,'Where does he go?');
+  assert.equal(ledger[0].characters[0].knows.length,0);
+  assert.match(planRule(plan),/must not act on a newly learned fact before the planned scene/);
+  assert.match(planProblems({...plan,scenes:[{...plan.scenes[0],knowledge:[{person:'Stranger',learns:'A fact',source:'A letter'}]},...plan.scenes.slice(1)]}).join(' '),/unregistered person/);
+});
+test('bounded screenplay polish preserves plot anchors and unaffected scenes',()=>{
+  const original={title:'A',logline:'L',storyArc:'Arc',narrator:{name:'N'},script:[],characters:[{name:'Mira',description:'Child'}],environments:[],props:[],scenes:[
+    {title:'Doubt',beat:'Mira finds a clue',environment:'Home',characters:['Mira'],seconds:4,narration:'She finds a red receipt.',dialogue:[]},
+    {title:'Answer',beat:'Mira learns the truth',environment:'Home',characters:['Mira'],seconds:4,narration:'He was her father.',dialogue:[]}
+  ]};
+  const plan={secrets:[{truth:'He was her father',answered:2,clues:[{scene:1,what:'red receipt'}]}]};
+  const polish=structuredClone(original);polish.scenes[0].narration='She quietly finds a red receipt.';
+  assert.deepEqual(screenplayRewriteProblems(original,polish,plan,[1]),[]);
+  polish.scenes[0].narration='She finds nothing.';
+  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/removed a spoken clue/);
+  polish.scenes[0].beat='A different event';
+  assert.match(screenplayRewriteProblems(original,polish,plan,[1]).join(' '),/changed beat/);
+  const visual=structuredClone(original);visual.scenes[0].beat='Mira shows a red receipt';visual.scenes[0].narration='She finds nothing.';
+  assert.match(screenplayRewriteProblems(original,visual,plan,[1]).join(' '),/removed a spoken clue/);
+  const drift=structuredClone(original);drift.scenes[1].narration='A new ending.';
+  assert.match(screenplayRewriteProblems(original,drift,plan,[1]).join(' '),/outside the requested repair/);
 });

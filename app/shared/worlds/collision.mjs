@@ -77,7 +77,7 @@ export function worldMotionWarnings(world,town,stage,layout,stand,navigation,int
     const scale=stage.actors.find(a=>a.id===actor.id)?.scale??1;
     radii[actor.id]=.20*scale;
     const initial=stand(town,[actor.x*S,0,layout.streetZ-actor.depth],layout.streetZ,actor.id);
-    const start=toWorld([initial[0],initial[2]]),moves=[];
+    const start=toWorld(navigation?.starts?.[actor.id]??[initial[0],initial[2]]),moves=[];
     for(const [i,r] of Object.entries(nav)){
       if(stage.actions[Number(i)]?.subject!==actor.id)continue;
       const seat=r.kind==='sit'||r.kind==='stand';
@@ -97,8 +97,8 @@ export function worldMotionWarnings(world,town,stage,layout,stand,navigation,int
   for(const hit of bodyConflicts(tracks,radii,duration)){
     // Authored contact actions intentionally bring two people together.
     const intentional=(stage.actions??[]).some(a=>a.start<=hit.time&&hit.time<=a.start+a.duration
-      &&['hug','kiss','give','handshake'].includes(a.kind)
-      &&((a.subject===hit.a&&a.object===hit.b)||(a.subject===hit.b&&a.object===hit.a)));
+      &&['hug','kiss','give','handshake','holdhands'].includes(a.kind)
+      &&((a.subject===hit.a&&(a.with??a.object)===hit.b)||(a.subject===hit.b&&(a.with??a.object)===hit.a)));
     if(!intentional)warnings.push(hit.a+' and '+hit.b+': their paths collide. Adjust the timing or destination.');
   }
   return [...new Set(warnings)];

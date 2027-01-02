@@ -25,3 +25,11 @@ test('paths end at the exact requested point without a grid snap',()=>{
   assert.deepEqual(path[0],start);
   assert.deepEqual(path.at(-1),end);
 });
+
+test('stationary characters turn toward each other across room depth',()=>{
+  const town={at:{x:0,z:0}},layout={streetZ:0,actors:[{id:'A',x:0,depth:0},{id:'B',x:0,depth:2}]};
+  const stage={actions:[{subject:'A',with:'B',kind:'hug',start:0,duration:2}]};
+  const views=walkingViews(town,layout,stage,{routes:{}},{},{position:[0,2,6],target:[0,1,0]},1);
+  assert.equal(views.A.view,'back');
+  assert.ok(views.B);
+});

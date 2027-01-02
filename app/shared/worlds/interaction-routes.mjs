@@ -1,9 +1,11 @@
 /** Walk to supplied portable objects before taking or placing them. */
 import {walkMap} from './walk.mjs';
+import {worldPersonScale} from './person-scale.mjs';
 import {localPoint} from './room-layout.mjs';
 import {WORLD_SCALE as S} from '../stick3d/layout.mjs';
 import {alongRoute} from './navigation.mjs';
 import {withinReach} from './collision.mjs';
+import {smartPlan} from './smart-actions.mjs';
 
 const maps=new WeakMap(),plans=new WeakMap();
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -16,6 +18,12 @@ const frame=(spot,[x,z],streetZ)=>{
  * A path must fit the available time at walking speed. Failed interactions
  * remain on their surface and are reported to the caller. */
 export function interactionRoutes(world,town,stage,layout,stand){
+  const portable=portableRoutes(world,town,stage,layout,stand);
+  const smart=smartPlan(world,town,stage,layout,stand);
+  return {...portable,segments:{...portable.segments,...smart.segments},
+    warnings:[...(portable.warnings??[]),...smart.warnings],smart};
+}
+function portableRoutes(world,town,stage,layout,stand){
   if(!world||!town?.at||!town.placement)return {segments:{},warnings:[],blocked:[]};
   let byTown=plans.get(stage);if(!byTown){byTown=new WeakMap();plans.set(stage,byTown);}
   if(byTown.has(town.placement))return byTown.get(town.placement);
@@ -50,14 +58,16 @@ export function interactionRoutes(world,town,stage,layout,stand){
     let best=null;const candidates=[];
     for(const radius of [.3,.38,.46,.55,.64,.73,.82,.9,1])for(let i=0;i<16;i++){
       const angle=i*Math.PI/8,local=[target.x+Math.cos(angle)*radius,Z+target.z+Math.sin(angle)*radius];
-      if(spot.half&&Math.abs(local[0])>spot.half-.45)continue;
+      // Room walls and furniture in the walk map determine the usable space.
+      // The shot's half-width is only a framing hint, not a physical wall.
+      if(!spot.room&&spot.half&&Math.abs(local[0])>spot.half-.45)continue;
       const candidate=toWorld(local);
       if(target.approach){
         const [gx,gz]=target.approach,dx=gx-goal[0],dz=gz-goal[1];
         if((candidate[0]-goal[0])*dx+(candidate[1]-goal[1])*dz<.3*Math.hypot(dx,dz))continue;
       }
       if(map.blockedAt(...candidate))continue;
-      const floor=map.height(...candidate),scale=stage.actors?.find(q=>q.id===a.subject)?.scale??1;
+      const floor=map.height(...candidate),scale=worldPersonScale(stage.actors?.find(q=>q.id===a.subject));
       if(!withinReach([candidate[0],floor,candidate[1]],[goal[0],(spot.y??0)+target.y+.04,goal[1]],scale))continue;
       const frontPenalty=Math.max(0,local[1]-(Z+.55))*12;
       candidates.push({at:candidate,score:distance(previous.at,candidate)+Math.abs(radius-.52)*.6+frontPenalty});

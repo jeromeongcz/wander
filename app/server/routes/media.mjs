@@ -4,7 +4,7 @@ import { MediaCandidateError } from '../media-candidates.mjs';
 import { next, uuid, idRoute, Fault, expect, jsonBody, reply } from '../http.mjs';
 
 /** Clips and pictures of a project, and deleting a project or a file. Answers the request, or returns `next` when the address is not one of these. */
-export async function mediaRoutes({req,res,url,p,method},{mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media}){
+export async function mediaRoutes({req,res,url,p,method},{sculta,mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media}){
   // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
   const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard|retime|coverage-options|coverage))?)?$`).exec(p);
   if(mediaRoute){
@@ -92,6 +92,7 @@ export async function mediaRoutes({req,res,url,p,method},{mediaCandidates,publis
   let deleteAsset=idRoute('assets').exec(p);
   if(method==='DELETE'&&deleteAsset){
     const id=deleteAsset[1];expect(get('SELECT id FROM assets WHERE id=?',id),'Asset');
+    if(sculta.isAsset(id))throw new Fault(409,'This file belongs to a saved Sculta model. Keep the model and its reference views together.');
     // CR-009: artwork that an approved composition still holds cannot be deleted; the snapshot is JSON, so foreign keys do not see it.
     if(all('SELECT snapshot FROM sequence_compose_approvals WHERE snapshot IS NOT NULL').some(row=>row.snapshot.includes(id)))throw new Fault(409,'This artwork is part of an approved composition. Revoke or replace that composition before deleting it.');
     if(get('SELECT 1 FROM sequence_scene_versions WHERE instr(snapshot,?)>0 LIMIT 1',JSON.stringify(id)))throw new Fault(409,'This media is retained by an approved scene version. Keep the historical version or delete the owning project explicitly.');

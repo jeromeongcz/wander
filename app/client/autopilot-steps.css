@@ -1,0 +1,31 @@
+.ap-step-navigation { min-width:0; }
+.ap-step-list { display:flex; gap:.4rem; list-style:none; padding:0; margin:0; }
+.ap-step-list li { min-width:0; }
+.ap-step-list button { display:flex; gap:.45rem; align-items:center; white-space:nowrap; }
+.ap-step-list button[aria-current=step] { border-color:var(--accent,#647cf4); background:rgba(100,124,244,.17); font-weight:700; }
+.ap-step-number { font-size:.85em; }
+.ap-step-intro { width:min(100%,960px); margin:0 auto .8rem; padding:.85rem; border:1px solid var(--border,#74798755); border-radius:14px; background:var(--panel,transparent); }
+.ap-step-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .65rem; margin-bottom:.65rem; }
+.ap-step-heading strong { font-size:1.05rem; }
+.ap-step-heading small,.ap-step-help,.ap-step-name small { color:var(--muted,#a5a9b8); }
+.ap-step-intro .ap-step-list { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+.ap-step-intro .ap-step-list li > div { display:flex; align-items:center; gap:.45rem; padding:.5rem; border:1px solid var(--border,#74798755); border-radius:9px; height:100%; box-sizing:border-box; }
+.ap-step-intro .ap-step-list [data-current] > div { border-color:var(--accent,#647cf4); background:rgba(100,124,244,.17); }
+.ap-step-intro .ap-step-number { display:grid; place-items:center; border:1px solid var(--border,#74798777); border-radius:50%; width:1.55rem; height:1.55rem; flex:none; }
+.ap-step-intro [data-current] .ap-step-number { background:var(--accent,#647cf4); color:white; border-color:transparent; }
+.ap-step-name { min-width:0; font-weight:600; }
+.ap-step-name small { display:block; font-size:.72rem; font-weight:400; }
+.ap-step-help { display:block; margin-top:.65rem; }
+@media(max-width:640px) {
+  .ap-step-intro { padding:.65rem; margin-bottom:.65rem; }
+  .ap-step-intro .ap-step-list { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+  .ap-step-intro .ap-step-list li > div { padding:.4rem .3rem; gap:.3rem; }
+  .ap-step-intro .ap-step-number { width:1.3rem; height:1.3rem; font-size:.75rem; }
+  .ap-step-intro .ap-step-name { font-size:.78rem; }
+  .ap-step-intro .ap-step-name small { font-size:.65rem; }
+  .ap-step-navigation:not(.ap-step-intro) .ap-step-list { overflow-x:auto; padding:.2rem 0 .55rem; scrollbar-width:thin; }
+  .ap-step-navigation:not(.ap-step-intro) li { flex:none; }
+}
+.ap-step-navigation:not(.ap-step-intro) button .ap-step-name { text-align:left; }
+.ap-step-navigation:not(.ap-step-intro) .ap-step-list { overflow-x:auto; padding:.2rem 0 .55rem; scrollbar-width:thin; }
+.ap-step-navigation:not(.ap-step-intro) li { flex:none; }

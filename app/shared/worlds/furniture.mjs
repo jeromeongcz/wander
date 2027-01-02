@@ -1,11 +1,11 @@
-import {hasRooms,roomSize,LIVING,BEDROOM,localPoint} from './room-layout.mjs';
+import {hasRooms,roomSize,LIVING,BEDROOM,localPoint,KITCHEN_CHAIR_X} from './room-layout.mjs';
 
 /** Movable pieces share their dimensions with the house drawing and walk map. */
 export function furnitureIn(world){
   return (world?.items??[]).filter(h=>hasRooms(h)&&h.id).flatMap(h=>{
     const {w,d}=roomSize(h),x1=-w/2-LIVING,x0=x1-BEDROOM,s=(x1-w/2)/2;
     return [
-      ['kitchen','chair','Kitchen chair',-1.95,1.25,Math.PI/2,.5,.5,.83],
+      ['kitchen','chair','Kitchen chair',KITCHEN_CHAIR_X,1.25,Math.PI/2,.5,.5,.83],
       ['living','sofa','Sofa',s-.1,-d/2+.6,0,1.9,.72,.75],
       ['living','armchair','Armchair',x1+.55,.25,Math.PI/2,.85,.72,.75],
       ['living','coffee-table','Coffee table',s,.15,0,1,.55,.49],

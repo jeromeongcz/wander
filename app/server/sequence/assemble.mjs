@@ -206,13 +206,13 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const townWorld=town&&(town.world??builtInWorlds.find(w=>w.id===town.id)?.world);
   const worldPlaces=townWorld?shots.map((shot,i)=>({id:shot.id,seconds:shot.seconds,stage:shot.stage,world:townWorld,spot:townShot(shots,i,sceneOf,town)?.at})):[];
   const placementNames=placementModels(all.models,source.props??[]);
-  const placements=placeWorldStages(worldPlaces,placementNames);
+  const placements=addMovementContinuity(worldPlaces,placeWorldStages(worldPlaces,placementNames));
   if(townWorld)for(const entry of worldPlaces){
     if(!selected.has(entry.id)||!entry.spot||!entry.stage)continue;
     const here={at:entry.spot,placement:placements.get(entry.id)},layout=layout3d(entry.stage),
       plan=interactionRoutes(townWorld,here,entry.stage,layout,townStand),
       nav=worldRoutes(townWorld,here,entry.stage,layout,townStand),
-      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan,all.models,entry.seconds)];
+      warnings=[...(here.placement?.furniture?.warnings??[]),...plan.warnings,...nav.warnings,...worldMotionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan),...sceneCollisionWarnings(townWorld,here,entry.stage,layout,townStand,nav,plan,all.models,entry.seconds)];
     if(warnings.length)fail(warnings.join(' '));
   }
   if(townWorld)for(const [i,shot] of shots.entries()){
@@ -259,3 +259,4 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       actionEvents:actionEvents.sort((a,b)=>a.atMs-b.atMs),actionWarnings:spec.actionWarnings??[],...stick(q.id)};
   });
 }
+import {addMovementContinuity} from '../../shared/worlds/movement-stages.mjs';

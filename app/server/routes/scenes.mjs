@@ -19,6 +19,8 @@ export async function sceneRoutes({req,res,url,p,method},{series,exporter,timeli
   if(method==='POST'&&edit)return reply(res,200,timeline.perform(edit[1],await jsonBody(req)));
   const render=idRoute('projects','/export').exec(p);
   if(method==='POST'&&render)return reply(res,202,await exporter.start(render[1],await jsonBody(req)));
+  const reviewMap=idRoute('exports','/review-map').exec(p);
+  if(method==='GET'&&reviewMap)return reply(res,200,{map:exporter.reviewMap(reviewMap[1])});
   const exported=idRoute('exports','/(mp4|srt)').exec(p);
   if(['GET','HEAD'].includes(method)&&exported)
     return rangeResponse(req,res,exporter.file(exported[1],exported[2]),exported[2]==='mp4'?'video/mp4':'text/plain; charset=utf-8');

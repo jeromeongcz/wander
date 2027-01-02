@@ -1,7 +1,7 @@
 /** Where people and vehicles can go in a world: never through walls, furniture or water; through doors, up steps, over bridges. */
 import {furnitureIn} from './furniture.mjs';
 import {curve,footprints} from './footprints.mjs';
-import {BEDROOM,LIVING,hasRooms,roomSize} from './room-layout.mjs';
+import {BEDROOM,LIVING,hasRooms,roomSize,DINING_X} from './room-layout.mjs';
 
 const CELL=.3;
 function localPosition(it,x,z){const a=it.turn??0;return [it.x+x*Math.cos(a)+z*Math.sin(a),it.z-x*Math.sin(a)+z*Math.cos(a)];}
@@ -25,7 +25,7 @@ function storyHouse(it,options={}){
   for(const x of [x0,w/2])add(x,0,.14,d);
   for(const x of [-w/2,x1])for(const [a,b] of [[-d/2,.82],[1.98,d/2]])add(x,(a+b)/2,.16,b-a);
   // Table, counter and fridge; sofa, low table, television and shelf; bed, cabinet and desk.
-  add(-1.44,.17,1.9,.9,1.08);add(0,-d/2+.42,5.2,.68,1.12);add(2.22,-d/2+.45,.76,.64,2.1);
+  add(DINING_X,.17,1.9,.9,.864);add(0,-d/2+.42,5.2,.68,.90);add(2.22,-d/2+.45,.76,.64,1.66);
   const s=(x1-w/2)/2,b=(x0+x1)/2;
   for(const f of furnitureIn({items:[{...it,id:it.id??'__house'}]})){
     if(f.id===options.ignoreFurniture)continue;

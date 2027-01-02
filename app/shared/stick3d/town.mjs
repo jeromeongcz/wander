@@ -1,5 +1,6 @@
 /** A shot played inside the story's town: people take their places at one spot of it, the camera stays inside its walls, and the town is the set. */
 import * as THREE from 'three';
+import {worldPersonScale} from '../worlds/person-scale.mjs';
 import {paintFamilyPicture} from '../worlds/family-picture.mjs';
 import {buildWorld} from '../worlds/build.mjs';
 import {builtInWorlds} from '../worlds/world.mjs';
@@ -25,9 +26,10 @@ const SINK=[.55,1,-1.33],AT_SINK=[1.05,-.85];
  */
 export function townStick(stick){
   let {designs}=stick;
-  const {town}=stick;if(!town?.at.half&&!town?.ride)return stick;
+  const {town}=stick;if(!town)return stick;
+  let stage={...stick.stage,worldPeople:true,actors:(stick.stage.actors??[]).map(a=>({...a,scale:worldPersonScale(a)}))};
+  if(!town.at.half&&!town.ride)return {...stick,stage};
   const have=town.at.half&&roomOf(town),names=new Map((stick.designs.models??[]).map(m=>[m.id,m.name??'']));
-  let stage=stick.stage;
   if(town.ride){
     const {actor,object,driver:drives}=town.ride,thing=stage.objects.find(o=>o.id===object);
     const rider={id:actor,x:thing.x,depth:thing.depth,riding:object};
@@ -98,12 +100,12 @@ export function townCutouts(town,cutouts,designs,stage,streetZ,time=0,actors=[],
     return {...c,...(a?.providedId?{worldAnchor:a.providedId}:{}),position};
   });
 }
-/** A camera that would step back through the front wall stays inside it, with a wider lens that shows as much. */
+/** Use the existing room cutaway to give the lens space in front of the wall. */
 function held(town,cam,streetZ){
   const {front}=town.at;if(!front)return cam;
-  const max=streetZ+front,[px,py,pz]=cam.position,[tx,ty,tz]=cam.target;
+  const max=streetZ+front+5.5,[px,py,pz]=cam.position,[tx,ty,tz]=cam.target;
   if(pz<=max||tz>=max)return {...cam,position:[px,Math.min(py,2.7),pz]};
-  const k=(max-tz)/(pz-tz),position=[tx+(px-tx)*k,Math.min(ty+(py-ty)*k,2.7),max],fov=Math.min(100,2*Math.atan(Math.tan(cam.fov*Math.PI/360)/k)*180/Math.PI);
+  const k=(max-tz)/(pz-tz),position=[tx+(px-tx)*k,Math.min(ty+(py-ty)*k,2.7),max],fov=Math.min(52,2*Math.atan(Math.tan(cam.fov*Math.PI/360)/k)*180/Math.PI);
   return {...cam,position,fov};
 }
 const FEELING=['cry','surprised','sad','angry','worried','confused'];
@@ -113,7 +115,7 @@ const FEELING=['cry','surprised','sad','angry','worried','confused'];
  * closer all along, and on reaching a new place flies there, indoors through the front window.
  * `actors` are where people stand in the town, `vehicle` where something that drives is now.
  */
-export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0,vehicle}={}){
+export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0,vehicle,aspect=16/9}={}){
   let {position,target,fov}=cam;
   // In a room the lens stays on the people: the flat picture may have been aimed beside them.
   if(town.at.half&&actors.length){const xs=actors.map(a=>a.x),shift=clamp(target[0],Math.min(...xs),Math.max(...xs))-target[0];position=[position[0]+shift,position[1],position[2]];target=[target[0]+shift,target[1],target[2]];}
@@ -142,8 +144,41 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
       if(k>0){const face=[who.x,1.45,who.z],to=mix(target,face,k),move=to.map((v,i)=>v-target[i]);position=position.map((v,i)=>v+move[i]);target=to;closer(null,1-.3*k);}
     }
   }
-  // Held inside the front wall last, after every move toward the people.
+  // Wide room shots retain the full figures at the actual depth of each person.
+  if(town.at.half&&stage.shot==='wide'&&!stage.view3d&&actors.length&&!vehicle&&!town.sink&&!town.enter){
+    const targetPoint=new THREE.Vector3(
+      (Math.min(...actors.map(a=>a.x))+Math.max(...actors.map(a=>a.x)))/2,
+      .9,(Math.min(...actors.map(a=>a.z))+Math.max(...actors.map(a=>a.z)))/2);
+    const offset=new THREE.Vector3(...position).sub(new THREE.Vector3(...target));
+    const xs=actors.map(a=>a.x),zs=actors.map(a=>a.z);
+    const overlap=actors.length===2&&Math.max(...xs)-Math.min(...xs)<.65&&Math.max(...zs)-Math.min(...zs)>1;
+    offset.set(overlap?-.65:clamp(offset.x/Math.max(1,offset.z),-.3,.3),.18,1).normalize();
+    const forward=offset.clone().negate(),right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+    const up=new THREE.Vector3().crossVectors(right,forward).normalize();
+    const tan=Math.tan(fov*Math.PI/360),margin=1.15;
+    let distance=4.5;
+    for(const a of actors)for(const dx of [-.4,.4])for(const y of [0,1.85]){
+      const p=new THREE.Vector3(a.x+dx,y,a.z).sub(targetPoint),depth=p.dot(forward);
+      distance=Math.max(distance,Math.abs(p.dot(right))*margin/(tan*aspect)-depth,Math.abs(p.dot(up))*margin/tan-depth);
+    }
+    target=targetPoint.toArray();position=targetPoint.clone().addScaledVector(offset,distance).toArray();
+  }
+  // Held at the room's cutaway boundary after every move toward the people.
   ({position,target,fov}=held(town,{position,target,fov},streetZ));
+  // Refit after applying the cutaway limit. A portrait lens can otherwise
+  // crop the outer figures even though the unconstrained fit succeeded.
+  if(town.at.half&&stage.shot==='wide'&&!stage.view3d&&actors.length&&!vehicle&&!town.sink&&!town.enter){
+    const eye=new THREE.Vector3(...position),aim=new THREE.Vector3(...target),
+      forward=aim.clone().sub(eye).normalize(),
+      right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),
+      up=new THREE.Vector3().crossVectors(right,forward).normalize();
+    let tangent=Math.tan(fov*Math.PI/360);
+    for(const a of actors)for(const dx of [-.4,.4])for(const y of [0,1.85]){
+      const p=new THREE.Vector3(a.x+dx,y,a.z).sub(eye),depth=p.dot(forward);
+      if(depth>0)tangent=Math.max(tangent,1.05*Math.abs(p.dot(right))/(depth*aspect),1.05*Math.abs(p.dot(up))/depth);
+    }
+    fov=Math.max(fov,Math.min(110,2*Math.atan(tangent)*180/Math.PI));
+  }
   if(town.enter&&time<2.6){
     const {window,front}=town.at,end={position,target,fov};
     if(window){
@@ -172,7 +207,12 @@ function clearView(group,town,streetZ){
   const {half,front,key}=town.at,sala=half&&!key.endsWith('kitchen'),wide=sala?3:half?0:3.5,[left,right,low,high,near,far]=group.userData.clear;
   left.constant=-wide;right.constant=-wide;low.constant=.12;near.constant=sala?streetZ-.9:key==='terminal'?streetZ-3:streetZ-1;far.constant=-(streetZ+(sala?front:16));
   // A porch keeps its roof.
-  high.constant=sala?-2.4:key.endsWith('porch')?-2.6:-7;
+  high.constant=sala?-2.8:key.endsWith('porch')?-2.6:-7;
+  if(sala)far.constant=-(streetZ+front+5.6);
+  if(town.at.room==='kitchen'){
+    left.constant=right.constant=-(half+.3);
+    near.constant=streetZ+front-.45;far.constant=-(streetZ+front+5.6);high.constant=-2.8;
+  }
 }
 /** The town around a spot, moved so that the spot is where the stage's middle is. Each town is built once for each time of day. */
 export function townSet(town,time,streetZ,designs={},style='Cinematic Cartoon'){
@@ -211,6 +251,18 @@ export function townSet(town,time,streetZ,designs={},style='Cinematic Cartoon'){
   const furniture=new Map();
   group.traverse(o=>{if(o.userData.worldFurniture)furniture.set(o.userData.worldFurniture,o);});
   group.userData.furnitureMeshes=furniture;
+  const dishes=new Map(),peekMaterials=new Map();
+  group.traverse(o=>{
+    if(o.userData.worldSmartDish)dishes.set(o.userData.worldSmartDish,o);
+    if(!o.userData.worldPeek)return;
+    const materials=[];
+    o.traverse(part=>{
+      if(!part.isMesh)return;
+      const copy=part.material.clone();part.material=copy;materials.push(copy);
+    });
+    peekMaterials.set(o.userData.worldPeek,materials);
+  });
+  group.userData.smartDishes=dishes;group.userData.peekMaterials=peekMaterials;
   // The room cutaway removes the front wall. Furniture in the selected
   // room must remain solid even when it sits inside that cutaway volume.
   const furnitureMaterials=new Map();
@@ -226,7 +278,7 @@ export function townSet(town,time,streetZ,designs={},style='Cinematic Cartoon'){
       o.material=furnitureMaterials.get(original);
     });
   }
-  group.userData.dispose=()=>{for(const m of furnitureMaterials.values())m.dispose();built.dispose();};
+  group.userData.dispose=()=>{for(const m of furnitureMaterials.values())m.dispose();for(const list of peekMaterials.values())for(const m of list)m.dispose();built.dispose();};
   clearView(group,town,streetZ);
   return group;
 }
