@@ -40,3 +40,8 @@
   .ap-sheet { border-radius:16px 16px 0 0; max-height:88dvh; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
   .ap-character-sheet .ap-sheet { border-radius:0; height:100dvh; max-height:100dvh; }
 }
+.ap-review { display:flex; flex-direction:column; gap:.5rem; }
+.ap-review h3,.ap-review h4,.ap-review p { margin:.15rem 0; }
+.ap-review-filters button[aria-pressed=true] { border-color:var(--accent,#647cf4); font-weight:700; }
+.ap-review-finding { border-top:1px solid var(--border,#74798755); padding:.6rem 0; }
+.ap-review-finding button { margin:.25rem 0; }

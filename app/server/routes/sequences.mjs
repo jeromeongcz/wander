@@ -98,8 +98,9 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
         const all=targets(),selected=all.find(t=>t.id===body.targetId);
         if(body.version!==c.version||!selected)throw Object.assign(new Error('The selection changed. Reload it first.'),{status:409});
         if(typeof body.instruction!=='string'||!body.instruction.trim()||body.instruction.length>1200)throw Object.assign(new Error('Enter an instruction of up to 1,200 characters.'),{status:400});
+        if(body.shotId&&body.shotId!==selected.shotId)throw Object.assign(new Error('The selected shot changed. Review it again.'),{status:409});
         const candidates=body.autoSelect===true?all.filter(t=>t.tab===body.tab||body.tab==='Video'&&(t.tab==='Storyboard'||t.tab==='Video')||body.tab==='Storyboard'&&t.tab==='Video')
-          .filter(t=>!t.sceneId||t.kind==='audio'&&t.field!=='delivery'||t.sceneId===body.sceneId).slice(0,150):[selected];
+          .filter(t=>body.shotId?t.shotId===body.shotId:!t.sceneId||t.kind==='audio'&&t.field!=='delivery'||t.sceneId===body.sceneId).slice(0,150):[selected];
         if(!candidates.some(t=>t.id===selected.id))candidates.unshift(selected);
         const schema={type:'object',additionalProperties:false,required:['targetId','value','summary'],properties:{
           targetId:{type:'string',enum:candidates.map(t=>t.id)},value:{type:'string'},summary:{type:'string'}}};
@@ -110,6 +111,8 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
       }
     }
   }
+  const reviewPlan=idRoute('projects','/autopilot/review').exec(p);
+  if(reviewPlan&&method==='GET')return reply(res,200,autopilot.review(reviewPlan[1]));
   const autoRoute=idRoute('projects','/autopilot(/cancel|/pause|/recreate|/made)?').exec(p);
   if(autoRoute?.[2]==='/made'&&method==='GET')return reply(res,200,autopilot.made(autoRoute[1]));
   if(autoRoute&&method==='GET'&&(!autoRoute[2]||autoRoute[2]==='/recreate'))return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));

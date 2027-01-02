@@ -1,3 +1,4 @@
+import {productionReview} from './creative/production-review.mjs';
 // Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
 import {worldById} from './worlds/library.mjs';
@@ -732,6 +733,14 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const storyboard=scenes.map(scene=>({id:scene.production?.id??'',title:scene.title,seconds:scene.seconds,narration:scene.narration??'',shots:(scene.production?.shots??[]).map(shot=>({id:shot.id,title:shot.title,seconds:shot.seconds,purpose:shot.stage?.intent??scene.production?.objective??'',camera:shot.stage?.camera??shot.camera??'',actions:[...new Set((shot.stage?.actions??[]).map(a=>a.kind))].slice(0,8),speech:(shot.sequences??[]).filter(q=>q.kind==='dialogue'||q.kind==='narration').length,audio:audioByShot.get(shot.id)??[]}))}));
     return {storyboard,audioCheck,preflight,renderHistory,disk:exporter.capacity?.()??null,approved:!!approved,staleScenes:plans.filter(s=>!s.planned).length,output:{resolution:defaultExport.resolution,fps,captions:config.captions===false?'off':'embedded'},scenes:scenes.length,shots:scenes.reduce((n,s)=>n+(s.production?.shots?.length??0),0),seconds:scenes.reduce((n,s)=>n+s.seconds,0),characters:(draft?.characters??[]).map(c=>c.name),planned:plans.filter(s=>s.planned).length,continuityNotes:continuity.transitions.filter(t=>!t.explained).length+continuity.untracked.length,continuityUntracked:continuity.untracked.length,continuityBlockers:continuity.problems.length};
   }
+  /** Read-only review. This never requests AI work or starts a render. */
+  function review(id){
+    if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');
+    const {draft,staging,approved}=read(id);
+    let sheet=null,unavailable=false;
+    if(draft)try{sheet=sequences.inspect(id);}catch{unavailable=true;}
+    return productionReview({draft,staging,approved,sheet,unavailable});
+  }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
     const job=task.ctx.job;task.controller.abort();
@@ -746,6 +755,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     publish();return {pausing:true};
   }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,pause:pauseRun,made,review,fitVoices,trimSilence,videoCheck,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

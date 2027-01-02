@@ -2,6 +2,8 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {Check,Film,MessageCircle,Pause,Play,RefreshCw,Send,Sparkles,Users,X} from 'lucide-react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
+import {ProductionReview,type ReviewFinding} from './production-review.tsx';
+import {ExportReview} from './export-review.tsx';
 import {SequencePlayer} from './scene-production/sequence-player.tsx';
 import {useSequenceProduction} from './scene-production/use-production.ts';
 import {AudioEffectsPanel} from './scene-production/audio-effects-panel.tsx';
@@ -35,7 +37,7 @@ function savedWorkflow(doc:Creative,run?:AutoRun):Workflow{
 }
 export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,refresh,onAdvanced}:Props){
   const [tab,setTab]=useState<Tab>('Story'),[scene,setScene]=useState(''),[targetId,setTargetId]=useState('');
-  const [targets,setTargets]=useState<Target[]>([]),[chat,setChat]=useState(false),[editing,setEditing]=useState(false);
+  const [targets,setTargets]=useState<Target[]>([]),[chat,setChat]=useState(false),[editing,setEditing]=useState(false),[chatShot,setChatShot]=useState('');
   const [character,setCharacter]=useState(''),[autoSelect,setAutoSelect]=useState(true),[revision,setRevision]=useState(0);
   const [updatePlan,setUpdatePlan]=useState<Plan|null>(null);
   const [proposal,setProposal]=useState<Proposal|null>(null),[replacement,setReplacement]=useState(''),[instruction,setInstruction]=useState('');
@@ -80,12 +82,12 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
   },[base,doc.version,!!draft,revision]);
   useEffect(()=>{if(doc.config.autopilot?.output)setOutput(doc.config.autopilot.output);},[doc.config.autopilot?.output?.resolution,doc.config.autopilot?.output?.captions]);
   useEffect(()=>{setMode(savedWorkflow(doc,run));},[run?.workflow?.mode,JSON.stringify(run?.workflow?.checkpoints)]);
-  const chooseTarget=(t:Target,edit=false)=>{setTargetId(t.id);setInstruction('');setProposal(null);setReplacement(t.value);setEditing(edit);setAutoSelect(!edit);setChat(true);setError('');};
+  const chooseTarget=(t:Target,edit=false)=>{setChatShot('');setTargetId(t.id);setInstruction('');setProposal(null);setReplacement(t.value);setEditing(edit);setAutoSelect(!edit);setChat(true);setError('');};
   const contextual=targets.filter(t=>(t.tab===tab||(tab==='Video'&&!!t.characterId))&&(!selectedId||!t.sceneId||t.sceneId===selectedId));
   const openChat=()=>{const t=contextual.find(t=>t.sceneId===selectedId&&t.tab===tab)??contextual[0]??targets[0];if(t)chooseTarget(t);else{setTargetId('');setEditing(false);setChat(true);}};
   const prepare=()=>{if(!activeTarget)return;void act(editing?'Checking change':'Director is preparing a proposal',async()=>{
     const r=editing?await request<Omit<Proposal,'value'>>(base+'/director/edit',{version:doc.version,targetId:activeTarget.id,value:replacement}):
-      await request<Proposal>(base+'/director/propose',{version:doc.version,targetId:activeTarget.id,instruction,autoSelect,tab,sceneId:selectedId});
+      await request<Proposal>(base+'/director/propose',{version:doc.version,targetId:activeTarget.id,instruction,autoSelect,tab:chatShot?'Video':tab,sceneId:selectedId,shotId:chatShot||undefined});
     const p={...r,value:editing?replacement:(r as Proposal).value};setTargetId(p.target.id);setProposal(p);setReplacement(p.value);
   });};
   const apply=()=>{if(!proposal)return;void act('Saving change',async()=>{
@@ -102,13 +104,28 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
     setPreview(data);setPreviewScene(id);setPreviewVersion(doc.version);
   });
   const exports=state.exports.filter(e=>e.project_id===project.id&&e.state==='completed'&&e.result).sort((a,b)=>b.updated-a.updated);
-  const currentExport=exports.find(e=>!e.sequenceStale&&e.options.resolution!=='360p'&&parseInt(e.options.resolution)>360);
+  const fullExport=exports.find(e=>parseInt(e.options.resolution)>360&&!e.options.sceneId);
+  const currentExport=fullExport&&!fullExport.sequenceStale?fullExport:undefined;
   const latestPreview=exports.find(e=>parseInt(e.options.resolution)<=360);
   const checkpoint=run?.workflow?.pending;
   const pendingWork=!!impact||!!draft&&(!doc.approved||!doc.staging?.complete)&&!running;
   const canEdit=!running&&!busy;
   const showTab=(t:Tab)=>{setTab(t);setError('');};
   const sceneJump=(id:string)=>{setScene(id);setSeek({at:0,serial:Date.now()});};
+  const reviewFinding=(f:ReviewFinding)=>{
+    if(f.sceneId)setScene(f.sceneId);
+    if(f.tab)showTab(f.tab);
+    if(f.shotId){
+      const target=targets.find(t=>t.shotId===f.shotId&&t.choices)??targets.find(t=>t.shotId===f.shotId);
+      if(target){chooseTarget(target);setChatShot(f.shotId);setInstruction(f.text.slice(0,1200));}
+    }
+  };
+  const reviewRenderedShot=(sceneId:string,shotId:string,feedback:string)=>{
+    setScene(sceneId);const target=targets.find(t=>t.shotId===shotId&&t.choices)??targets.find(t=>t.shotId===shotId);
+    if(target){chooseTarget(target);setChatShot(shotId);setInstruction(feedback);}else showTab('Storyboard');
+  };
+  const reviewPanel=<ProductionReview projectId={project.id} version={doc.version} runUpdated={run?.updated}
+    exportRecord={fullExport} onFinding={reviewFinding}/>;
   const reviewUpdate=()=>void act('Checking production estimate',async()=>{const plan=await request<Plan>(base+'/autopilot');if(plan.problem)throw new Error(plan.problem);setUpdatePlan(plan);});
   return <section className="ap-workspace">
     <header className="project-title ap-heading"><div className="project-info"><h1>{project.title}</h1><small>Saved locally · {project.format}</small></div><button type="button" onClick={onAdvanced}>Open Creative Studio</button></header>
@@ -148,6 +165,9 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
           return <article key={id} className="ap-card">{q&&<button type="button" className="ap-thumb" onClick={()=>{sceneJump(id);playPreview(id);}}><SceneThumb projectId={project.id} format={project.format} shotId={q.id} version={doc.version}/></button>}
             <strong>{i+1}. {s.title}</strong><button disabled={!canEdit} onClick={()=>{setScene(id);const t=targets.find(t=>t.sceneId===id&&t.choices);if(t)chooseTarget(t);}}>Fix selected scene</button></article>;})}</div>
         <details className="ap-card" open><summary><Users size={16}/> Characters</summary><div className="inline">{draft?.characters.map(c=><button key={c.name} disabled={!canEdit||!c.identity} onClick={()=>setCharacter(c.identity?.id??'')}>{c.name} · Edit</button>)}</div></details>
+        {reviewPanel}
+        {fullExport&&<ExportReview exportId={fullExport.id} storyboard={scenes.map(s=>({id:s.production?.id??'',title:s.title,shots:(s.production?.shots??[]).map(q=>({id:q.id,title:q.title}))}))}
+          online={canEdit} stale={!!fullExport.sequenceStale} onReviewShot={reviewRenderedShot} onReview={()=>showTab('Storyboard')}/>}
         {latestPreview&&<div><h3>Low-resolution render</h3><video controls playsInline src={'/api/exports/'+latestPreview.id+'/mp4'}/></div>}
       </section>}
       {tab==='Export'&&<section className="panel form"><h2>Export</h2>
@@ -156,6 +176,7 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
         <p>Aspect ratio · {project.format}</p><button disabled={!!busy||running||!doc.approved} onClick={()=>render(false)}>Render with these settings</button>
         <button disabled={!canEdit} onClick={()=>void act('Saving export settings',async()=>{await request(base+'/director/output',{version:doc.version,output});await refresh();})}>Save export settings</button>
         {currentExport?<><video controls playsInline src={'/api/exports/'+currentExport.id+'/mp4'}/><a className="button primary" href={'/api/exports/'+currentExport.id+'/mp4'} download="WanderHub-export.mp4">Download MP4</a></>:<p>No current full-resolution video is available yet.</p>}
+        {reviewPanel}
         <details className="ap-card"><summary>Cover and publishing</summary><Suspense fallback={<Progress label="Loading publishing tools"/>}>
           <Publish facebook={state.facebook} jobs={state.jobs} watermark={watermarkOf(state.publish,project.id)} project={project}
             scenes={state.scenes.filter(s=>s.project_id===project.id)} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={doc}

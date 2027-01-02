@@ -1,3 +1,10 @@
+## 2027-01-02: Integrated Autopilot production review
+
+- Video and Export now show a shared review of saved plan blockers, creative suggestions and unverified checks. It includes first-viewer concerns, prop continuity, shot and audio checks, and available measurements from the latest full export.
+- Review findings link to the relevant workspace. A shot finding or feedback marked in a saved full video opens Director Chat scoped to that shot. The user reviews the proposal before applying it and starts any subsequent render.
+- The Video workspace can review a saved full export using its original timing map. Earlier exports are labeled as stale and cannot directly submit changes to the current shot.
+- TypeScript, the production build, 40 focused server tests and a Chromium review smoke test at desktop and phone widths passed. The browser test used an offline fixture. No live AI provider, native video render or audible acceptance was exercised in this slice.
+
 ## 2027-01-02: Six-step Autopilot workspace
 
 - Added Story, Script, Storyboard, Audio, Video and Export views over the shared project data.
