@@ -11,7 +11,7 @@ export function smartObjects(world,spot,positions={}){
   const out=[];
   const add=(key,label,actions,stand,face,hands,tool=null,extra={})=>{
     if(extra.furniture&&positions[extra.furniture]){
-      const [dx,dz]=positions[extra.furniture].map((v,i)=>v-extra.origin[i]);
+      const {x,z}=positions[extra.furniture],dx=x-extra.origin[0],dz=z-extra.origin[1];
       const move=([x,z])=>[x+dx,z+dz];
       stand=move(stand);face=move(face);hands=hands.map(([x,y,z])=>[x+dx,y,z+dz]);
     }

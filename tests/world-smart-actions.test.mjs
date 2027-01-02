@@ -87,6 +87,33 @@ test('rotated houses retain room-local targets and deterministic contact',()=>{
   assert.ok(smartPose(p,spot,[{id:'A',x:0,z:2}],[0,2,8],4,2.7).contacts.A);
 });
 
+test('smart targets follow saved furniture positions in a rotated house',()=>{
+  const rotated={items:[{...world.items[0],x:8,z:6,turn:Math.PI/2}]};
+  const spot=placesIn(rotated).find(p=>p.houseId==='opal-1'&&p.room==='living');
+  const original=smartObjects(rotated,spot).find(t=>t.id.endsWith('/table'));
+  const moved=smartObjects(rotated,spot,{[original.furniture]:{x:original.origin[0]+.5,z:original.origin[1]+.25}})
+    .find(t=>t.id===original.id);
+  const shifted=p=>[p[0]+.25,p[1]-.5];
+  const close=(actual,expected)=>actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<1e-9));
+  close(moved.stand,shifted(original.stand));
+  close(moved.face,shifted(original.face));
+  const [x,y,z]=original.hands[0];
+  close(moved.hands[0],[x+.25,y,z-.5]);
+});
+
+test('cached plans account for furniture moving during the shot',()=>{
+  const table=target('living','table'),spot=at('living');
+  const s=stage(table,[action('wipeSurface',table)]);
+  const layout=layout3d(s);
+  const still=smartPlan(world,{at:spot,placement:{furniture:{initial:{},moves:[]}}},s,layout,townStand);
+  assert.equal(still.events.length,1);
+  const moving=smartPlan(world,{at:spot,placement:{furniture:{initial:{},moves:[{id:table.furniture}]}}},s,layout,townStand);
+  assert.equal(moving.events.length,0);
+  assert.match(moving.warnings[0],/moves during this shot/);
+  const restored=smartPlan(world,{at:spot,placement:{furniture:{initial:{},moves:[]}}},s,layout,townStand);
+  assert.equal(restored,still);
+});
+
 test('a high saved camera cannot project the sink into the character’s face',()=>{
   const sink=target('kitchen','sink'),s=stage(sink,[action('washDishes',sink)]),p=plan('kitchen',s);
   assert.equal(workViewFits(p,at('kitchen'),4,{position:[0,5,7]},s),false);

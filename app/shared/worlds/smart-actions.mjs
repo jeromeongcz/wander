@@ -19,7 +19,7 @@ export function smartPlan(world,town,stage,layout,stand){
   if(!world||!town?.at||(stage.actions??[]).every(a=>!smartKind(a.kind)))return {segments:{},warnings:[],events:[]};
   let byTown=cache.get(stage);if(!byTown){byTown=new WeakMap();cache.set(stage,byTown);}
   let bySpot=byTown.get(town.at);if(!bySpot){bySpot=new Map();byTown.set(town.at,bySpot);}
-  const key=JSON.stringify([town.placement?.furniture?.initial??{},town.placement?.motionStarts??{},town.placement?.smartDishes??{}]);
+  const key=JSON.stringify([town.placement?.furniture?.initial??{},town.placement?.furniture?.moves??[],town.placement?.motionStarts??{},town.placement?.smartDishes??{}]);
   if(bySpot.has(key))return bySpot.get(key);
   const spot=town.at,Z=layout.streetZ,targets=new Map(smartObjects(world,spot,town.placement?.furniture?.initial).map(t=>[t.id,t]));
   const positions=town.placement?.furniture?.initial??{};

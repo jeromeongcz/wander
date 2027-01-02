@@ -1,3 +1,8 @@
+## 2027-01-02: Smart object furniture fixes
+
+- Fixed saved furniture positions being read as arrays and included furniture moves in the smart-action plan cache key.
+- Added regression tests for rotated houses and moving furniture. All 27 targeted tests and TypeScript checks passed.
+
 ## 2027-01-02: Compact visual choices in Autopilot
 
 - Added the existing two character style previews and reusable 3D world picker to the new-video Autopilot form. Style and world selections are saved in the same creative config as the detailed planner; the character style dropdown was replaced by thumbnails.
