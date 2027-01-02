@@ -10,8 +10,28 @@ const Viewer=lazy(()=>import('./sculta-viewer.tsx').then(m=>({default:m.ScultaVi
 export type ScultaAsset={id:string;library_id:string;title:string;glb_id:string;
   files:{iso:{id:string}};settings:{template:string;scale:number;color:string}};
 
-export function ScultaModelViewer({assetId}:{assetId:string}){
-  return <Suspense fallback={<Progress label="Loading 3D viewer"/>}><Viewer assetId={assetId}/></Suspense>;
+// Vite bundles these real models for the read-only web preview.
+const previewObjects=[
+  {id:'lunch-box',title:'Lunch box · Sculta',image:new URL('../server/sculta/presets/lunch-box-iso.png',import.meta.url).href,
+    model:new URL('../server/sculta/presets/lunch-box.glb',import.meta.url).href},
+  {id:'mug',title:'Mug · Sculta',image:new URL('../server/sculta/presets/mug-iso.png',import.meta.url).href,
+    model:new URL('../server/sculta/presets/mug.glb',import.meta.url).href},
+];
+export function ScultaModelViewer({assetId,src}:{assetId:string;src?:string}){
+  return <Suspense fallback={<Progress label="Loading 3D viewer"/>}><Viewer assetId={assetId} src={src}/></Suspense>;
+}
+
+function PreviewObjects(){
+  const [view,setView]=useState('');
+  return <section aria-label="Saved 3D objects" className="sculta-assets">
+    <h3>Saved 3D objects</h3><p>Explore the bundled Sculta models in this read-only preview.</p>
+    <div className="sculta-asset-grid">{previewObjects.map(item=><article className="sculta-asset-card" key={item.id}>
+      {view===item.id?<ScultaModelViewer assetId={item.id} src={item.model}/>:<img src={item.image} alt={item.title}/>}
+      <strong>{item.title}</strong>
+      <button type="button" onClick={()=>setView(view===item.id?'':item.id)}><Box size={16}/> {view===item.id?'Show image':'View 3D'}</button>
+      <a className="button" href={item.model} download={item.id+'.glb'}><Download size={16}/> Download GLB</a>
+    </article>)}</div>
+  </section>;
 }
 
 /** The same saved objects are available in Assets and in the Storyboard picker. */
@@ -24,7 +44,7 @@ export function ScultaAssets({onUse,onUseImage,images=[],linked=[]}:{onUse?:(ass
     let live=true;request<ScultaAsset[]>('/sculta-assets').then(v=>{if(live)setItems(v);}).catch(e=>{if(live)setError(e.message);});
     return()=>{live=false;};
   },[]);
-  if(isPreview())return <p className="muted">3D objects are available in local WanderHub.</p>;
+  if(isPreview())return <PreviewObjects/>;
   const shown=(items??[]).filter(x=>x.title.toLowerCase().includes(query.trim().toLowerCase()));
   return <section aria-label="Saved 3D objects" className="sculta-assets">
     <h3>Saved 3D objects</h3>

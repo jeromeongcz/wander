@@ -1,3 +1,9 @@
+## 2027-01-03: Sculta objects in the web preview
+
+- The static preview now displays the bundled lunch box and mug in Assets → Artwork & Media → Objects, with interactive 3D viewing and GLB downloads.
+- Preview objects are read-only. Saving and linking project assets still require local WanderHub.
+- TypeScript, the preview build and a mobile Chromium test loading the actual GLB passed.
+
 ## 2027-01-03: Lunch box and mug in Objects
 
 - Bundled the validated Sculta lunch box and mug, including GLB files, source scripts and reference views.
