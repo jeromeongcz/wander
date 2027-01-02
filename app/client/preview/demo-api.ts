@@ -2,6 +2,7 @@ import type { State, Project, Scene } from '../../shared/model.ts';
 import catalogs from './catalog-fixtures.json';
 import sceneFixture from './scene-fixture.json';
 import { configDefault } from '../../shared/creative.ts';
+import { builtInWorlds } from '../../shared/worlds/world.mjs';
 
 const KEY='wanderhub-preview-data-v1';
 const unavailable='This action is simulated in the preview and is unavailable here. No local server, AI provider, model, download, or renderer is connected.';
@@ -37,6 +38,12 @@ export function previewUnavailableMessage(){return unavailable;}
 function result(path:string,method:string,body:any):{status:number;value:any}{
   const parts=path.split('?')[0]!.split('/').filter(Boolean).map(decodeURIComponent);
   if(parts[0]==='state')return {status:200,value:state};
+  // Built-in worlds are available for browsing in the static preview.
+  if(parts[0]==='worlds'&&method==='GET'){
+    if(parts.length===1)return {status:200,value:builtInWorlds.map(world=>({...world,builtIn:true}))};
+    if(parts.length===3&&parts[2]==='designs'&&builtInWorlds.some(world=>world.id===parts[1]))
+      return {status:200,value:{}};
+  }
   if(parts[0]==='events')return {status:200,value:{ok:true}};
   if(parts[0]==='audio-production'&&parts.length===1)return {status:200,value:{profiles:{draft:0,approved:0,archived:0},globalAssets:0,globalJobs:0,resources:[{id:'zonos',name:'Zonos3-Mini',optional:true,state:'unknown',detail:'Runtime details are unavailable in this preview.'},{id:'whisper',name:'Whisper',optional:true,state:'unknown',detail:'Recognition is not connected in this preview.'}]}};
   if(parts[0]==='motion-effects'&&parts[1]==='sam2'&&parts.length===2&&method==='GET')return {status:200,value:catalogs.sam2};

@@ -3866,3 +3866,22 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .autopilot-choice .world-pick .sample-name{font-size:11px}
 .autopilot-choice .world-pick>.subtle{min-height:30px;padding:4px 7px;font-size:11px}
 .autopilot-choice .world-pick>button.world-redraw{width:25px;height:25px}
+
+
+/* Keep Autopilot's visual choices readable on phones. */
+@media(max-width:620px){
+  .autopilot-start{padding:12px;gap:12px}
+  .autopilot-setup,.autopilot-visuals{grid-template-columns:minmax(0,1fr);gap:10px}
+  .autopilot-choice{padding:10px;gap:9px}
+  .autopilot-choice .sample-grid,.autopilot-choice .world-picks{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:8px
+  }
+  .autopilot-choice .sample-name,.autopilot-choice .world-pick .sample-name{
+    font-size:12px;line-height:1.25;overflow-wrap:anywhere;min-height:2.5em
+  }
+  .autopilot-choice .world-pick{min-width:0}
+  .autopilot-choice .world-pick>.subtle{min-height:44px;font-size:12px}
+  .autopilot-choice .world-pick>button.world-redraw{width:34px;height:34px}
+  .autopilot-choice .sample-cover{width:100%;height:auto}
+  .autopilot-choice .sample-tile{min-height:44px}
+}

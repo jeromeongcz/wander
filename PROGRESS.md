@@ -1,3 +1,9 @@
+## 2027-01-02: Mobile Autopilot layout and preview worlds
+
+- Display visual choices in two responsive columns on phones, with more space for labels and touch controls.
+- Serve read-only built-in worlds and designs in the static preview so the world picker loads without a simulated-action error.
+- TypeScript, the preview build, and targeted navigation and preview-world tests passed.
+
 ## 2027-01-02: Separate Create and Create Video
 
 - Added Create as the simplified Autopilot entry point, including saved storyboard review and links to Creative Studio.
