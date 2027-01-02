@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,screenplayRewriteProblems,viewerImproved} from '../app/shared/story-plan.mjs';
+import {planProblems,readerConcerns,knowledgeLedger,viewerImproved,screenplayRewriteProblems} from '../app/shared/story-plan.mjs';
 import {readerPrompt,writeStoryPlan,planRule} from '../app/server/creative/story-plan.mjs';
 import {breath,narrativePrompt,retainStaging} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
