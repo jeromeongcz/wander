@@ -1035,7 +1035,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </div>
       <EnhancedBrief value={config.details} factual={fact} disabled={disabled||locked||stale} onChange={v=>patch('details',v)}/>
     </form>
-      <form className="form sources-box" hidden={tab!=='research'} onSubmit={e=>{e.preventDefault();void send('config','Saving sources',{version:seenVersion,config});}}>
+      {!newVideo&&<form className="form sources-box" hidden={tab!=='research'} onSubmit={e=>{e.preventDefault();void send('config','Saving sources',{version:seenVersion,config});}}>
         <div className="line"><div><h3>Research sources <small className="muted">{fact?'(required for factual videos)':'(optional)'}</small></h3>
           <p className="muted">The AI suggests sources from its own knowledge. It can’t browse, so open each link, check it, then tick “I checked this source”. Only checked sources are sent back to the AI.</p></div>
           <button type="button" className="primary ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={suggestOff} onClick={()=>confirmAi(researchRoute,'Suggest sources with AI?',['Sends your topic, story idea and the sources you already have to the provider.','It can’t browse: suggestions come from its own knowledge and arrive unchecked, so you decide which to keep.'],'Suggest sources',()=>void send('generate','Suggesting sources',{version:seenVersion,sources:true},false))}><Sparkles size={15}/> Suggest sources with AI</button></div>
@@ -1054,7 +1054,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           {!locked&&<button type="button" disabled={disabled||stale||config.sources.length>=8} onClick={()=>patch('sources',[...config.sources,newSource()])}>Add a source myself</button>}
           {!newVideo&&!locked&&<button disabled={disabled||stale||!configDirty}>Save sources</button>}
         </div>
-      </form>
+      </form>}
     <div hidden={tab!=='script'} className="form"><TabBlockers issues={report?.issues??[]} area="script" tab="Script Writing"/>
       {!!draft?.households?.length&&<section className="soft-details"><h3>Family homes</h3>{draft.households.map(h=><p key={h.name}><strong>{h.name}</strong> · {h.address??'Address pending'}<br/><small>{h.members.join(', ')}</small></p>)}</section>}
       {staging&&<div className="message"><strong>{scriptLocked?'Script approved':'Script awaiting approval'}</strong><p>{scriptLocked?'Scene planning uses this approved narrative. Unlock the script before editing its narrative; saved scene plans and media are kept.':'Review the complete narrative, narration and dialogue, then approve the script before generating any production shots.'}</p>{fact&&!scriptLocked&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the reviewed sources support the script.</label>}</div>}
