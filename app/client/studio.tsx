@@ -4,7 +4,7 @@ import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ListChecks, ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Compass, Cpu, Image, Languages, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
+  Compass, Cpu, Globe, Image, Languages, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -28,7 +28,9 @@ import { watermarkOf } from '../shared/publish.ts';
 import { configDefault, languages } from '../shared/creative.ts';
 import { currentWorld, defaultWorld } from '../shared/stick3d/looks.mjs';
 import { generationDefaults, migrateVisualConfig, renderingStyles } from '../shared/image-generation-v2.ts';
-import { characterStyles } from '../shared/rendering-styles.ts';
+import { characterStyles, renderingStyleByName } from '../shared/rendering-styles.ts';
+import { styleThumbnail } from './style-thumbnail.ts';
+import { SampleGrid } from './concept-samples.tsx';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { Settings, useSettings } from './settings.tsx';
 import { AudioAssets } from './audio-assets.tsx';
@@ -48,6 +50,7 @@ const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module
 const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
 const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:module.StoryDiscovery})));
 const Worlds = lazy(()=>import('./worlds.tsx').then(m=>({default:m.Worlds})));
+const WorldPicker = lazy(()=>import('./worlds.tsx').then(m=>({default:m.WorldPicker})));
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
@@ -480,8 +483,23 @@ export function Studio() {
       <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={8} value={draft} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Tell us the story, the characters, the problem and the twist. A few sentences are enough."/></label>
       <div className="autopilot-setup" aria-label="Video setup">
         <label className="autopilot-option"><span className="autopilot-option-heading"><Languages size={17} aria-hidden="true"/> Language</span><select value={draftConfig[0].language} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select><small>Voice, narration and dialogue</small></label>
-        <label className="autopilot-option"><span className="autopilot-option-heading"><Palette size={17} aria-hidden="true"/> Character style</span><select value={draftConfig[0].renderingStyle} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,renderingStyle:e.target.value as CreativeConfig['renderingStyle']}))}>{characterStyles.map(x=><option key={x}>{x}</option>)}</select><small>How your characters are drawn</small></label>
         <label className="autopilot-option"><span className="autopilot-option-heading"><Film size={17} aria-hidden="true"/> Video format</span><select value={newProject.format} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select><small>Choose portrait or landscape</small></label>
+      </div>
+      <div className="autopilot-visuals">
+        <section className="autopilot-choice" aria-label="Character art style">
+          <header><Palette size={17} aria-hidden="true"/><div><strong>Character art style</strong><small>How your people are drawn</small></div></header>
+          <SampleGrid label="Character art style" items={characterStyles} art={styleThumbnail}
+            selected={[draftConfig[0].renderingStyle??characterStyles[0]!]}
+            onPick={name=>draftConfig[1](p=>({...p,renderingStyle:name as CreativeConfig['renderingStyle']}))}/>
+          <small className="autopilot-choice-note">{renderingStyleByName(draftConfig[0].renderingStyle??'')?.description}</small>
+        </section>
+        <section className="autopilot-choice" aria-label="3D Worlds">
+          <header><Globe size={17} aria-hidden="true"/><div><strong>3D Worlds</strong><small>Reusable places for your story</small></div></header>
+          <Suspense fallback={<p role="status" className="muted">Loading worlds…</p>}>
+            <WorldPicker chosen={draftConfig[0].town}
+              onPick={id=>draftConfig[1](p=>({...p,town:id,townSpots:undefined,world3d:id?(p.world3d??defaultWorld):p.world3d}))}/>
+          </Suspense>
+        </section>
       </div>
       <p className="muted">AI decides the length, number of scenes, shots, timing, cameras and reusable 3D settings. It stops before video rendering; you start the render when your laptop is ready.</p>
       <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with Autopilot</button>
