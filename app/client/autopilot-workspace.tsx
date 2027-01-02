@@ -2,6 +2,8 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {Check,Film,MessageCircle,Pause,Play,RefreshCw,Send,Sparkles,Users,X} from 'lucide-react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
+import {AutopilotSteps} from './autopilot-steps.tsx';
+import {autopilotSteps,autopilotStepStatuses,type AutopilotStep} from '../shared/autopilot.ts';
 import {ProductionReview,type ReviewFinding} from './production-review.tsx';
 import {ExportReview} from './export-review.tsx';
 import {SequencePlayer} from './scene-production/sequence-player.tsx';
@@ -19,8 +21,7 @@ import type {AutoRun} from './create-with-ai.tsx';
 import type {Preview} from './scene-production/production-types.ts';
 
 const Publish=lazy(()=>import('./publish-step.tsx').then(m=>({default:m.PublishStep})));
-const tabs=['Story','Script','Storyboard','Audio','Video','Export'] as const;
-type Tab=typeof tabs[number];
+type Tab=AutopilotStep;
 import {defaultWorkflow,WorkflowChoice,type Workflow} from './autopilot-options.tsx';
 import {genres,languages} from '../shared/creative.ts';
 import {renderingStyles,type RenderingStyle} from '../shared/rendering-styles.ts';
@@ -130,7 +131,7 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
   return <section className="ap-workspace">
     <header className="project-title ap-heading"><div className="project-info"><h1>{project.title}</h1><small>Saved locally · {project.format}</small></div><button type="button" onClick={onAdvanced}>Open Creative Studio</button></header>
     <div className="ap-progress"><Progress label={running?(run.doing||run.detail||'Production running'):checkpoint?'Waiting for '+checkpoint+' review':run?.detail??'Story draft'} done={running?Math.max(0,['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','video-fix','approve','export'].indexOf(run.step)):undefined} total={15}/></div>
-    <nav className="ap-tabs" aria-label="Create steps">{tabs.map((t,i)=><button key={t} type="button" aria-current={tab===t?'step':undefined} onClick={()=>showTab(t)}><span>{i+1}</span>{t}</button>)}</nav>
+    <AutopilotSteps active={tab} onSelect={showTab} statuses={run?autopilotStepStatuses(run,!!currentExport):undefined}/>
     {busy&&<Progress label={busy}/>}
     {error&&<p className="error" role="alert">{error}</p>}
     {pendingWork&&!running&&<div className="message ap-notice"><div><strong>Production needs an update</strong><p>{impact?.length?impact.map(s=>s.title).join(' · '):'Review the saved plan before rendering.'} Existing outputs are kept. Updating may use AI requests.</p></div>
@@ -203,7 +204,7 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
         {!canEdit&&<p className="message">Pause production before editing or requesting a proposal.</p>}
         {!targets.length?<p>Generate a script to make editing targets available.</p>:<>
           <label>Selection<select value={targetId} onChange={e=>{const t=targets.find(t=>t.id===e.target.value);if(t){chooseTarget(t,editing);setAutoSelect(false);}}}>
-            {[...new Set([tab,...tabs])].map(group=><optgroup key={group} label={group}>{targets.filter(t=>t.tab===group).map(t=><option value={t.id} key={t.id}>{t.label}</option>)}</optgroup>)}
+            {[...new Set([tab,...autopilotSteps])].map(group=><optgroup key={group} label={group}>{targets.filter(t=>t.tab===group).map(t=><option value={t.id} key={t.id}>{t.label}</option>)}</optgroup>)}
           </select></label>
           {activeTarget&&<><small>Current selection · {activeTarget.label}</small>
             {proposal?<><p>{proposal.summary??'Review this change before applying.'}</p><p><strong>Current</strong> {proposal.target.value||'Empty'}</p>

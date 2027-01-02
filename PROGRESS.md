@@ -1,3 +1,9 @@
+## 2027-01-02: Show Autopilot steps before creating a project
+
+- The initial Create screen now shows Story, Script, Storyboard, Audio, Video and Export above the story form. Story is active and the remaining steps are pending.
+- The mobile layout uses two rows so all six steps are visible. Saved projects retain editable step navigation with production status labels as Autopilot runs.
+- TypeScript, the production build, two status tests and a Chromium smoke test at 1280, 390 and 320 pixels passed. The browser test also saved a draft and opened Script. No live AI or video rendering was used.
+
 ## 2027-01-02: Integrated Autopilot production review
 
 - Video and Export now show a shared review of saved plan blockers, creative suggestions and unverified checks. It includes first-viewer concerns, prop continuity, shot and audio checks, and available measurements from the latest full export.

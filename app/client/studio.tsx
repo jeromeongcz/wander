@@ -22,6 +22,7 @@ import {filterProjects, isExported, noFilter, projectTabs, type ProjectTab,synop
 import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
+import { AutopilotSteps } from './autopilot-steps.tsx';
 import {WorkflowChoice,defaultWorkflow,type Workflow} from './autopilot-options.tsx';
 const AutopilotWorkspace=lazy(()=>import('./autopilot-workspace.tsx').then(m=>({default:m.AutopilotWorkspace})));
 import { Storyboard } from './storyboard.tsx';
@@ -616,7 +617,7 @@ export function Studio() {
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Create'&&isNew&&<section className="work creative-studio autopilot-layout">
-        <div className="studio-col"><h1>Create</h1>{renderAutopilotStart()}</div>
+        <div className="studio-col"><h1>Create</h1><AutopilotSteps active="Story"/>{renderAutopilotStart()}</div>
       </section>}
       {page==='Create'&&!isNew&&!project&&online&&!pending&&<section className="panel form"><h1>Opening Autopilot</h1><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Create'&&project&&!isNew&&(legacyArchived||planUnreadable)&&<section className="panel form">
