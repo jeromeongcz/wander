@@ -4,7 +4,7 @@ import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ListChecks, ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
+  Compass, Cpu, Image, Languages, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -479,9 +479,11 @@ export function Studio() {
       <div className="section-head"><span className="section-icon"><Sparkles size={18}/></span><div><h2>Tell Wander your story</h2><p>AI writes the screenplay, plans scenes and shots, directs the characters, prepares audio, and checks its work.</p></div></div>
       <label><span>Title <small>(optional)</small></span><input maxLength={100} value={newProject.title} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name it from your story"/></label>
       <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={8} value={draft} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Tell us the story, the characters, the problem and the twist. A few sentences are enough."/></label>
-      <div className="inline"><label>Language<select value={draftConfig[0].language} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select></label>
-      <label>Character style<select value={draftConfig[0].renderingStyle} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,renderingStyle:e.target.value as CreativeConfig['renderingStyle']}))}>{characterStyles.map(x=><option key={x}>{x}</option>)}</select></label>
-      <label>Video format<select value={newProject.format} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select></label></div>
+      <div className="autopilot-setup" aria-label="Video setup">
+        <label className="autopilot-option"><span className="autopilot-option-heading"><Languages size={17} aria-hidden="true"/> Language</span><select value={draftConfig[0].language} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select><small>Voice, narration and dialogue</small></label>
+        <label className="autopilot-option"><span className="autopilot-option-heading"><Palette size={17} aria-hidden="true"/> Character style</span><select value={draftConfig[0].renderingStyle} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,renderingStyle:e.target.value as CreativeConfig['renderingStyle']}))}>{characterStyles.map(x=><option key={x}>{x}</option>)}</select><small>How your characters are drawn</small></label>
+        <label className="autopilot-option"><span className="autopilot-option-heading"><Film size={17} aria-hidden="true"/> Video format</span><select value={newProject.format} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select><small>Choose portrait or landscape</small></label>
+      </div>
       <p className="muted">AI decides the length, number of scenes, shots, timing, cameras and reusable 3D settings. It stops before video rendering; you start the render when your laptop is ready.</p>
       <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with Autopilot</button>
       <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button>
@@ -623,7 +625,7 @@ export function Studio() {
           <button type="button" onClick={()=>goto('Projects')}>Back to Projects</button>
         </section>}
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
-        {project.step===0&&workspaceReady&&<div className="creative-studio">
+        {project.step===0&&workspaceReady&&<div className={'creative-studio'+(isNew&&!advancedNew?' autopilot-layout':'')}>
           <div className="studio-col">
           {isNew&&!advancedNew?renderAutopilotStart():<><Suspense fallback={panelLoading}>{renderPlanner()}</Suspense>{isNew&&<button type="button" onClick={()=>setAdvancedNew(false)}>Back to simple Autopilot</button>}</>}
           </div>
