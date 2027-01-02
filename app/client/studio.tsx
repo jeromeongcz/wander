@@ -489,7 +489,8 @@ export function Studio() {
   const renderPlanner=()=>project?(
             <CreativePlanner key={project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
               limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
-              newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
+              newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan,autopilot:startAutopilot}:undefined}
+              onAutopilot={!isNew?()=>{setProjectTab('all');setProjectFilter(noFilter);setAutopilotPromptId(project.id);goto('Projects');}:undefined}
               online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
               work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
               titleField={isNew?<div className="project-title-field"><label><span>Project title <small>(optional)</small></span>
