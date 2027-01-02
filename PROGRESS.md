@@ -1,3 +1,9 @@
+## 2027-01-03: Lunch box and mug in Objects
+
+- Bundled the validated Sculta lunch box and mug, including GLB files, source scripts and reference views.
+- Assets → Artwork & Media → Objects installs the bundled models into the local object library on first visit. Both can be viewed in 3D and selected from Storyboard.
+- Installation verifies file hashes and is repeatable. Focused server tests and a mobile Chromium save, selection and 3D viewer test passed. The static Vercel preview cannot run the local library.
+
 ## 2027-01-02: Reusable Sculta objects
 
 - Added Save to Assets in the Storyboard Sculta editor. Saved models remain available after their source project is deleted.

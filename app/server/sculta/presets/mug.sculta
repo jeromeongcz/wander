@@ -1,0 +1,7 @@
+units("mm")
+body = cyl(39,91,z0=0,segs=64) | cut(cyl(33.5,88,z0=7,segs=64)) | mat("Ivory glazed ceramic",color=(0.95,0.86,0.69),roughness=0.22)
+foot = cyl(35,4,z0=-2,segs=64) | cut(cyl(30,6,z0=-3,segs=64)) | mat("Ceramic foot",color=(0.82,0.71,0.53),roughness=0.52)
+handle = torus(24,6,segs=48,rings=16) | rot(90,0,0) | move(49,0,48) | mat("Ivory glazed handle",color=(0.95,0.86,0.69),roughness=0.22)
+band = cyl(39.5,9,z0=13,segs=64) | cut(cyl(38.5,11,z0=12,segs=64)) | mat("Teal glaze band",color=(0.06,0.37,0.39),roughness=0.24)
+stripe = cyl(39.55,1.6,z0=25,segs=64) | cut(cyl(38.5,3.6,z0=24,segs=64)) | mat("Ochre glaze line",color=(0.82,0.48,0.17),roughness=0.3)
+rim = cyl(39.4,2.5,z0=87,segs=64) | cut(cyl(33,4.5,z0=86,segs=64)) | mat("Teal rim",color=(0.06,0.37,0.39),roughness=0.24)

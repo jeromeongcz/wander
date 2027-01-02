@@ -42,7 +42,15 @@ test('Sculta builds a real GLB and reference views, links approved images, and k
   assert.ok(Object.values(model.checks).every(p=>p.watertight&&!p.non_manifold_edges));
   const saved=await f.ok(route+'/'+prop.id+'/save',{modelId:model.id});
   assert.deepEqual((await f.doc()).draft.props.find(p=>p.id===prop.id).referenceIds,[],'saving does not link the object');
-  assert.equal((await f.ok('/sculta-assets')).find(a=>a.id===saved.id).glb_id,model.files.glb.id);
+  const assets=await f.ok('/sculta-assets');
+  assert.equal(assets.find(a=>a.id===saved.id).glb_id,model.files.glb.id);
+  for(const title of ['Lunch box · Sculta','Mug · Sculta']){
+    const preset=assets.find(a=>a.title===title);assert.ok(preset);
+    const glb=Buffer.from(await (await fetch(f.url+'/api/assets/'+preset.glb_id)).arrayBuffer());
+    assert.equal(glb.subarray(0,4).toString(),'glTF');
+    assert.ok(Object.values(preset.checks).every(p=>p.watertight&&!p.non_manifold_edges));
+  }
+  assert.deepEqual((await f.ok('/sculta-assets')).map(a=>a.id).sort(),assets.map(a=>a.id).sort(),'installation is idempotent');
   const linked=await f.ok(route+'/'+prop.id+'/approve',{modelId:model.id});
   assert.equal(linked.libraryId,saved.libraryId);
   assert.ok((await f.doc()).draft.props.find(p=>p.id===prop.id).referenceIds.includes(linked.libraryId));
@@ -68,6 +76,9 @@ test('Sculta builds a real GLB and reference views, links approved images, and k
   const spare=(await f.doc()).draft.props.find(p=>p.name==='Spare phone');
   await f.ok(route+'/'+spare.id+'/use',{assetId:saved.id});
   assert.deepEqual((await f.doc()).draft.props.find(p=>p.id===spare.id).referenceIds,[saved.libraryId]);
+  const mug=assets.find(a=>a.title==='Mug · Sculta');
+  await f.ok(route+'/'+spare.id+'/use',{assetId:mug.id});
+  assert.ok((await f.doc()).draft.props.find(p=>p.id===spare.id).referenceIds.includes(mug.library_id));
   const deleted=await fetch(f.url+'/api/projects/'+f.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
   assert.equal(deleted.status,200);
   assert.equal((await f.ok('/sculta-assets')).find(a=>a.id===saved.id).glb_id,model.files.glb.id);

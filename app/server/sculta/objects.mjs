@@ -3,6 +3,7 @@ import {Worker} from 'node:worker_threads';
 import {open,rename,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {compileObject,objectSettings,scultaTemplates,suggestedTemplate} from './templates.mjs';
+import {installScultaPresets} from './presets.mjs';
 
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const digest=x=>createHash('sha256').update(x).digest('hex');
@@ -139,6 +140,7 @@ export function createScultaObjects({store,media,creative,publish}){
     publish();return {id:key,libraryId:lib.id,reused:false};
   }
   function assets(){
+    if(installScultaPresets({store,media}))publish();
     return all('SELECT s.*,l.title FROM sculta_library s JOIN library_entries l ON l.id=s.library_id ORDER BY s.created DESC')
       .map(s=>({...s,files:JSON.parse(s.files),settings:JSON.parse(s.settings),checks:JSON.parse(s.checks)}));
   }
@@ -146,6 +148,7 @@ export function createScultaObjects({store,media,creative,publish}){
     const o=object(p,id),c=creative.read(p);
     if(o.locked)throw fail(409,'Unlock this object in Creative Studio before linking a reference.');
     if(typeof (referenceId??libraryId)!=='string')throw fail(400,'Choose a saved object.');
+    if(!referenceId&&installScultaPresets({store,media}))publish();
     const saved=referenceId?get("SELECT id AS library_id FROM library_entries WHERE id=? AND role='Object' AND approved IS NOT NULL",referenceId):
       get('SELECT library_id FROM sculta_library WHERE id=?',libraryId??'');
     if(!saved)throw fail(404,'Saved object not found.');
