@@ -8,7 +8,7 @@ export type Route={provider:Provider;model:string;reasoning:string};
 export type Routes={default:Route|null;overrides:Record<string,Route>};
 export type ModelOption={id:string;label:string;reasoning:string[]};
 export type Source={id:string;title:string;url:string;excerpt:string;verified:boolean};
-export type CreativeConfig={genre:string[];style:string;duration:number;/** The scenes of the script set the duration. */autoLength?:boolean;language:string;quality:string;
+export type CreativeConfig={autopilot?:import('./autopilot.ts').AutopilotPreferences;genre:string[];style:string;duration:number;/** The scenes of the script set the duration. */autoLength?:boolean;language:string;quality:string;
   visualTheme?:string;renderingStyle?:RenderingStyle;world3d?:string|null;storyPlan?:boolean;town?:string;townSpots?:Record<string,string>;generation?:GenerationPreferences;motionPlanning?:MotionPlanning;mode:string;dialogue:boolean;captions:boolean;sceneCount:number;shotsPerScene?:number;minActionsPerShot?:number;sources:Source[];details?:BriefDetails};
 export type Profile={name:string;description:string;identity?:Identity};
 export type Household={name:string;members:string[];decor:{wall:string;roof:string;kitchen:string[];living:string[];bedroom:string[]};address?:string;houseId?:string};

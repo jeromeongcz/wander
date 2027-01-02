@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
 import {cardSeconds} from './creative/speech-rebalance.mjs';
 import {factualKinds} from '../shared/creative.ts';
-import {defaultExport} from '../shared/export.ts';
+import {defaultExport,exportSizes} from '../shared/export.ts';
 import {continuityLedger} from '../shared/creative-continuity.mjs';
 import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
@@ -24,6 +24,7 @@ import {designTargets} from './creative/stick-design.mjs';
 import {createVideoCheck} from './video-check.mjs';
 import {roomedIn} from '../shared/stick/design-check.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
+import {workflowOptions,checkpointAfter} from './creative/director-workflow.mjs';
 
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','video-fix','approve','export'];
 /** The export of a video that is finished: nothing is changed, so it only looks again when something was. */
@@ -59,11 +60,12 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
     requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
   if(!all('PRAGMA table_info(autopilot_runs)').some(c=>c.name==='export_only'))store.exec('ALTER TABLE autopilot_runs ADD COLUMN export_only INTEGER NOT NULL DEFAULT 0');
+  if(!all('PRAGMA table_info(autopilot_runs)').some(c=>c.name==='workflow'))store.exec(`ALTER TABLE autopilot_runs ADD COLUMN workflow TEXT NOT NULL DEFAULT '{"mode":"autopilot","checkpoints":[],"passed":[],"pending":null}'`);
   // A run belongs to this process: one left running by a closed app waits for Continue.
   run("UPDATE autopilot_runs SET state='stopped',detail=CASE export_only WHEN 1 THEN 'The app was closed. Press Export the video to go on.' ELSE 'The app was closed. Press Continue to go on.' END,updated=? WHERE state='running'",Date.now());
   const read=id=>creative.read(id);
   const videoCheck=createVideoCheck({store,sequences,shotLook}),{kept,keep}=videoCheck;
-  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,choosing:r.state==='paused'&&JSON.parse(r.log).at(-1)?.text===CHOOSE,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
+  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,exportOnly:!!r.export_only,workflow:JSON.parse(r.workflow),choosing:r.state==='paused'&&JSON.parse(r.log).at(-1)?.text===CHOOSE,pausing:!!active.get(r.project_id)?.ctx.pausing,doing:active.get(r.project_id)?.ctx.doing??'',since:active.get(r.project_id)?.ctx.since??null,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title,shotIds:s.production.shots.map(q=>q.id)}));
 
@@ -578,7 +580,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(let tries=0;tries<2;tries++){
       if(tries){note(ctx,'The video did not render, so it was started again: '+(row?.detail??row?.stage??'no reason was given.'));await approve(ctx);}
       say(ctx,'Rendering the video');
-      job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded',watermark:watermark(ctx.id)??undefined});
+      job=await exporter.start(ctx.id,{...defaultExport,...ctx.output,fps:sheetOf(ctx).selectedFps??30,captions:ctx.output?.captions??(read(ctx.id).config.captions===false?'off':'embedded'),watermark:watermark(ctx.id)??undefined});
       row=await finished(ctx,'export_jobs',job.id);
       if(row?.state!=='failed'||/disk space|Install the local|HYPERFRAMES_BROWSER_PATH/.test(row.detail??''))break;
     }
@@ -603,7 +605,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** What a run needs before it may start; returns its estimate. */
   function agreed(id,body,again=false){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
-    if([body.stopBeforeExport,body.stopAtReferences,body.exportOnly].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop at References and before the export.');
+    workflowOptions(body.workflow);
+    if(body.output&&(!exportSizes.includes(body.output.resolution)||!['off','embedded','srt'].includes(body.output.captions)))
+      throw error(400,'Choose a valid resolution and caption mode.');
+    if([body.stopBeforeExport,body.stopAtReferences,body.exportOnly,body.resumeCheckpoint].some(v=>typeof (v??false)!=='boolean'))throw error(400,'Choose whether to stop at References and before the export.');
     if(!again&&(active.has(id)||fixes.running(id)))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     if(body.exportOnly){if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'Project not found.');if(!read(id).draft)throw error(409,'There is no video to export yet.');return {budget:0};}
@@ -627,17 +632,30 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const plan=agreed(id,body),{exportOnly=false}=body,stopBeforeExport=!exportOnly&&body.stopBeforeExport!==false,steps=exportOnly?exportSteps:autopilotSteps;
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
     if(!exportOnly)allowAgain();
-    const controller=new AbortController(),old=get('SELECT log,state,step,detail FROM autopilot_runs WHERE project_id=?',id);
-    const ctx={id,exportOnly,resumeIncompleteReview:old?.state==='stopped'&&old?.step==='script'&&old?.detail?.includes('first-viewer screenplay review did not finish'),signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
+    const controller=new AbortController(),old=get('SELECT log,state,step,detail,workflow FROM autopilot_runs WHERE project_id=?',id);
+    const prior=old?JSON.parse(old.workflow):null;
+    const options=body.workflow===undefined&&prior?workflowOptions(prior):workflowOptions(body.workflow);
+    const same=prior&&prior.mode===options.mode&&JSON.stringify(prior.checkpoints)===JSON.stringify(options.checkpoints);
+    const workflow={...options,passed:same&&old.state!=='completed'?[...(prior.passed??[])]:[],pending:null};
+    if(body.resumeCheckpoint===true&&same&&prior.pending&&!workflow.passed.includes(prior.pending))workflow.passed.push(prior.pending);
+    const saveWorkflow=()=>{run('UPDATE autopilot_runs SET workflow=?,updated=? WHERE project_id=?',JSON.stringify(workflow),Date.now(),id);publish();};
+    const ctx={id,exportOnly,output:body.output,resumeIncompleteReview:old?.state==='stopped'&&old?.step==='script'&&old?.detail?.includes('first-viewer screenplay review did not finish'),signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
     run(`INSERT INTO autopilot_runs(project_id,state,step,detail,requests,budget,log,export_id,created,updated,export_only) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',export_only=excluded.export_only,step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now(),exportOnly?1:0);
+    saveWorkflow();
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
       let state='completed',detail=stopBeforeExport?'Ready to render. Every shot passed Check video. Start the export when your laptop is ready.':'Your video is ready.';
-      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);}}
+      try{for(const step of steps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');halt(ctx);save(ctx,{step,detail:'',doing:'',since:Date.now()});await attempt(ctx,step);
+        const checkpoint=checkpointAfter[step];
+        if(checkpoint&&workflow.mode==='guided'&&workflow.checkpoints.includes(checkpoint)&&!workflow.passed.includes(checkpoint)){
+          workflow.pending=checkpoint;saveWorkflow();ctx.chosen=true;
+          throw new Final('Paused for '+checkpoint+' review. Edit any tab, then continue when ready.');
+        }
+      }}
       catch(e){
         state=controller.signal.aborted?'cancelled':ctx.pausing||ctx.chosen?'paused':'stopped';
-        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'&&!ctx.chosen?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
+        detail=ctx.chosen&&workflow.pending?e.message:state==='cancelled'?'Cancelled. Everything made so far is kept.':state==='paused'&&!ctx.chosen?'Paused. Everything made so far is kept. Press Continue to go on from here.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
         if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
       }
       letGo(ctx);if(exportOnly)detail=detail.replace('press Continue','press Export the video').replace('Press Continue','Press Export the video');

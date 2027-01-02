@@ -13,6 +13,7 @@ import { wantsSequences } from '../../shared/sequences.ts';
 import { randomUUID } from 'node:crypto';
 import { briefInput, expandedProfile, extendedPlan, productionSchema, sequenceProductionSchema, validateProduction } from './production.mjs';
 import { CreativeError } from './providers.mjs';
+import {workflowOptions} from './director-workflow.mjs';
 
 const bad=(s)=>new CreativeError(400,s,'validation');
 const shape=(properties)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -59,7 +60,14 @@ export function settingsInput(value){
     const r=object(g.referenceConditioning);
     if(Object.keys(r).some(k=>!['weight','startAt','endAt'].includes(k))||!Number.isFinite(r.weight)||r.weight<.05||r.weight>1||!Number.isFinite(r.startAt)||!Number.isFinite(r.endAt)||r.startAt<0||r.endAt>1||r.startAt>=r.endAt)throw bad('Reference conditioning needs weight 0.05–1 and sampling start/end between 0 and 1, with end after start.');
   }
-  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.storyPlan===true?{storyPlan:true}:{}),...(v.town?{town:v.town,...(v.townSpots?{townSpots:{...v.townSpots}}:{})}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
+  let autopilot;
+  if(v.autopilot!==undefined){
+    const a=object(v.autopilot);
+    if(!['AI Decide',...renderingStyles].includes(a.artChoice)||a.artResolved!==undefined&&typeof a.artResolved!=='boolean')throw bad('Choose a supported Autopilot art style.');
+    if(a.output&&(!['720p','1080p'].includes(a.output.resolution)||!['embedded','srt','off'].includes(a.output.captions)))throw bad('Choose valid Autopilot output settings.');
+    autopilot={artChoice:a.artChoice,artResolved:a.artResolved===true,workflow:workflowOptions(a.workflow),...(a.output?{output:a.output}:{})};
+  }
+  const result={...(autopilot?{autopilot}:{}),...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.storyPlan===true?{storyPlan:true}:{}),...(v.town?{town:v.town,...(v.townSpots?{townSpots:{...v.townSpots}}:{})}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
     style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),...(v.autoLength===true?{autoLength:true}:{}),

@@ -288,3 +288,16 @@ test('Continue can retain a saved script after an incomplete viewer review',asyn
   assert.equal(next.run.state,'completed',next.run.detail);
   assert.match(next.said,/First-viewer review was incomplete/);
 });
+
+test('Guided checkpoints pause and resume without repeating earlier work',async t=>{
+  const workflow={mode:'guided',checkpoints:['script','audio','video']};
+  const first=await project(t,{choice:{stopBeforeExport:true,workflow}});
+  assert.equal(first.run.state,'paused');assert.equal(first.run.workflow.pending,'script');assert.equal(first.seen.voices,0);
+  const second=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(second.run.state,'paused');assert.equal(second.run.workflow.pending,'audio');
+  assert.deepEqual(second.run.workflow.passed,['script']);
+  const third=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(third.run.state,'paused');assert.equal(third.run.workflow.pending,'video');
+  const last=await first.go({stopBeforeExport:true,workflow,resumeCheckpoint:true});
+  assert.equal(last.run.state,'completed');assert.equal(last.run.workflow.pending,null);assert.equal(last.seen.renders,0);
+});

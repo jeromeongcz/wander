@@ -26,6 +26,7 @@ import {createPlanApprovals} from './plan-approvals.mjs';
 import {createRejectedAnswers} from './rejected-answers.mjs';
 import {createGeneration} from './generation.mjs';
 import {createAiQuestions} from './ai-questions.mjs';
+import {directorTargets,directorImpact,applyDirectorValue} from './director-workflow.mjs';
 export {exactRoute,routeFor} from './common.mjs';
 
 const processNames=new Map(processes);
@@ -267,19 +268,20 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(short.length)throw error(409,short.length+' scene'+(short.length===1?' needs':'s need')+' more speech time than '+(short.length===1?'its':'their')+' length: '+short.map(x=>(x.title||'Scene '+(x.index+1))+' is '+Math.ceil(x.excess)+'s short').join('; ')+'. Lengthen the video or shorten the speech, then save.','speech_overflow');
     return saveDraft(id,body);
   }
-  function saveDraft(id,body,afterPersist){
+  function saveDraft(id,body,afterPersist,director=false){
     const p=projectBy(id), c=read(id);requireVersion(body,c);
     const opts=validation(id,{workInProgress:body.draft?.schemaVersion===2});
     const validated=validatePlan(body.draft,c.config,p.kind,false,opts);
     // Phase 2 (D1): an approved plan accepts only production edits to existing scenes. The check compares what the client sent with
     // the approved draft, before normalization, so a changed narration is refused rather than silently restored.
-    if(c.approved&&!sceneScopedChange(c.draft,body.draft))throw error(409,'Unlock the approved plan before editing.');
+    if(!director&&c.approved&&!sceneScopedChange(c.draft,body.draft))throw error(409,'Unlock the approved plan before editing.');
     const narrativeEdited=!!c.draft?.stagedPlanning&&scriptFingerprint(c.draft,p,c.config)!==scriptFingerprint(validated,p,c.config);
     // Taking out a "character" that is only others speaking together changes no words, so the script and its scene plans stay approved.
     const joined=narrativeEdited&&c.draft.characters.filter(x=>!validated.characters.some(y=>y.name===x.name)).reduce((d,x)=>joinSpeakers(d,x.name),c.draft);
     const sameWords=!!joined&&joined!==c.draft&&scriptFingerprint(joined,p,c.config)===scriptFingerprint(validated,p,c.config);
-    if(narrativeEdited&&!sameWords&&c.staging?.scriptApproved)throw error(409,'Unlock the approved script before changing its narrative. Existing scene plans and media will be kept.');
+    if(!director&&narrativeEdited&&!sameWords&&c.staging?.scriptApproved)throw error(409,'Unlock the approved script before changing its narrative. Existing scene plans and media will be kept.');
     const draft=retainStaging(c.draft,guardVisual(c.draft,validatePlan(narrativeEdited?validated:synchronizeSpeech(c.draft,validated,error),c.config,p.kind,false,opts)));
+    if(director&&narrativeEdited&&draft.stagedPlanning)draft.stagedPlanning.approvedScript=null;
     if(sameWords&&c.staging?.scriptApproved){
       draft.stagedPlanning.approvedScript=scriptFingerprint(draft,p,c.config);
       for(const s of draft.scenes)if(c.staging.scenes.some(x=>x.id===s.production?.id&&x.planned))draft.stagedPlanning.planned[s.production.id]=sceneBasis(draft,s,p,c.config);
@@ -291,7 +293,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(introduced)throw error(400,introduced.message,'validation');
     }
     const dependentScenes=(c.staging?.scenes??[]).filter(s=>s.planned&&!draft.stagedPlanning?.planned?.[s.id]);
-    tx(()=>{persist(id,{...c,draft,approved:dependentScenes.length?null:c.approved,version:c.version+1});afterPersist?.(c.version+1);});publish();return read(id);
+    tx(()=>{persist(id,{...c,draft,approved:dependentScenes.length||director?null:c.approved,version:c.version+1});afterPersist?.(c.version+1);});publish();return read(id);
   }
   function restore(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
@@ -369,12 +371,74 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   // Each file below holds one job. They are made last, because they use what is defined above.
   const {speechRebalance,restoreReceipts,timingRepair,productionRepair,scopedProductionRepair}=createPlanRepairs({store,validation,projectBy,read,requireVersion,conflict,persist,publish,backupRepair,saveDraft,routes,asking,generate:(...a)=>generate(...a)});
+  /** Validate the exact current version and scope before saving a reviewed director change. */
+  function directorEdit(id,body){
+    const c=read(id);projectBy(id);requireVersion(body,c);
+    if(!c.draft)throw error(409,'Create a script first.');
+    const available=directorTargets(c.draft);
+    const changes=Array.isArray(body.changes)?body.changes:[{targetId:body.targetId,value:body.value}];
+    if(!changes.length||changes.length>12||new Set(changes.map(x=>x.targetId)).size!==changes.length)throw error(400,'Choose valid fields to change.');
+    const targets=changes.map(x=>available.find(t=>t.id===x.targetId));
+    if(targets.some(t=>!t))throw error(404,'This field is no longer available.');
+    if(changes.length>1&&(!targets[0].characterId||targets.some(t=>t.characterId!==targets[0].characterId)))throw error(400,'Edit one character at a time.');
+    let draft=c.draft;
+    for(const [i,change] of changes.entries())draft=applyDirectorValue(draft,targets[i],change.value);
+    const target=targets[0],affected=directorImpact(c.draft,target);
+    const short=speechWarnings(draft.scenes);
+    if(short.length)throw error(409,'The changed speech needs more time in: '+short.map(x=>x.title).join(', ')+'. Shorten the line or adjust timing first.');
+    if(body.apply!==true)return {version:c.version,target,affected};
+    if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for the creative job to finish.');
+    return saveDraft(id,{version:c.version,draft},undefined,true);
+  }
+  function directorOutput(id,body){
+    const c=read(id);projectBy(id);requireVersion(body,c);
+    const {resolution,captions}=body.output??{};
+    if(!['720p','1080p'].includes(resolution)||!['embedded','srt','off'].includes(captions))throw error(400,'Choose valid export settings.');
+    const autopilot={artChoice:c.config.autopilot?.artChoice??c.config.renderingStyle, ...c.config.autopilot,workflow:c.config.autopilot?.workflow??{mode:'autopilot',checkpoints:[]},output:{resolution,captions}};
+    // Export preferences do not change the approved production.
+    tx(()=>persist(id,{...c,config:{...c.config,autopilot},version:c.version+1}));publish();return read(id);
+  }
+  function directorStory(id,body){
+    const p=projectBy(id),c=read(id);requireVersion(body,c);
+    const s=body.story??{}, title=typeof s.title==='string'?s.title.trim():'',premise=typeof s.premise==='string'?s.premise.trim():'';
+    if(!title||title.length>100||!premise||premise.length>40000||!['9:16','16:9','1:1'].includes(s.format)||
+      !['AI Decide',...renderingStyles].includes(s.artChoice))throw error(400,'Enter valid story settings.');
+    const config=settingsInput({...c.config,genre:s.genre===c.config.genre[0]?c.config.genre:[s.genre],language:s.language,duration:s.duration,autoLength:s.autoLength===true,
+      renderingStyle:s.artChoice==='AI Decide'?c.config.renderingStyle:s.artChoice,
+      autopilot:{...c.config.autopilot,artChoice:s.artChoice,artResolved:s.artChoice!=='AI Decide'||(c.config.autopilot?.artChoice==='AI Decide'&&c.config.autopilot.artResolved===true),
+        workflow:c.config.autopilot?.workflow??{mode:'autopilot',checkpoints:[]}}});
+    const affected=(c.draft?.scenes??[]).map(s=>({id:s.production.id,title:s.title}));
+    if(body.apply!==true)return {version:c.version,affected};
+    if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for the creative job to finish.');
+    const nextProject={...p,title,premise,format:s.format,title_custom:1};
+    let draft=c.draft?restyledDraft(c.draft,nextProject,c.config,config):null;
+    if(draft){
+      draft.title=title;
+      if(p.premise!==premise||p.format!==s.format||c.config.language!==config.language||c.config.duration!==config.duration||JSON.stringify(c.config.genre)!==JSON.stringify(config.genre)){
+        if(draft.stagedPlanning){draft.stagedPlanning.approvedScript=null;draft.stagedPlanning.planned={};}
+      }
+    }
+    tx(()=>{
+      run('UPDATE projects SET title=?,title_custom=1,premise=?,format=?,updated=? WHERE id=?',title,premise,s.format,now(),id);
+      persist(id,{...c,config,draft,approved:null,version:c.version+1});
+    });
+    publish();return read(id);
+  }
+  function resolveDirectorStyle(id,body){
+    const p=projectBy(id),c=read(id);requireVersion(body,c);
+    if(!renderingStyles.includes(body.style))throw error(400,'Choose a supported artwork style.');
+    const config=settingsInput({...c.config,renderingStyle:body.style,autopilot:{...c.config.autopilot,
+      artChoice:'AI Decide',artResolved:true,workflow:c.config.autopilot?.workflow??{mode:'autopilot',checkpoints:[]}}});
+    tx(()=>persist(id,{...c,config,draft:c.draft?restyledDraft(c.draft,p,c.config,config):null,
+      approved:c.config.renderingStyle===body.style?c.approved:null,version:c.version+1}));
+    publish();return read(id);
+  }
   const {unlockScript,approveScript,confirmScenePlan,confirmScenePlans,approveScene,approve,unlock}=createPlanApprovals({store,projectBy,read,requireVersion,asking,persist,publish,validation,seedSceneKeys});
   const {prepareRejected,compileRecovery,previewRejected,recoverRejected}=createRejectedAnswers({store,projectBy,read,conflict,asking,seriesContext,validation,persist,notice,publish});
   const {retry,generate}=createGeneration({store,savedDesigns,designing,read,publish,notice,routes,projectBy,requireVersion,photos,validation,assertFree,seriesContext,persist,active,catalog,adapters,conflict,
     drawReference});
   const {runReview,askOnce,suggestEffects,effectProposal}=createAiQuestions({store,projectBy,assertFree,active,publish,notice,catalog,adapters,routeOf,read,routes,conflict});
-  return {designSteps,outdoors,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {directorEdit,directorOutput,directorStory,resolveDirectorStyle,directorBrief:projectBy,designSteps,outdoors,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

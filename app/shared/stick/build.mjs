@@ -58,11 +58,13 @@ const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,..
 const faceOf=(cast,look)=>look.baby||look.toddler?{...cast.frame,head:cast.body(look).head-.15}:cast.frame;
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home,tiles)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home,tiles})}};
+places['Bold Line Cartoon Stickman']=places[storytime];
 places[storybook]=places[cinema3d]=places[cinematic];
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75},// Their heads sit higher, a child's with its big hair most of all.
   [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),grasp:(pose,look)=>graspOf(pose,storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:()=>.75}};
 // The same rig and movements, with people and a finish of its own.
+casts['Bold Line Cartoon Stickman']=casts[storytime];
 casts[cinema3d]={...casts[storybook],child:look=>look.baby?BABY:look.toddler?.6:.75,Person:CinemaPerson,body:look=>bookBody(cinematicLook(look)),grasp:(pose,look)=>graspOf(pose,cinematicLook(look))};
 export const drawsPeople=style=>!!casts[style];
 // shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.

@@ -22,15 +22,17 @@ import {filterProjects, isExported, noFilter, projectTabs, type ProjectTab,synop
 import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
+import {WorkflowChoice,defaultWorkflow,type Workflow} from './autopilot-options.tsx';
+const AutopilotWorkspace=lazy(()=>import('./autopilot-workspace.tsx').then(m=>({default:m.AutopilotWorkspace})));
 import { Storyboard } from './storyboard.tsx';
 import {studioRoute,newVideoId} from '../shared/studio-navigation.ts';
 import { JobToasts } from './job-toast.tsx';
 import { PublishStep } from './publish-step.tsx';
 import { watermarkOf } from '../shared/publish.ts';
-import { configDefault, languages } from '../shared/creative.ts';
+import { configDefault, languages, genres } from '../shared/creative.ts';
 import { currentWorld, defaultWorld } from '../shared/stick3d/looks.mjs';
 import { generationDefaults, migrateVisualConfig, renderingStyles } from '../shared/image-generation-v2.ts';
-import { characterStyles, renderingStyleByName } from '../shared/rendering-styles.ts';
+import { characterStyles, renderingStyleByName, renderingStyles as supportedStyles } from '../shared/rendering-styles.ts';
 import { styleThumbnail } from './style-thumbnail.ts';
 import { SampleGrid } from './concept-samples.tsx';
 import type { CreativeConfig } from '../shared/creative.ts';
@@ -414,7 +416,7 @@ export function Studio() {
     if(!online||pendingRef.current)return;
     void action('Saving project',async()=>{
       const {id}=await request<{id:string}>('/projects',{
-        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config:draftConfig[0]
+        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config:page==='Create'?{...draftConfig[0],autopilot:draftConfig[0].autopilot??{artChoice:'AI Decide',workflow:defaultWorkflow}}:draftConfig[0]
       });
       history.replaceState(null,'',page==='Create'?'#autopilot='+id:'#project='+id);
       setSelected(id);setPage(page==='Create'?'Create':'Workspace');setDialog(null);
@@ -426,7 +428,7 @@ export function Studio() {
     if(!online||pendingRef.current||!draft.trim()||!ai)return;
     void action('Saving story for Autopilot',async()=>{
       const chosen=draftConfig[0];
-      const config:CreativeConfig={...chosen,...(page==='Create'?{autoLength:true,sceneCount:0,shotsPerScene:0}:{}),
+      const config:CreativeConfig={...chosen,...(page==='Create'?{sceneCount:0,shotsPerScene:0,autopilot:chosen.autopilot??{artChoice:'AI Decide',workflow:defaultWorkflow}}:{}),
         quality:'Cinematic',mode:'Guided',details:{...chosen.details,fields:chosen.details?.fields??{},research:'automatic'},
         generation:{...migrateVisualConfig(chosen).generation,productionMode:'guided'}};
       const {id}=await request<{id:string}>('/projects',{
@@ -477,41 +479,32 @@ export function Studio() {
                 {projectJobs.length?jobRows(projectJobs.slice(0,3)):<p className="muted">No jobs yet. Imported previews will appear here.</p>}
               </section>
   </>:null;
-  // Creative Studio is the sole editable creative planning workspace.
+
+  const createWorkflow:Workflow=draftConfig[0].autopilot?.workflow??defaultWorkflow;
+  const artChoice=draftConfig[0].autopilot?.artChoice??'AI Decide';
   const renderAutopilotStart=()=>(
-    <section className="panel form autopilot-start" aria-label="Create with Autopilot">
-      <div className="section-head"><span className="section-icon"><Sparkles size={18}/></span><div><h2>Tell Wander your story</h2><p>AI writes the screenplay, plans scenes and shots, directs the characters, prepares audio, and checks its work.</p></div></div>
-      <label><span>Title <small>(optional)</small></span><input maxLength={100} value={newProject.title} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name it from your story"/></label>
-      <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={8} value={draft} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Tell us the story, the characters, the problem and the twist. A few sentences are enough."/></label>
-      <div className="autopilot-setup" aria-label="Video setup">
-        <label className="autopilot-option"><span className="autopilot-option-heading"><Languages size={17} aria-hidden="true"/> Language</span><select value={draftConfig[0].language} disabled={!!pending} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select><small>Voice, narration and dialogue</small></label>
-        <label className="autopilot-option"><span className="autopilot-option-heading"><Film size={17} aria-hidden="true"/> Video format</span><select value={newProject.format} disabled={!!pending} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select><small>Choose portrait or landscape</small></label>
+    <section className="panel form autopilot-start" aria-label="Create with AI">
+      <div className="section-head"><span className="section-icon"><Sparkles size={18}/></span><div><h2>Tell Wander your story</h2><p>Enter an idea and let Wander prepare the production.</p></div></div>
+      <label>Title <small>(optional)</small><input maxLength={100} value={newProject.title} onChange={e=>setNewProject(p=>({...p,title:e.target.value}))} placeholder="AI can name your story"/></label>
+      <label>Story idea<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={7} value={draft} onChange={e=>setNewProject(p=>({...p,premise:e.target.value}))} placeholder="Describe the characters, their problems, and any details you want to keep."/></label>
+      <div className="autopilot-setup">
+        <label>Genre<select value={draftConfig[0].genre[0]??'AI decides'} onChange={e=>draftConfig[1](p=>({...p,genre:[e.target.value]}))}>{genres.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Language<select value={draftConfig[0].language} onChange={e=>draftConfig[1](p=>({...p,language:e.target.value}))}>{languages.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Duration<select value={draftConfig[0].autoLength?'auto':String(draftConfig[0].duration)} onChange={e=>draftConfig[1](p=>({...p,autoLength:e.target.value==='auto',duration:e.target.value==='auto'?30:Number(e.target.value),sceneCount:0}))}>
+          <option value="auto">AI Decide</option>{[15,30,60,120,180,300,480,600].map(n=><option key={n} value={n}>{n<60?n+' seconds':n/60+' minutes'}</option>)}</select></label>
+        <label>Art style<select value={artChoice} onChange={e=>{const choice=e.target.value;draftConfig[1](p=>({...p,...(choice==='AI Decide'?{}:{renderingStyle:choice as CreativeConfig['renderingStyle']}),autopilot:{artChoice:choice as NonNullable<CreativeConfig['autopilot']>['artChoice'],artResolved:choice!=='AI Decide',workflow:p.autopilot?.workflow??defaultWorkflow}}));}}>
+          <option>AI Decide</option>{supportedStyles.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Video format<select value={newProject.format} onChange={e=>setNewProject(p=>({...p,format:e.target.value as Project['format']}))}><option value="9:16">9:16 portrait</option><option value="16:9">16:9 landscape</option></select></label>
       </div>
-      <div className="autopilot-visuals">
-        <section className="autopilot-choice" aria-label="Character art style">
-          <header><Palette size={17} aria-hidden="true"/><div><strong>Character art style</strong><small>How your people are drawn</small></div></header>
-          <SampleGrid label="Character art style" items={characterStyles} art={styleThumbnail}
-            selected={[draftConfig[0].renderingStyle??characterStyles[0]!]}
-            onPick={name=>draftConfig[1](p=>({...p,renderingStyle:name as CreativeConfig['renderingStyle']}))}/>
-          <small className="autopilot-choice-note">{renderingStyleByName(draftConfig[0].renderingStyle??'')?.description}</small>
-        </section>
-        <section className="autopilot-choice" aria-label="3D Worlds">
-          <header><Globe size={17} aria-hidden="true"/><div><strong>3D Worlds</strong><small>Reusable places for your story</small></div></header>
-          <Suspense fallback={<p role="status" className="muted">Loading worlds…</p>}>
-            <WorldPicker chosen={draftConfig[0].town}
-              onPick={id=>draftConfig[1](p=>({...p,town:id,townSpots:undefined,world3d:id?(p.world3d??defaultWorld):p.world3d}))}/>
-          </Suspense>
-        </section>
-      </div>
-      <Storyboard draft={null}/>
-      <p className="muted">AI decides the length, number of scenes, shots, timing, cameras and reusable 3D settings. It stops before video rendering; you start the render when your laptop is ready.</p>
-      <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with Autopilot</button>
-      <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button>
-      <button type="button" onClick={()=>create()}>Open Create Video</button></div>
-      {!ai&&<p role="status">Choose an AI provider in <button type="button" className="text-button" onClick={()=>{goto('Settings');setSetting('ai');}}>Settings</button> to start Autopilot. You can save the story as a draft now.</p>}
+      <details><summary>Production mode</summary><WorkflowChoice value={createWorkflow} onChange={v=>draftConfig[1](p=>({...p,autopilot:{artChoice:p.autopilot?.artChoice??'AI Decide',artResolved:p.autopilot?.artResolved,workflow:v}}))}/></details>
+      <p className="muted">Autopilot plans and checks the production continuously. Start the native video render when your computer is ready.</p>
+      <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with AI</button>
+        <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button></div>
+      {!ai&&<p role="status">Choose an AI provider in <button type="button" className="text-button" onClick={()=>{goto('Settings');setSetting('ai');}}>Settings</button> to start.</p>}
       {pending&&<Progress label={pending}/>}
     </section>
   );
+
   const renderPlanner=()=>project?(
             <CreativePlanner key={project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
               limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
@@ -630,44 +623,12 @@ export function Studio() {
         <h2>Project needs attention</h2><p>Open this project in Create Video to review its saved workspace status.</p>
         <button type="button" onClick={()=>open(project)}>Open in Create Video</button>
       </section>}
-      {page==='Create'&&project&&!isNew&&!legacyArchived&&!planUnreadable?<section className="work">
-        <div className="project-title"><button type="button" className="icon" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>
-          <div className="project-info"><h1>{project.title}</h1><small>Autopilot · {project.format}</small></div>
-          <button type="button" onClick={()=>{open(project);void action('Opening Creative Studio',()=>request('/projects/'+project.id,{step:0}));}}>Open in Create Video</button></div>
-        <Storyboard draft={creativeDoc?.draft} onEdit={sceneId=>{
-          try{localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
-            localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
-          open(project);void action('Opening scene plan',()=>request('/projects/'+project.id,{step:0}));
-        }}/>
-        <CreateWithAi projectId={project.id} title={project.title} hideStoryboard
-          autoPrompt={autopilotPromptId===project.id} onAutoPromptDone={()=>setAutopilotPromptId('')}
-          planVersion={creativeDoc?.version} run={state.autopilot?.find(r=>r.projectId===project.id)}
-          jobs={state.jobs.filter(j=>j.project_id===project.id||scenes.some(s=>s.id===j.scene_id))}
-          made={scenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==project.id).length>1}
-          online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[project.id]:(turns[project.id]??0)+1}))}
-          exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===project.id)?.exportId)?.sequenceStale}
-          exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===project.id)?.exportId)?.result}
-          onReview={()=>{open(project);void action('Opening plan',()=>request('/projects/'+project.id,{step:0}));}}
-          onReviewScene={(sceneId,change)=>{
-            try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,change:change.trim()}));
-              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
-              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
-            open(project);void action('Opening scene plan',()=>request('/projects/'+project.id,{step:0}));
-          }}
-          onReviewShot={(sceneId,shotId,change)=>{
-            try{localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve acting, camera and continuity.'}));
-              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
-              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
-            open(project);void action('Opening shot plan',()=>request('/projects/'+project.id,{step:0}));
-          }}
-          onReviewNarration={(sceneId,change)=>{
-            try{localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration while preserving the story.'}));
-              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
-              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('script'));}catch{}
-            open(project);void action('Opening narration',()=>request('/projects/'+project.id,{step:0}));
-          }}/>
-        <button type="button" onClick={()=>goto('Projects')}>Go to Projects</button>
-      </section>:null}
+      {page==='Create'&&project&&!isNew&&!legacyArchived&&!planUnreadable&&creativeDoc&&!creativeDoc.summary&&<Suspense fallback={panelLoading}>
+        <AutopilotWorkspace key={project.id} project={project} doc={creativeDoc} state={state}
+          run={state.autopilot?.find(r=>r.projectId===project.id)} autoStart={autopilotPromptId===project.id}
+          onStarted={()=>setAutopilotPromptId('')} refresh={()=>refresh.current()}
+          onAdvanced={()=>{open(project);void action('Opening Creative Studio',()=>request('/projects/'+project.id,{step:0}));}}/>
+      </Suspense>}
       {page==='Workspace'&&project&&<section className="work">
         <div className="project-title">
           <button className="icon" title="All projects" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>

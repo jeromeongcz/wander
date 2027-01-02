@@ -1,0 +1,274 @@
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
+import {Check,Film,MessageCircle,Pause,Play,RefreshCw,Send,Sparkles,Users,X} from 'lucide-react';
+import {request} from './api.ts';
+import {Progress} from './progress.tsx';
+import {SequencePlayer} from './scene-production/sequence-player.tsx';
+import {useSequenceProduction} from './scene-production/use-production.ts';
+import {AudioEffectsPanel} from './scene-production/audio-effects-panel.tsx';
+import {CaptionsPanel} from './scene-production/captions-panel.tsx';
+import {StickPreview} from './stick-references.tsx';
+import {peopleOf,castHints} from '../shared/stick/hints.mjs';
+import {tablesOf} from '../shared/stick/tables.mjs';
+import {exportSizes} from '../shared/export.ts';
+import {watermarkOf} from '../shared/publish.ts';
+import {type Creative,type Draft} from '../shared/creative.ts';
+import type {Project,State} from '../shared/model.ts';
+import type {AutoRun} from './create-with-ai.tsx';
+import type {Preview} from './scene-production/production-types.ts';
+
+const Publish=lazy(()=>import('./publish-step.tsx').then(m=>({default:m.PublishStep})));
+const tabs=['Story','Script','Storyboard','Audio','Video','Export'] as const;
+type Tab=typeof tabs[number];
+import {defaultWorkflow,WorkflowChoice,type Workflow} from './autopilot-options.tsx';
+import {genres,languages} from '../shared/creative.ts';
+import {renderingStyles,type RenderingStyle} from '../shared/rendering-styles.ts';
+import './autopilot-workspace.css';
+
+type Target={id:string;tab:Tab;label:string;value:string;kind?:string;characterId?:string;sceneId?:string;shotId?:string;field?:string;choices?:string[];choiceLabels?:Record<string,string>};
+type Impact={id:string;title:string};
+type Proposal={version:number;target:Target;affected:Impact[];value:string;summary?:string};
+type Plan={problem:string;budget:number;likely:number};
+type Props={project:Project;doc:Creative;state:State;run?:AutoRun;autoStart:boolean;onStarted:()=>void;refresh:()=>void|Promise<unknown>;onAdvanced:()=>void};
+function savedWorkflow(doc:Creative,run?:AutoRun):Workflow{
+  if(run?.workflow)return run.workflow;
+  return doc.config.autopilot?.workflow??defaultWorkflow;
+}
+export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,refresh,onAdvanced}:Props){
+  const [tab,setTab]=useState<Tab>('Story'),[scene,setScene]=useState(''),[targetId,setTargetId]=useState('');
+  const [targets,setTargets]=useState<Target[]>([]),[chat,setChat]=useState(false),[editing,setEditing]=useState(false);
+  const [character,setCharacter]=useState(''),[autoSelect,setAutoSelect]=useState(true),[revision,setRevision]=useState(0);
+  const [updatePlan,setUpdatePlan]=useState<Plan|null>(null);
+  const [proposal,setProposal]=useState<Proposal|null>(null),[replacement,setReplacement]=useState(''),[instruction,setInstruction]=useState('');
+  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[impact,setImpact]=useState<Impact[]|null>(null);
+  const [mode,setMode]=useState<Workflow>(()=>savedWorkflow(doc,run)),[showMode,setShowMode]=useState(false);
+  const [output,setOutput]=useState<{resolution:'720p'|'1080p';captions:'off'|'embedded'|'srt'}>(doc.config.autopilot?.output??{resolution:'1080p',captions:doc.config.captions?'embedded':'off'});
+  const [preview,setPreview]=useState<Preview|null>(null),[seek,setSeek]=useState<{at:number;serial:number}>();
+  const [previewVersion,setPreviewVersion]=useState(-1),[previewScene,setPreviewScene]=useState('');
+  const initial=useRef(false),base='/projects/'+project.id,draft=doc.draft;
+  const running=run?.state==='running';
+  const scenes=draft?.scenes??[];
+  const selectedScene=scenes.find(s=>s.production?.id===scene)??scenes[0];
+  const selectedId=selectedScene?.production?.id??'';
+  const style=doc.config.renderingStyle??'Cinematic Cartoon';
+  const designs=useMemo(()=>({characters:[],models:[],movements:[],effects:[],approved:{},...draft?.stickDesigns,
+    cast:draft?.characters.map(c=>c.identity?.id),hints:castHints(draft?.characters??[]),
+    tables:tablesOf(draft?.environments??[]),people:peopleOf(style,draft?.characters??[])}) as NonNullable<Draft['stickDesigns']>,[draft,style]);
+  const activeTarget=targets.find(t=>t.id===targetId);
+  const act=async(label:string,fn:()=>Promise<void>)=>{
+    setBusy(label);setError('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'The action could not be completed.');}finally{setBusy('');}
+  };
+  const start=async(w:Workflow=mode)=>{
+    if(doc.config.autopilot?.artChoice==='AI Decide'&&!doc.config.autopilot.artResolved)
+      await request(base+'/director/style',{version:doc.version,brief:project.premise});
+    const plan=await request<Plan>(base+'/autopilot');
+    if(plan.problem)throw new Error(plan.problem);
+    await request(base+'/autopilot',{confirm:true,budget:plan.budget,stopBeforeExport:true,workflow:{mode:w.mode,checkpoints:w.checkpoints},resumeCheckpoint:true});
+    setImpact(null);await refresh();
+  };
+  useEffect(()=>{
+    if(!autoStart||initial.current)return;
+    initial.current=true;onStarted();
+    void act('Choosing production settings',async()=>{
+      const w=savedWorkflow(doc,run);
+      await start(w);
+    });
+  },[autoStart]);
+  useEffect(()=>{
+    let live=true;
+    request<{targets:Target[]}>(base+'/director/targets').then(r=>{if(live)setTargets(r.targets);},e=>{if(live)setError(e.message);});
+    return()=>{live=false;};
+  },[base,doc.version,!!draft,revision]);
+  useEffect(()=>{if(doc.config.autopilot?.output)setOutput(doc.config.autopilot.output);},[doc.config.autopilot?.output?.resolution,doc.config.autopilot?.output?.captions]);
+  useEffect(()=>{setMode(savedWorkflow(doc,run));},[run?.workflow?.mode,JSON.stringify(run?.workflow?.checkpoints)]);
+  const chooseTarget=(t:Target,edit=false)=>{setTargetId(t.id);setInstruction('');setProposal(null);setReplacement(t.value);setEditing(edit);setAutoSelect(!edit);setChat(true);setError('');};
+  const contextual=targets.filter(t=>(t.tab===tab||(tab==='Video'&&!!t.characterId))&&(!selectedId||!t.sceneId||t.sceneId===selectedId));
+  const openChat=()=>{const t=contextual.find(t=>t.sceneId===selectedId&&t.tab===tab)??contextual[0]??targets[0];if(t)chooseTarget(t);else{setTargetId('');setEditing(false);setChat(true);}};
+  const prepare=()=>{if(!activeTarget)return;void act(editing?'Checking change':'Director is preparing a proposal',async()=>{
+    const r=editing?await request<Omit<Proposal,'value'>>(base+'/director/edit',{version:doc.version,targetId:activeTarget.id,value:replacement}):
+      await request<Proposal>(base+'/director/propose',{version:doc.version,targetId:activeTarget.id,instruction,autoSelect,tab,sceneId:selectedId});
+    const p={...r,value:editing?replacement:(r as Proposal).value};setTargetId(p.target.id);setProposal(p);setReplacement(p.value);
+  });};
+  const apply=()=>{if(!proposal)return;void act('Saving change',async()=>{
+    const p=await request<Omit<Proposal,'value'>>(base+'/director/edit',{version:proposal.version,targetId:proposal.target.id,value:replacement});
+    await request(base+'/director/edit',{version:p.version,targetId:p.target.id,value:replacement,before:p.target.value,apply:true});
+    if(p.affected.length)setImpact(p.affected);setProposal(null);setChat(false);setPreview(null);setRevision(n=>n+1);await refresh();
+  });};
+  const render=(previewOnly:boolean)=>void act(previewOnly?'Rendering low-resolution preview':'Starting full render',async()=>{
+    await request(base+'/autopilot',{confirm:true,exportOnly:true,output:previewOnly?{resolution:'360p',captions:output.captions}:output});
+    await refresh();
+  });
+  const playPreview=(id='')=>void act('Preparing video preview',async()=>{
+    const data=await request<Preview>(base+'/sequences/preview',{...(id?{sceneId:id}:{all:true}),composition:true});
+    setPreview(data);setPreviewScene(id);setPreviewVersion(doc.version);
+  });
+  const exports=state.exports.filter(e=>e.project_id===project.id&&e.state==='completed'&&e.result).sort((a,b)=>b.updated-a.updated);
+  const currentExport=exports.find(e=>!e.sequenceStale&&e.options.resolution!=='360p'&&parseInt(e.options.resolution)>360);
+  const latestPreview=exports.find(e=>parseInt(e.options.resolution)<=360);
+  const checkpoint=run?.workflow?.pending;
+  const pendingWork=!!impact||!!draft&&(!doc.approved||!doc.staging?.complete)&&!running;
+  const canEdit=!running&&!busy;
+  const showTab=(t:Tab)=>{setTab(t);setError('');};
+  const sceneJump=(id:string)=>{setScene(id);setSeek({at:0,serial:Date.now()});};
+  const reviewUpdate=()=>void act('Checking production estimate',async()=>{const plan=await request<Plan>(base+'/autopilot');if(plan.problem)throw new Error(plan.problem);setUpdatePlan(plan);});
+  return <section className="ap-workspace">
+    <header className="project-title ap-heading"><div className="project-info"><h1>{project.title}</h1><small>Saved locally · {project.format}</small></div><button type="button" onClick={onAdvanced}>Open Creative Studio</button></header>
+    <div className="ap-progress"><Progress label={running?(run.doing||run.detail||'Production running'):checkpoint?'Waiting for '+checkpoint+' review':run?.detail??'Story draft'} done={running?Math.max(0,['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','video-fix','approve','export'].indexOf(run.step)):undefined} total={15}/></div>
+    <nav className="ap-tabs" aria-label="Create steps">{tabs.map((t,i)=><button key={t} type="button" aria-current={tab===t?'step':undefined} onClick={()=>showTab(t)}><span>{i+1}</span>{t}</button>)}</nav>
+    {busy&&<Progress label={busy}/>}
+    {error&&<p className="error" role="alert">{error}</p>}
+    {pendingWork&&!running&&<div className="message ap-notice"><div><strong>Production needs an update</strong><p>{impact?.length?impact.map(s=>s.title).join(' · '):'Review the saved plan before rendering.'} Existing outputs are kept. Updating may use AI requests.</p></div>
+      <button type="button" disabled={!!busy} onClick={reviewUpdate}><RefreshCw size={16}/> Update affected scenes</button></div>}
+    <main className="ap-panel" aria-label={tab}>
+      {tab==='Story'&&<StoryEditor key={doc.version} project={project} doc={doc} enabled={canEdit} base={base} act={act}
+        onSaved={async affected=>{if(affected.length)setImpact(affected);setPreview(null);await refresh();}}/>}
+      {tab==='Script'&&<section className="panel form"><h2>Script</h2>{!scenes.length?<p>The script will appear as Wander writes it.</p>:scenes.map((s,i)=><details key={s.production?.id??i} className="ap-card" open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
+        <summary>{i+1}. {s.title} · {s.seconds}s</summary><p>{s.beat}</p><p>{s.narration}</p>{s.dialogue.map((d,j)=><p key={j}><strong>{d.speaker}</strong> {d.line}</p>)}
+        {targets.filter(t=>t.sceneId===s.production?.id&&t.tab==='Script').map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.label.split(' · ').at(-1)}</button>)}
+      </details>)}</section>}
+      {tab==='Storyboard'&&<section className="panel form"><h2>Storyboard</h2>
+        <details className="ap-card"><summary><Users size={16}/> Characters ({draft?.characters.length??0})</summary>
+          <div className="ap-cast">{draft?.characters.map(c=><article key={c.identity?.id??c.name} className="ap-card">
+            {c.identity&&<StickPreview kind="character" id={c.identity.id} label={c.name} style={style} designs={designs} format="1:1" width={160}/>}
+            <strong>{c.name}</strong><p>{c.identity?.fields?.Clothing}</p><button disabled={!canEdit||!c.identity} onClick={()=>setCharacter(c.identity?.id??'')}>Edit character</button>
+          </article>)}</div></details>
+        {!scenes.length?<p>Scenes, locations, props and shots will appear here as they are planned.</p>:scenes.map((s,i)=><details className="ap-card" key={s.production?.id??i} open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
+          <summary>{i+1}. {s.title} · {s.environment}</summary><p>{s.beat}</p>
+          {(s.production?.shots??[]).map((q,j)=><div className="ap-card" key={q.id}><strong>Shot {j+1} · {q.camera}</strong><p>{q.fields?.Poses} {q.fields?.Expressions}</p>
+            {targets.filter(t=>t.shotId===q.id).map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.field??'camera'}</button>)}</div>)}
+        </details>)}</section>}
+      {tab==='Audio'&&<Suspense fallback={<Progress label="Loading audio"/>}><AudioWorkspace project={project} state={state} doc={doc} refresh={()=>void refresh()} enabled={canEdit}/></Suspense>}
+      {tab==='Video'&&<section className="panel form"><h2>Video</h2>
+        {preview&&previewVersion===doc.version?<SequencePlayer data={preview} format={project.format} seek={seek} title={previewScene?'Scene Preview':'All Scenes Preview'}
+          onPosition={at=>{if(previewScene){setScene(previewScene);return;}let end=0;const s=scenes.find(s=>(end+=s.seconds)>at);if(s?.production)setScene(s.production.id);}}/>:<p>Generate a browser preview to inspect the animation.</p>}
+        <div className="inline"><button disabled={!!busy||!doc.approved} onClick={()=>playPreview()}><Play size={16}/> Generate preview</button>
+          <button onClick={openChat}><MessageCircle size={16}/> Director Chat</button>
+          <button disabled={!!busy||running||!doc.approved} onClick={()=>render(true)}>Render low-resolution preview</button>
+          <button className="primary" disabled={!!busy||running||!doc.approved} onClick={()=>render(false)}><Film size={16}/> Generate full video</button></div>
+        <div className="ap-scene-list">{scenes.map((s,i)=>{const id=s.production?.id??'',q=s.production?.shots[0];
+          return <article key={id} className="ap-card">{q&&<button type="button" className="ap-thumb" onClick={()=>{sceneJump(id);playPreview(id);}}><SceneThumb projectId={project.id} format={project.format} shotId={q.id} version={doc.version}/></button>}
+            <strong>{i+1}. {s.title}</strong><button disabled={!canEdit} onClick={()=>{setScene(id);const t=targets.find(t=>t.sceneId===id&&t.choices);if(t)chooseTarget(t);}}>Fix selected scene</button></article>;})}</div>
+        <details className="ap-card" open><summary><Users size={16}/> Characters</summary><div className="inline">{draft?.characters.map(c=><button key={c.name} disabled={!canEdit||!c.identity} onClick={()=>setCharacter(c.identity?.id??'')}>{c.name} · Edit</button>)}</div></details>
+        {latestPreview&&<div><h3>Low-resolution render</h3><video controls playsInline src={'/api/exports/'+latestPreview.id+'/mp4'}/></div>}
+      </section>}
+      {tab==='Export'&&<section className="panel form"><h2>Export</h2>
+        <label>Resolution<select value={output.resolution} onChange={e=>setOutput({...output,resolution:e.target.value as typeof output.resolution})}>{exportSizes.filter(s=>parseInt(s)>360).map(s=><option key={s}>{s}</option>)}</select></label>
+        <label>Captions<select value={output.captions} onChange={e=>setOutput({...output,captions:e.target.value as typeof output.captions})}><option value="embedded">Embedded</option><option value="srt">SRT file</option><option value="off">Off</option></select></label>
+        <p>Aspect ratio · {project.format}</p><button disabled={!!busy||running||!doc.approved} onClick={()=>render(false)}>Render with these settings</button>
+        <button disabled={!canEdit} onClick={()=>void act('Saving export settings',async()=>{await request(base+'/director/output',{version:doc.version,output});await refresh();})}>Save export settings</button>
+        {currentExport?<><video controls playsInline src={'/api/exports/'+currentExport.id+'/mp4'}/><a className="button primary" href={'/api/exports/'+currentExport.id+'/mp4'} download="WanderHub-export.mp4">Download MP4</a></>:<p>No current full-resolution video is available yet.</p>}
+        <details className="ap-card"><summary>Cover and publishing</summary><Suspense fallback={<Progress label="Loading publishing tools"/>}>
+          <Publish facebook={state.facebook} jobs={state.jobs} watermark={watermarkOf(state.publish,project.id)} project={project}
+            scenes={state.scenes.filter(s=>s.project_id===project.id)} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={doc}
+            online={!running} refresh={()=>void refresh()} timelineVersion={state.timelines[project.id]?.version} onWorkChange={()=>{}} back={()=>showTab('Video')}/>
+        </Suspense></details>
+      </section>}
+    </main>
+    <footer className="ap-actions"><button type="button" onClick={openChat}><MessageCircle size={16}/> Director Chat</button>
+      {running?<button disabled={!!busy||run.pausing} onClick={()=>void act('Pausing',async()=>{await request(base+'/autopilot/pause',{});await refresh();})}><Pause size={16}/> {run.pausing?'Pausing…':'Pause'}</button>
+        :<button className="primary" disabled={!!busy} onClick={()=>pendingWork?reviewUpdate():void act('Starting production',()=>start())}><Sparkles size={16}/> {run&&run.state!=='completed'?'Continue / Resume':draft?'Continue production':'Create with AI'}</button>}
+      <button onClick={()=>setShowMode(!showMode)}>Mode</button></footer>
+    {showMode&&<section className="panel form"><WorkflowChoice value={mode} onChange={setMode}/><small>Applies to the next production run.</small></section>}
+    {updatePlan&&<div className="ap-sheet-back"><section className="ap-sheet" role="dialog" aria-modal="true" aria-label="Review production update">
+      <header><h2>Update affected scenes</h2><button onClick={()=>setUpdatePlan(null)} aria-label="Close"><X size={18}/></button></header>
+      <p>{impact?.map(s=>s.title).join(' · ')||'Scenes that need updating will be prepared.'}</p>
+      <p>Estimated AI requests · {updatePlan.likely} likely, up to {updatePlan.budget}. Rendering remains a separate step.</p>
+      <div className="inline"><button className="primary" disabled={!!busy} onClick={()=>{setUpdatePlan(null);void act('Updating affected scenes',()=>start());}}>Confirm update</button>
+        <button onClick={()=>setUpdatePlan(null)}>Cancel</button></div></section></div>}
+    {character&&<CharacterEditor key={character} id={character} targets={targets} version={doc.version} base={base} act={act}
+      onClose={()=>setCharacter('')} onSaved={async affected=>{setCharacter('');setImpact(affected);setPreview(null);await refresh();}}/>}
+    {chat&&<div className={'ap-sheet-back '+(editing&&activeTarget?.characterId?'ap-character-sheet':'')} onMouseDown={e=>{if(e.target===e.currentTarget)setChat(false);}}>
+      <section className="ap-sheet" role="dialog" aria-modal="true" aria-label={editing?'Edit selection':'Director Chat'}>
+        <header><h2>{editing?'Edit selection':'Director Chat'}</h2><button aria-label="Close" onClick={()=>setChat(false)}><X size={18}/></button></header>
+        {!canEdit&&<p className="message">Pause production before editing or requesting a proposal.</p>}
+        {!targets.length?<p>Generate a script to make editing targets available.</p>:<>
+          <label>Selection<select value={targetId} onChange={e=>{const t=targets.find(t=>t.id===e.target.value);if(t){chooseTarget(t,editing);setAutoSelect(false);}}}>
+            {[...new Set([tab,...tabs])].map(group=><optgroup key={group} label={group}>{targets.filter(t=>t.tab===group).map(t=><option value={t.id} key={t.id}>{t.label}</option>)}</optgroup>)}
+          </select></label>
+          {activeTarget&&<><small>Current selection · {activeTarget.label}</small>
+            {proposal?<><p>{proposal.summary??'Review this change before applying.'}</p><p><strong>Current</strong> {proposal.target.value||'Empty'}</p>
+              <label>Proposed change{activeTarget.choices?<select value={replacement} onChange={e=>setReplacement(e.target.value)}>{activeTarget.choices.map(c=><option key={c} value={c}>{activeTarget.choiceLabels?.[c]??c}</option>)}</select>:<textarea value={replacement} onChange={e=>setReplacement(e.target.value)} maxLength={4000}/>}</label>
+              <p>Affected scenes · {proposal.affected.map(s=>s.title).join(', ')||'No scenes'}</p>
+              <div className="inline"><button className="primary" disabled={!canEdit} onClick={apply}><Check size={16}/> Apply</button>
+                <button onClick={()=>{setProposal(null);setInstruction(instruction||'Revise the proposed change.');}}>Revise</button><button onClick={()=>setProposal(null)}>Cancel</button></div></>
+              :<>{editing?<label>Appearance or direction{activeTarget.choices?<select value={replacement} onChange={e=>setReplacement(e.target.value)}>{activeTarget.choices.map(c=><option key={c} value={c}>{activeTarget.choiceLabels?.[c]??c}</option>)}</select>:<textarea value={replacement} maxLength={4000} onChange={e=>setReplacement(e.target.value)}/>}</label>
+                :<><p>Describe the change for the selected scene, character or shot.</p><label>Director instruction<textarea value={instruction} maxLength={1200} onChange={e=>setInstruction(e.target.value)} placeholder="Nico looks too old. Make him younger."/></label></>}
+                <button className="primary" disabled={!canEdit||(!editing&&!instruction.trim())} onClick={prepare}><Send size={16}/> {editing?'Review change':'Propose with AI'}</button>
+                {editing&&<button onClick={()=>{setEditing(false);setInstruction('');}}>Use Director Chat</button>}</>}
+          </>}</>}
+      </section>
+    </div>}
+  </section>;
+}
+
+function SceneThumb({projectId,format,shotId,version}:{projectId:string;format:string;shotId:string;version:number}){
+  const canvas=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{let live=true;void Promise.all([import('../shared/stick/draw.ts'),request<Preview>('/projects/'+projectId+'/sequences/preview',{shotId,visualOnly:true})]).then(([{drawStage},p])=>{
+    const q=p.shots[0],ctx=canvas.current?.getContext('2d');if(live&&q&&ctx)drawStage(ctx,canvas.current!.width,canvas.current!.height,q as unknown as Parameters<typeof drawStage>[3],q.seconds/2);
+  }).catch(()=>{});return()=>{live=false;};},[projectId,shotId,version]);
+  const tall=format==='9:16';return <canvas ref={canvas} width={tall?90:160} height={tall?160:90} aria-hidden="true"/>;
+}
+
+function AudioWorkspace({project,state,doc,refresh,enabled}:{project:Project;state:State;doc:Creative;refresh:()=>void;enabled:boolean}){
+  const p=useSequenceProduction({project,scenes:state.scenes.filter(s=>s.project_id===project.id),assets:state.assets,jobs:state.jobs,planVersion:String(doc.version),refresh,online:enabled});
+  return <section className="panel form"><h2>Audio</h2><p>Review narration, voices, sound effects, music and captions.</p>
+    {p.error&&<p className="error" role="alert">{p.error}</p>}{p.work&&<Progress label={p.work}/>}
+    {!p.sheet?<p>Audio becomes available after scenes are planned.</p>:<>
+      <details className="ap-card"><summary>Voices, narration, music and effects</summary><AudioEffectsPanel production={p}/></details>
+      <details className="ap-card"><summary>Caption timing and style</summary><CaptionsPanel production={p}/></details>
+    </>}
+  </section>;
+}
+
+type Action=(label:string,fn:()=>Promise<void>)=>Promise<void>;
+function StoryEditor({project,doc,enabled,base,act,onSaved}:{project:Project;doc:Creative;enabled:boolean;base:string;act:Action;onSaved:(a:Impact[])=>Promise<void>}){
+  const [story,setStory]=useState(()=>({title:project.title,premise:project.premise,format:project.format,
+    genre:doc.config.genre[0]??'AI decides',language:doc.config.language,duration:doc.config.duration,
+    autoLength:!!doc.config.autoLength,artChoice:doc.config.autopilot?.artChoice??doc.config.renderingStyle??'AI Decide'}));
+  const [review,setReview]=useState<Impact[]|null>(null);
+  const change=(patch:Partial<typeof story>)=>{setStory(v=>({...v,...patch}));setReview(null);};
+  const check=()=>void act('Reviewing story settings',async()=>{
+    const r=await request<{affected:Impact[]}>(base+'/director/story',{version:doc.version,story});setReview(r.affected);
+  });
+  const save=()=>void act('Saving story settings',async()=>{
+    const r=await request<{affected:Impact[]}>(base+'/director/story',{version:doc.version,story});
+    await request(base+'/director/story',{version:doc.version,story,apply:true});setReview(null);await onSaved(r.affected);
+  });
+  return <section className="panel form"><h2>Story</h2>
+    <label>Title<input value={story.title} maxLength={100} onChange={e=>change({title:e.target.value})}/></label>
+    <label>Story idea<textarea value={story.premise} maxLength={40000} onChange={e=>change({premise:e.target.value})}/></label>
+    <div className="ap-fields">
+      <label>Genre<select value={story.genre} onChange={e=>change({genre:e.target.value})}>{genres.map(g=><option key={g}>{g}</option>)}</select></label>
+      <label>Language<select value={story.language} onChange={e=>change({language:e.target.value})}>{languages.map(g=><option key={g}>{g}</option>)}</select></label>
+      <label>Aspect ratio<select value={story.format} onChange={e=>change({format:e.target.value as Project['format']})}>{['9:16','16:9','1:1'].map(g=><option key={g}>{g}</option>)}</select></label>
+      <label>Art style<select value={story.artChoice} onChange={e=>change({artChoice:e.target.value as RenderingStyle|'AI Decide'})}><option>AI Decide</option>{renderingStyles.map(g=><option key={g}>{g}</option>)}</select></label>
+      <label>Duration<select value={story.autoLength?'auto':'fixed'} onChange={e=>change({autoLength:e.target.value==='auto'})}><option value="auto">AI Decide</option><option value="fixed">Set duration</option></select></label>
+      {!story.autoLength&&<label>Seconds<input type="number" min={3} max={600} value={story.duration} onChange={e=>change({duration:Number(e.target.value)})}/></label>}
+    </div>
+    {review?<div className="message"><p>Existing work is kept. Story changes may require script and scene review.</p>
+      <p>Affected scenes · {review.map(s=>s.title).join(', ')||'None yet'}</p>
+      <div className="inline"><button className="primary" disabled={!enabled} onClick={save}>Apply</button><button onClick={()=>setReview(null)}>Revise</button><button onClick={()=>setReview(null)}>Cancel</button></div></div>
+      :<button disabled={!enabled||!story.title.trim()||!story.premise.trim()} onClick={check}>Review story changes</button>}
+  </section>;
+}
+function CharacterEditor({id,targets,version,base,act,onClose,onSaved}:{id:string;targets:Target[];version:number;base:string;act:Action;onClose:()=>void;onSaved:(a:Impact[])=>Promise<void>}){
+  const fields=targets.filter(t=>t.characterId===id);
+  const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(fields.map(t=>[t.id,t.value])));
+  const [review,setReview]=useState<Impact[]|null>(null);
+  const changes=fields.filter(t=>values[t.id]!==t.value).map(t=>({targetId:t.id,value:values[t.id]??''}));
+  const check=()=>void act('Reviewing character changes',async()=>{
+    const r=await request<Proposal>(base+'/director/edit',{version,changes});setReview(r.affected);
+  });
+  const save=()=>void act('Saving character',async()=>{
+    await request(base+'/director/edit',{version,changes,apply:true});await onSaved(review??[]);
+  });
+  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[onClose]);
+  return <div className="ap-sheet-back ap-character-sheet" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <section className="ap-sheet" role="dialog" aria-modal="true" aria-label="Character appearance">
+      <header><h2>{fields[0]?.label.split(' · ')[0]??'Character'} appearance</h2><button aria-label="Close" onClick={onClose}><X size={18}/></button></header>
+      {fields.map(t=><label key={t.id}>{t.field}<textarea value={values[t.id]??''} maxLength={4000} disabled={!!review} onChange={e=>setValues(v=>({...v,[t.id]:e.target.value}))}/></label>)}
+      {review?<><p>Affected scenes · {review.map(s=>s.title).join(', ')||'No scenes'}</p>
+        <div className="inline"><button className="primary" onClick={save}>Apply</button><button onClick={()=>setReview(null)}>Revise</button><button onClick={onClose}>Cancel</button></div></>
+        :<div className="inline"><button className="primary" disabled={!changes.length||changes.some(c=>!c.value.trim())} onClick={check}>Review changes</button><button onClick={onClose}>Cancel</button></div>}
+    </section>
+  </div>;
+}

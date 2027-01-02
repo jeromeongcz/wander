@@ -1,3 +1,5 @@
+import {renderingStyles} from '../../shared/rendering-styles.ts';
+import {directorTargets,storyDirectorTargets,audioDirectorTargets,applyAudioDirector,outputDirectorTargets} from '../creative/director-workflow.mjs';
 import { next, uuid, idRoute, jsonBody, reply } from '../http.mjs';
 
 /** Scene production, Create with AI, and creative planning. Answers the request, or returns `next` when the address is not one of these. */
@@ -37,6 +39,77 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
   const videoCharacters=idRoute('projects','/sequences/video-characters').exec(p);
   if(method==='GET'&&videoCharacters)return reply(res,200,sequences.videoCharacters.read(videoCharacters[1]));
   if(method==='POST'&&videoCharacters)return reply(res,200,sequences.videoCharacters.save(videoCharacters[1],await jsonBody(req,48_000)));
+  const director=idRoute('projects','/director/(targets|propose|edit|style|output|story)').exec(p);
+  if(director){
+    const id=director[1],op=director[2],c=creative.read(id),project=creative.directorBrief(id);
+    const output=c.config.autopilot?.output??{resolution:'1080p',captions:c.config.captions?'embedded':'off'};
+    const targets=()=>{
+      let audio=[];
+      try{audio=audioDirectorTargets(sequences.inspect(id));}catch{/* Audio is available after scene planning. */}
+      return [...storyDirectorTargets(project),...directorTargets(c.draft),...audio,...outputDirectorTargets(output)];
+    };
+    const storyChange=(target,value,apply=false)=>creative.directorStory(id,{version:c.version,apply,story:{
+      title:project.title,premise:project.premise,format:project.format,genre:c.config.genre[0],language:c.config.language,
+      duration:c.config.duration,autoLength:!!c.config.autoLength,artChoice:c.config.autopilot?.artChoice??c.config.renderingStyle,
+      [target.field]:value}});
+    const preview=(target,value)=>{
+      if(!target)throw Object.assign(new Error('The selection changed. Reload it first.'),{status:409});
+      if(target.kind==='story'){
+        if(typeof value!=='string'||value.length>(target.field==='title'?100:4000))throw Object.assign(new Error('Enter a valid story change.'),{status:400});
+        return {...storyChange(target,value),target};
+      }
+      if(target.kind==='audio'||target.kind==='output'){
+        if(typeof value!=='string'||value.length>1200||value.includes('\0')||target.choices&&!target.choices.includes(value))
+          throw Object.assign(new Error('Choose a valid replacement.'),{status:400});
+        return {version:c.version,target,affected:target.affected??[]};
+      }
+      return creative.directorEdit(id,{version:c.version,targetId:target.id,value});
+    };
+    if(method==='GET'&&op==='targets')return reply(res,200,{version:c.version,targets:targets()});
+    if(method==='POST'){
+      const body=await jsonBody(req,42_000);
+      if(autopilot.running(id))throw Object.assign(new Error('Pause Autopilot before applying or requesting a change.'),{status:409});
+      if(op==='style'){
+        if(body.version!==c.version)throw Object.assign(new Error('The story already changed. Reload it first.'),{status:409});
+        if(c.config.mode==='Manual')throw Object.assign(new Error('Manual mode does not send AI requests.'),{status:409});
+        const schema={type:'object',additionalProperties:false,required:['style'],properties:{style:{type:'string',enum:[...renderingStyles]}}};
+        const result=await creative.askOnce('direction','Choose the best supported cartoon artwork style for this story. Return one exact style name.\n'+JSON.stringify({styles:renderingStyles,brief:body.brief?.slice?.(0,40000)??''}),schema);
+        if(!renderingStyles.includes(result?.style))throw Object.assign(new Error('The AI returned an unsupported style.'),{status:502});
+        const saved=creative.resolveDirectorStyle(id,{version:c.version,style:result.style});
+        return reply(res,200,{version:saved.version,style:result.style});
+      }
+      if(op==='output')return reply(res,200,creative.directorOutput(id,body));
+      if(op==='story')return reply(res,200,creative.directorStory(id,body));
+      if(op==='edit'){
+        if(body.version!==c.version)throw Object.assign(new Error('The project changed. Reload before editing.'),{status:409});
+        if(body.changes)return reply(res,200,creative.directorEdit(id,body));
+        const target=targets().find(t=>t.id===body.targetId),p=preview(target,body.value);
+        if(body.apply!==true)return reply(res,200,p);
+        if(target.kind==='audio'||target.kind==='output'||target.kind==='story'){
+          if(body.before!==target.value)throw Object.assign(new Error('This setting changed. Review it again.'),{status:409});
+          if(target.kind==='story')return reply(res,200,storyChange(target,body.value,true));
+          if(target.kind==='audio')return reply(res,200,applyAudioDirector(sequences,id,target,body.value));
+          return reply(res,200,creative.directorOutput(id,{version:c.version,output:{...output,[target.field]:body.value}}));
+        }
+        return reply(res,200,creative.directorEdit(id,body));
+      }
+      if(op==='propose'){
+        if(c.config.mode==='Manual')throw Object.assign(new Error('Manual mode does not send AI requests.'),{status:409});
+        const all=targets(),selected=all.find(t=>t.id===body.targetId);
+        if(body.version!==c.version||!selected)throw Object.assign(new Error('The selection changed. Reload it first.'),{status:409});
+        if(typeof body.instruction!=='string'||!body.instruction.trim()||body.instruction.length>1200)throw Object.assign(new Error('Enter an instruction of up to 1,200 characters.'),{status:400});
+        const candidates=body.autoSelect===true?all.filter(t=>t.tab===body.tab||body.tab==='Video'&&(t.tab==='Storyboard'||t.tab==='Video')||body.tab==='Storyboard'&&t.tab==='Video')
+          .filter(t=>!t.sceneId||t.kind==='audio'&&t.field!=='delivery'||t.sceneId===body.sceneId).slice(0,150):[selected];
+        if(!candidates.some(t=>t.id===selected.id))candidates.unshift(selected);
+        const schema={type:'object',additionalProperties:false,required:['targetId','value','summary'],properties:{
+          targetId:{type:'string',enum:candidates.map(t=>t.id)},value:{type:'string'},summary:{type:'string'}}};
+        const result=await creative.askOnce('corrections','You are the director of an animated story. Choose the field that best matches the instruction and revise only that field. Preserve other facts. Return a replacement value and short explanation. For choices return an exact allowed value. For pronunciation use one word = pronunciation per line.\n'+JSON.stringify({title:c.draft?.title,sceneId:body.sceneId,selection:selected.id,instruction:body.instruction,targets:candidates.map(({id,label,value,choices})=>({id,label,value,choices}))}),schema,{confirmLimit:body.confirmLimit===true});
+        if(typeof result?.summary!=='string'||result.summary.length>1000)throw Object.assign(new Error('The AI returned an invalid proposal.'),{status:502});
+        const target=candidates.find(t=>t.id===result.targetId),proposal=preview(target,result.value);
+        return reply(res,200,{...proposal,value:result.value,summary:result.summary});
+      }
+    }
+  }
   const autoRoute=idRoute('projects','/autopilot(/cancel|/pause|/recreate|/made)?').exec(p);
   if(autoRoute?.[2]==='/made'&&method==='GET')return reply(res,200,autopilot.made(autoRoute[1]));
   if(autoRoute&&method==='GET'&&(!autoRoute[2]||autoRoute[2]==='/recreate'))return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));

@@ -1,3 +1,9 @@
+## 2027-01-02: Six-step Autopilot workspace
+
+- Added Story, Script, Storyboard, Audio, Video and Export views over the shared project data.
+- Added contextual Director Chat, character cards, scoped change review, export settings and optional Guided checkpoints. Native rendering remains user-started.
+- TypeScript, the production build and 54 targeted tests passed. Live provider calls, native rendering and phone interaction remain unverified.
+
 ## 2027-01-02: Mobile Autopilot layout and preview worlds
 
 - Display visual choices in two responsive columns on phones, with more space for labels and touch controls.
