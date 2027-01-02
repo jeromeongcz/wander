@@ -1,3 +1,9 @@
+## 2027-01-02: Standalone Audio Production hidden
+
+- Removed Audio Production from the sidebar and page routing for now. An older saved navigation choice returns to Home; the Assets voice library no longer links to the hidden page.
+- Autopilot audio preparation, project audio, voice assets and existing files remain available. No audio data was removed.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. This navigation change was not visually exercised in the user's checkout.
+
 ## 2027-01-02: Autopilot video setup layout
 
 - The new-video language, character style and format controls are now equal-width cards with clear labels, short hints and focus treatment. The simple Autopilot form uses the full studio width and collapses responsively.
