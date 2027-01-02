@@ -13,6 +13,7 @@ const groups = {
   'system': 'heavy_lock imagegen_identity_migration'.split(' '),
 };
 groups['video-projects'].push('sculta_models','sculta_jobs');
+groups['asset-library'].push('sculta_library');
 export const MODULE_IDS = Object.freeze(Object.keys(groups));
 export const TABLE_MODULE = Object.freeze(Object.fromEntries(Object.entries(groups).flatMap(([module, names]) => names.map(name => [name, module]))));
 export function inspectTables(store) {

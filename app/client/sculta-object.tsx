@@ -2,28 +2,31 @@ import {lazy,Suspense,useEffect,useState} from 'react';
 import {Box,Download,X} from 'lucide-react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
+import {ScultaAssets,type ScultaAsset} from './sculta-assets.tsx';
+import type {LibraryEntry} from '../shared/model.ts';
 
 const ModelViewer=lazy(()=>import('./sculta-viewer.tsx').then(m=>({default:m.ScultaViewer})));
 type Template={label:string;size:number[];color:string};
 type FileRef={id:string;bytes:number;mime:string;digest:string};
 type View='quad'|'front'|'back'|'right'|'iso';
 type Model={id:string;revision:number;settings:{template:string;scale:number;color:string};files:Record<View|'glb',FileRef>;
-  script:string;checks:Record<string,{watertight:boolean;non_manifold_edges:number}>;approved:number|null;automatic:number;stale:boolean;linked:boolean};
-type Row={id:string;suggestion:string|null;model:Model|null;job:{id:string;state:string;stage:string;detail:string|null}|null};
+  script:string;checks:Record<string,{watertight:boolean;non_manifold_edges:number}>;approved:number|null;automatic:number;stale:boolean;linked:boolean;savedId:string|null};
+type Row={id:string;referenceIds:string[];suggestion:string|null;model:Model|null;job:{id:string;state:string;stage:string;detail:string|null}|null};
 type Listing={templates:Record<string,Template>;objects:Row[]};
 const views:View[]=['quad','front','back','right','iso'];
 
-export function ScultaObjectButton({projectId,id,name,onChanged}:{projectId:string;id:string;name:string;onChanged:()=>void}){
+export function ScultaObjectButton({projectId,id,name,library,onChanged}:{projectId:string;id:string;name:string;library:LibraryEntry[];onChanged:()=>void}){
   const [open,setOpen]=useState(false);
   return <><button type="button" onClick={()=>setOpen(true)}><Box size={16}/> Sculta model</button>
-    {open&&<ScultaObjectDialog projectId={projectId} id={id} name={name} onClose={()=>setOpen(false)} onChanged={onChanged}/>}</>;
+    {open&&<ScultaObjectDialog projectId={projectId} id={id} name={name} library={library} onClose={()=>setOpen(false)} onChanged={onChanged}/>}</>;
 }
 
-function ScultaObjectDialog({projectId,id,name,onClose,onChanged}:{projectId:string;id:string;name:string;onClose:()=>void;onChanged:()=>void}){
+function ScultaObjectDialog({projectId,id,name,library,onClose,onChanged}:{projectId:string;id:string;name:string;library:LibraryEntry[];onClose:()=>void;onChanged:()=>void}){
   const base='/projects/'+projectId+'/sculta-objects';
   const [data,setData]=useState<Listing|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [template,setTemplate]=useState(''),[color,setColor]=useState('#303b4c'),[scale,setScale]=useState(1);
   const [view,setView]=useState<View|'3d'>('quad'),[watch,setWatch]=useState<string|null>(null);
+  const [picking,setPicking]=useState(false);
   const row=data?.objects.find(o=>o.id===id),model=row?.model,running=row?.job?.state==='running';
   useEffect(()=>{
     let live=true;
@@ -49,10 +52,21 @@ function ScultaObjectDialog({projectId,id,name,onClose,onChanged}:{projectId:str
     await request(base+'/'+id+'/approve',{modelId:model?.id});onChanged();
     setData(await request<Listing>(base));
   });
+  const save=()=>void action(async()=>{
+    await request(base+'/'+id+'/save',{modelId:model?.id});setData(await request<Listing>(base));onChanged();
+  });
+  const useAsset=async(asset:ScultaAsset)=>{
+    await request(base+'/'+id+'/use',{assetId:asset.id});setData(await request<Listing>(base));onChanged();
+  };
+  const useImage=async(referenceId:string)=>{
+    await request(base+'/'+id+'/use',{referenceId});setData(await request<Listing>(base));onChanged();
+  };
   return <div className="ap-sheet-back"><section className="ap-sheet sculta-dialog" role="dialog" aria-modal="true" aria-label="Sculta object model">
     <header><h2>{name} · Sculta</h2><button type="button" aria-label="Close" onClick={onClose}><X size={18}/></button></header>
     {!data&&!error&&<Progress label="Loading object references"/>}
     {data&&<>
+      <button type="button" onClick={()=>setPicking(!picking)}>{picking?'Hide saved objects':'Choose object from Assets'}</button>
+      {picking&&<ScultaAssets onUse={useAsset} onUseImage={useImage} images={library} linked={row?.referenceIds??[]}/>}
       <p>Choose a model template and adjust its color and size. Generated references can be linked to this story object.</p>
       <label>Object template<select value={template} disabled={busy||running} onChange={e=>{setTemplate(e.target.value);setColor(data.templates[e.target.value]?.color??'#303b4c');}}>
         <option value="">Choose a template</option>{Object.entries(data.templates).map(([key,t])=><option key={key} value={key}>{t.label}</option>)}
@@ -72,6 +86,7 @@ function ScultaObjectDialog({projectId,id,name,onClose,onChanged}:{projectId:str
         <a className="button" href={'/api/assets/'+model.files.glb.id} download={name+'.glb'}><Download size={16}/> Download GLB</a>
         <small>{Object.keys(model.checks).length} parts passed geometry checks. Visual resemblance still needs review.</small>
         <details><summary>Model script</summary><pre>{model.script}</pre></details>
+        <button type="button" disabled={busy||running||!!model.savedId} onClick={save}>{model.savedId?'Saved to Assets':'Save to Assets'}</button>
         <button type="button" className="primary" disabled={busy||running||model.stale||model.linked} onClick={approve}>
           {model.linked?'Reference linked':'Approve and link reference'}</button>
       </>}

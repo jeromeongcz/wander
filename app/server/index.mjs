@@ -484,7 +484,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
-    const scultaRoute=idRoute('projects','/sculta-objects(/([0-9a-f-]{36})/(generate|approve))?').exec(p);
+    if(method==='GET'&&p==='/api/sculta-assets')return reply(res,200,sculta.assets());
+    const scultaRoute=idRoute('projects','/sculta-objects(/([0-9a-f-]{36})/(generate|approve|save|use))?').exec(p);
     if(scultaRoute){
       const [,projectId,,objectId,operation]=scultaRoute;
       if(method==='GET'&&!operation)return reply(res,200,sculta.list(projectId));
@@ -493,6 +494,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         const body=await jsonBody(req,2000);
         if(operation==='generate')return reply(res,202,sculta.start(projectId,objectId,body));
         if(operation==='approve')return reply(res,200,sculta.approve(projectId,objectId,body.modelId));
+        if(operation==='save')return reply(res,200,sculta.save(projectId,objectId,body.modelId));
+        if(operation==='use')return reply(res,200,sculta.link(projectId,objectId,body.assetId,body.referenceId));
       }
     }
     if(await sequenceRoutes(call,{sequences,publish,receive,autopilot,autoMusic,teaserPick,creative,shotLook,artworkReview})!==next)return;

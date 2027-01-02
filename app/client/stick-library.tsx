@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause, Play, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
+import { ScultaAssets } from './sculta-assets.tsx';
 import { runLifecycle } from './action-lifecycle.ts';
 import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
@@ -259,7 +260,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       {tab==='Characters'&&<>{studio()}{open&&popup()}</>}
       {tab==='Houses & Interiors'&&(saved&&!homes.length?<p className="vi-empty">Nothing saved yet. Use “Save to library” on a home or a room in Visual Identity.</p>:<div className={grid}>{homes.map(home=>{const n=views[home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+item.name} onClick={()=>{setDone('');setError('');setHome({name:home.name,effect:'none'});}}><WhenNear id={item.id} name={item.name} full={fullOf(item)} load={load} format={ratio}>{full=><StickPreview kind="place" designs={savedDesigns(full)} id={full.design.id} style={artStyle} label={item.name} width={half} format={ratio}/>}</WhenNear></button><strong>{home.name}</strong>
         {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,[home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}{remove(item)}</section>;})}</div>)}{home&&homePopup()}
-      {tab==='Objects'&&<div className="media-grid">{objects.map(objectCard)}</div>}
+      {tab==='Objects'&&<><ScultaAssets/><div className="media-grid">{objects.map(objectCard)}</div></>}
       {tab==='Outside Environments'&&<div className={grid}>{outdoors.map(savedCard)}{readyOutdoors.map(n=>{const {name}=readyPlaces[n]!;return <section className="media-card" key={name} aria-label={name}>{picture(name,n)}<strong>{name}</strong>{action(name,()=>give(name,n))}</section>;})}</div>}
       {tab==='Atmosphere'&&<>{tabs(dayTimes.map(dayTimeName),dayTimeName(hour),name=>setHour(dayTimes.find(t=>dayTimeName(t)===name)!),'Time of day')}
         <div className="media-grid">{['none',...effectKinds].map(effect=>{const name=effect==='none'?'Clear':title(effect);return <section className="media-card" key={effect} aria-label={name}>{picture(name,readyOutdoors[0]!,{environment:'village',effect,time:hour})}<strong>{name}</strong>{action(name,()=>air(effect,name))}</section>;})}</div></>}

@@ -32,7 +32,17 @@ export function createScultaObjects({store,media,creative,publish}){
     UNIQUE(project_id,object_id,revision));
     CREATE TABLE IF NOT EXISTS sculta_jobs(
       id TEXT PRIMARY KEY REFERENCES jobs(id), project_id TEXT NOT NULL REFERENCES projects(id), object_id TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sculta_library(
+      id TEXT PRIMARY KEY, library_id TEXT NOT NULL UNIQUE REFERENCES library_entries(id),
+      glb_id TEXT NOT NULL REFERENCES assets(id), files TEXT NOT NULL, settings TEXT NOT NULL,
+      checks TEXT NOT NULL, engine TEXT NOT NULL, created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS sculta_object_history ON sculta_models(project_id,object_id,revision);`);
+  // Preserve previously linked models as reusable assets independently of the project.
+  for(const m of all('SELECT * FROM sculta_models WHERE library_id IS NOT NULL')){
+    const files=JSON.parse(m.files);
+    if(files.glb?.id)run('INSERT OR IGNORE INTO sculta_library VALUES (?,?,?,?,?,?,?,?)',
+      randomUUID(),m.library_id,files.glb.id,m.files,m.settings,m.checks,m.engine,m.approved??m.created);
+  }
   // A worker cannot survive a server restart. Preserve the job and the last completed model.
   run(`UPDATE jobs SET state='interrupted',stage='Interrupted',detail='Generate this object again to retry.',updated=?
     WHERE state='running' AND id IN (SELECT id FROM sculta_jobs)`,Date.now());
@@ -50,7 +60,8 @@ export function createScultaObjects({store,media,creative,publish}){
       const model=latest(p,o.id);
       const job=get(`SELECT j.id,j.state,j.stage,j.detail FROM sculta_jobs s JOIN jobs j ON j.id=s.id
         WHERE s.project_id=? AND s.object_id=? ORDER BY j.created DESC LIMIT 1`,p,o.id);
-      return {id:o.id,suggestion:suggestedTemplate(o.name),model:model?{...model,stale:model.basis!==basis(o),linked:!!model.library_id&&(o.referenceIds??[]).includes(model.library_id)}:null,job:job??null};
+      const saved=model?get('SELECT s.id FROM sculta_library s JOIN library_entries l ON l.id=s.library_id WHERE s.glb_id=? OR l.digest=? OR s.library_id=?',model.files.glb.id,model.files.iso.digest,model.library_id):null;
+      return {id:o.id,referenceIds:o.referenceIds??[],suggestion:suggestedTemplate(o.name),model:model?{...model,savedId:saved?.id??null,stale:model.basis!==basis(o),linked:!!model.library_id&&(o.referenceIds??[]).includes(model.library_id)}:null,job:job??null};
     })};
   }
   function start(p,id,input){
@@ -107,26 +118,53 @@ export function createScultaObjects({store,media,creative,publish}){
     task.promise.catch(()=>{});
     return {jobId};
   }
-  function approve(p,id,modelId,automatic=false){
+  function save(p,id,modelId){
     const o=object(p,id),m=latest(p,id);
-    if(!m||m.id!==modelId||m.basis!==basis(o))throw fail(409,'The object changed. Generate its current reference first.');
-    const c=creative.read(p);
-    if(o.locked)throw fail(409,'Unlock this object in Creative Studio before linking a reference.');
+    if(!m||m.id!==modelId)throw fail(409,'Choose the current generated model.');
+    const existing=get('SELECT id,library_id FROM sculta_library WHERE glb_id=?',m.files.glb.id);
+    if(existing)return {id:existing.id,libraryId:existing.library_id,reused:true};
     const image=m.files.iso;
     let lib=get('SELECT id,approved FROM library_entries WHERE digest=? AND role=?',image.digest,'Object');
     if(lib&&!lib.approved)
       throw fail(409,'The matching library image needs approval first.');
     const created=!lib;if(created)lib={id:randomUUID()};
+    const prior=get('SELECT id FROM sculta_library WHERE library_id=?',lib.id);
+    if(prior)return {id:prior.id,libraryId:lib.id,reused:true};
+    const key=randomUUID(),now=Date.now();
+    tx(()=>{
+      if(created)run('INSERT INTO library_entries VALUES (?,?,?,?,?,?,?,?,?,?)',
+        lib.id,image.id,image.digest,'Object',o.name+' · Sculta','Generated locally with Sculta',JSON.stringify(['sculta']),now,null,now);
+      run('INSERT INTO sculta_library VALUES (?,?,?,?,?,?,?,?)',key,lib.id,m.files.glb.id,JSON.stringify(m.files),JSON.stringify(m.settings),JSON.stringify(m.checks),m.engine,now);
+    });
+    publish();return {id:key,libraryId:lib.id,reused:false};
+  }
+  function assets(){
+    return all('SELECT s.*,l.title FROM sculta_library s JOIN library_entries l ON l.id=s.library_id ORDER BY s.created DESC')
+      .map(s=>({...s,files:JSON.parse(s.files),settings:JSON.parse(s.settings),checks:JSON.parse(s.checks)}));
+  }
+  function link(p,id,libraryId,referenceId){
+    const o=object(p,id),c=creative.read(p);
+    if(o.locked)throw fail(409,'Unlock this object in Creative Studio before linking a reference.');
+    if(typeof (referenceId??libraryId)!=='string')throw fail(400,'Choose a saved object.');
+    const saved=referenceId?get("SELECT id AS library_id FROM library_entries WHERE id=? AND role='Object' AND approved IS NOT NULL",referenceId):
+      get('SELECT library_id FROM sculta_library WHERE id=?',libraryId??'');
+    if(!saved)throw fail(404,'Saved object not found.');
+    const refs=[...new Set([...(o.referenceIds??[]),saved.library_id])];
+    if(refs.length>16)throw fail(409,'Remove a reference before linking this object.');
+    creative.directorReferences(p,{version:c.version,kind:'prop',identityId:id,referenceIds:refs});
+    publish();return {libraryId:saved.library_id};
+  }
+  function approve(p,id,modelId,automatic=false){
+    const o=object(p,id),m=latest(p,id);
+    if(!m||m.id!==modelId||m.basis!==basis(o))throw fail(409,'The object changed. Generate its current reference first.');
+    if(o.locked)throw fail(409,'Unlock this object in Creative Studio before linking a reference.');
+    const saved=save(p,id,modelId);
     const old=all('SELECT library_id FROM sculta_models WHERE project_id=? AND object_id=? AND library_id IS NOT NULL',p,id).map(x=>x.library_id);
-    const refs=[...new Set([...(o.referenceIds??[]).filter(x=>!old.includes(x)),lib.id])];
+    const refs=[...new Set([...(o.referenceIds??[]).filter(x=>!old.includes(x)),saved.libraryId])];
     if(refs.length>16)throw fail(409,'Remove a reference before linking the Sculta image.');
-    if(created)run('INSERT INTO library_entries VALUES (?,?,?,?,?,?,?,?,?,?)',
-      lib.id,image.id,image.digest,'Object',o.name+' · Sculta','Generated locally with Sculta',JSON.stringify(['sculta']),Date.now(),null,Date.now());
-    // Use the same validated identity link as the Storyboard reference picker.
-    try{creative.directorReferences(p,{version:c.version,kind:'prop',identityId:id,referenceIds:refs});}
-    catch(e){if(created)run('DELETE FROM library_entries WHERE id=?',lib.id);throw e;}
-    run('UPDATE sculta_models SET library_id=?,approved=?,automatic=? WHERE id=?',lib.id,Date.now(),automatic?1:0,m.id);
-    publish();return {libraryId:lib.id};
+    creative.directorReferences(p,{version:creative.read(p).version,kind:'prop',identityId:id,referenceIds:refs});
+    run('UPDATE sculta_models SET library_id=?,approved=?,automatic=? WHERE id=?',saved.libraryId,Date.now(),automatic?1:0,m.id);
+    publish();return {libraryId:saved.libraryId};
   }
   async function automatic(p,log,signal){
     const props=creative.read(p).draft?.props??[];
@@ -148,9 +186,9 @@ export function createScultaObjects({store,media,creative,publish}){
       }catch(e){if(signal?.aborted)throw e;log(o.name+' · Sculta reference unavailable: '+e.message);}
     }
   }
-  return {list,start,approve,automatic,cancelIfActive(id){if(!active.has(id))return false;active.get(id).controller.abort();return true;},cancel(jobId){
+  return {list,start,save,assets,link,approve,automatic,cancelIfActive(id){if(!active.has(id))return false;active.get(id).controller.abort();return true;},cancel(jobId){
     const task=active.get(jobId);if(!task)throw fail(409,'This object job has already stopped.');
     task.controller.abort();return {cancelled:true};
-  },isAsset(id){return !!get('SELECT 1 FROM sculta_models WHERE instr(files,?)>0 LIMIT 1',JSON.stringify(id));},
+  },isAsset(id){return !!get('SELECT 1 FROM sculta_models WHERE instr(files,?)>0 UNION ALL SELECT 1 FROM sculta_library WHERE instr(files,?)>0 LIMIT 1',JSON.stringify(id),JSON.stringify(id));},
   async close(){for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

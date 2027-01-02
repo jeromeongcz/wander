@@ -22,6 +22,12 @@ const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_his
  discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
  voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'},stick_library:{data:'json'},story_worlds:{data:'json'},sequence_stick_stages:{stage:'json'}};
 function validateStructured(table,row){
+ if(table==='sculta_library')for(const column of ['settings','files','checks']){
+  let value;try{value=JSON.parse(row[column]);}catch{}
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new TransferError(422,'Package contains damaged Sculta content. Nothing was imported.');
+  if(column==='files'&&(['glb','quad','front','back','right','iso'].some(k=>typeof value[k]?.id!=='string'||!/^[a-f0-9-]{36}$/i.test(value[k].id))))
+    throw new TransferError(422,'Package contains damaged Sculta references. Nothing was imported.');
+ }
  if(table==='sculta_models')for(const column of ['settings','files','checks']){
   let value;try{value=JSON.parse(row[column]);}catch{}
   if(!value||typeof value!=='object'||Array.isArray(value))throw new TransferError(422,'Package contains damaged Sculta content. Nothing was imported.');
@@ -61,7 +67,7 @@ export function validateRecords(store,data,manifest){
   const current=snapshotRecords(store);
   if(Number.isInteger(data?.schemaVersion)&&data.schemaVersion>current.schemaVersion)throw new TransferError(422,NEWER);
   if(!data||!Number.isInteger(data.schemaVersion)||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
-  const scultaGlbs=new Set((data.tables.sculta_models?.rows??[]).flatMap(m=>{try{return [JSON.parse(m.files).glb?.id];}catch{return [];}}));
+  const scultaGlbs=new Set([...(data.tables.sculta_models?.rows??[]),...(data.tables.sculta_library?.rows??[])].flatMap(m=>{try{return [JSON.parse(m.files).glb?.id];}catch{return [];}}));
   let count=0;
   if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>!contentPath(p))))throw new TransferError(422,'Package records are incompatible.');
   for(const [table,spec]of Object.entries(data.tables)){
@@ -115,6 +121,10 @@ export function reuseExisting(store,data){
  const ids=new Map(),dropped=new Set(),skippedFiles=new Set();
  for(const rule of SAME_CONTENT)for(const row of data.tables[rule.table]?.rows??[]){const found=rule.find(store,row);if(!found||found.id===row.id)continue;
   ids.set(row.id,found.id);for(const table of rule.owns)dropped.add(table+':'+row.id);if(rule.owns.includes('assets'))skippedFiles.add(row.id);}
+ for(const row of data.tables.sculta_library?.rows??[]){
+  const found=store.get('SELECT id FROM sculta_library WHERE library_id=?',ids.get(row.library_id)??row.library_id);
+  if(found&&found.id!==row.id){ids.set(row.id,found.id);dropped.add('sculta_library:'+row.id);}
+ }
  if(!ids.size)return {data,skippedFiles};
  const point=value=>{if(typeof value!=='string')return value;if(ids.has(value))return ids.get(value);let out=value;for(const [from,to]of ids)if(from.length>=32&&out.includes(from))out=out.replaceAll(from,to);return out;};
  const tables=Object.fromEntries(Object.entries(data.tables).map(([name,spec])=>[name,{...spec,rows:spec.rows.filter(row=>!dropped.has(name+':'+row.id)).map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,point(v)])))}]));

@@ -40,7 +40,11 @@ test('Sculta builds a real GLB and reference views, links approved images, and k
     assert.equal(view==='glb'?bytes.subarray(0,4).toString():bytes.subarray(0,8).toString('hex'),view==='glb'?'glTF':'89504e470d0a1a0a');
   }
   assert.ok(Object.values(model.checks).every(p=>p.watertight&&!p.non_manifold_edges));
+  const saved=await f.ok(route+'/'+prop.id+'/save',{modelId:model.id});
+  assert.deepEqual((await f.doc()).draft.props.find(p=>p.id===prop.id).referenceIds,[],'saving does not link the object');
+  assert.equal((await f.ok('/sculta-assets')).find(a=>a.id===saved.id).glb_id,model.files.glb.id);
   const linked=await f.ok(route+'/'+prop.id+'/approve',{modelId:model.id});
+  assert.equal(linked.libraryId,saved.libraryId);
   assert.ok((await f.doc()).draft.props.find(p=>p.id===prop.id).referenceIds.includes(linked.libraryId));
   assert.ok((await f.ok('/state')).library.find(l=>l.id===linked.libraryId).approved);
   // A selected-project backup must include all model files and remain importable.
@@ -59,6 +63,14 @@ test('Sculta builds a real GLB and reference views, links approved images, and k
   await f.ok(dir+'/edit',{version:(await f.doc()).version,targetId:target.id,value:'Red',apply:true});
   row=(await f.ok(route)).objects.find(o=>o.id===prop.id);assert.equal(row.model.stale,true);
   assert.equal((await f.call(route+'/'+prop.id+'/approve',{modelId:model.id})).status,409);
+  assert.equal((await fetch(f.url+'/api/assets/'+model.files.glb.id)).status,200);
+  await f.ok(dir+'/prop',{version:(await f.doc()).version,name:'Spare phone',description:'A spare phone.'});
+  const spare=(await f.doc()).draft.props.find(p=>p.name==='Spare phone');
+  await f.ok(route+'/'+spare.id+'/use',{assetId:saved.id});
+  assert.deepEqual((await f.doc()).draft.props.find(p=>p.id===spare.id).referenceIds,[saved.libraryId]);
+  const deleted=await fetch(f.url+'/api/projects/'+f.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  assert.equal(deleted.status,200);
+  assert.equal((await f.ok('/sculta-assets')).find(a=>a.id===saved.id).glb_id,model.files.glb.id);
   assert.equal((await fetch(f.url+'/api/assets/'+model.files.glb.id)).status,200);
   assert.ok(started.jobId);
 });

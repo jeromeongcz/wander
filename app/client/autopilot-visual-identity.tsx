@@ -39,7 +39,7 @@ export function AutopilotVisualIdentity({draft,designs,style,enabled,library,pro
           <button type="button" disabled={!enabled} onClick={()=>onEdit(item)}>Edit visual identity</button>
           <button type="button" disabled={!enabled} onClick={()=>onReferences(item)}>Reference images ({pictures.length})</button>
           {item.kind==='prop'&&enabled&&(isPreview()?<small>Sculta generation requires local WanderHub.</small>:
-            <ScultaObjectButton projectId={projectId} id={item.id} name={item.name} onChanged={onChanged}/>)}
+            <ScultaObjectButton projectId={projectId} id={item.id} name={item.name} library={library} onChanged={onChanged}/>)}
         </article>;
       })}</div>
     </details>)}

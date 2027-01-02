@@ -1,3 +1,9 @@
+## 2027-01-02: Reusable Sculta objects
+
+- Added Save to Assets in the Storyboard Sculta editor. Saved models remain available after their source project is deleted.
+- Assets → Artwork & Media → Objects shows saved Sculta models with interactive 3D viewing and GLB downloads. Storyboard can select saved 3D objects and approved object reference images.
+- Registered the shared models for backups and protected their files from deletion. TypeScript, production build, focused server and transfer tests, and mobile Chromium save, reuse and viewer checks passed. Direct GLB rendering in exported video remains unavailable.
+
 ## 2027-01-02: Sculta story object references
 
 - Added local Sculta generation for phones, cups, chairs, tables, shoe boxes and books. Storyboard → Visual identity → Story object references → Sculta model opens the editor.
