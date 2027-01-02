@@ -518,8 +518,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const stale=read(ctx.id).staging?.scenes.find(s=>!s.planned);
     if(stale)throw new Final('Not exported: '+stale.title+' needs its scene plan checked again. Open Scene & Shot Planning, then press Continue.');
     if(!read(ctx.id).approved)throw new Final('Not exported: the plan is open for changes. Approve it in Creative Studio, then press Continue.');
-    const continuity=continuityLedger(read(ctx.id).draft);
-    if(continuity.problems.length)throw new Final('Not exported: shot '+continuity.problems[0].shotId+' has a repeated object instance. Fix it in Scene Production.');
     if(!mustFix(ctx).length&&videoCheck.passed(ctx.id)){note(ctx,'Nothing changed since Check video passed');return;}
     say(ctx,'Checking every shot');ctx.drawn=await inspectShots(ctx);const wrong=mustFix(ctx);
     if(wrong.length)throw new Final(`Not exported: ${wrong.length} ${wrong.length===1?'thing needs':'things need'} you. ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots in Scene Production, then press Continue.`);
