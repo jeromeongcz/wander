@@ -1,3 +1,9 @@
+## 2027-01-02: Simplified Autopilot storyboard
+
+- Made Autopilot the default view for saved video projects, with Creative Studio available through an explicit advanced-tools button.
+- Added a storyboard to Create Video and the Autopilot workspace. Saved scenes and shots appear as planning progresses. The static preview includes a labeled sample.
+- TypeScript, the production build, and the storyboard rendering test passed. Live AI generation was not exercised.
+
 ## 2027-01-02: Smart object furniture fixes
 
 - Fixed saved furniture positions being read as arrays and included furniture moves in the smart-action plan cache key.

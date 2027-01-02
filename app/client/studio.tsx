@@ -22,6 +22,7 @@ import {filterProjects, isExported, noFilter, projectTabs, type ProjectTab,synop
 import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
+import { Storyboard } from './storyboard.tsx';
 import { JobToasts } from './job-toast.tsx';
 import { PublishStep } from './publish-step.tsx';
 import { watermarkOf } from '../shared/publish.ts';
@@ -268,6 +269,7 @@ export function Studio() {
   const [projectTab,setProjectTab]=useRemembered<ProjectTab>('projects.tab','all',oneOf(...projectTabs.map(([id])=>id))),[projectFilter,setProjectFilter]=useState(noFilter);
   const [coverTurn,setCoverTurn]=useState<Record<string,number>>({});
   const [advancedNew,setAdvancedNew]=useState(false),[autopilotPromptId,setAutopilotPromptId]=useState('');
+  const [advancedProjectId,setAdvancedProjectId]=useState('');
   // State carries the full creative plan of the open project only.
   const openId=useRef('');openId.current=selected===unsavedId?'':selected;
   const {look,setLook}=useSettings();
@@ -372,13 +374,16 @@ export function Studio() {
   const online=connected&&!fetching;
   const closeDrop=useCallback(()=>setDialog(d=>d==='jobs'||d==='notices'?null:d),[]);
   const goto=(p:Page)=>{
+    setAdvancedProjectId('');
     history.replaceState(null,'',location.pathname+location.search);
     setPage(p);setDialog(null);setError('');setFeedback('');
   };
   function open(p:Project) {
+    setAdvancedProjectId('');
     history.replaceState(null,'','#project='+p.id);
     setSelected(p.id);setPage('Workspace');setDialog(null);setError('');setFeedback('');
   }
+  function openAdvanced(p:Project){open(p);setAdvancedProjectId(p.id);}
   async function action<T>(label:string,fn:()=>Promise<T>,after?:(value:T)=>void,success?:string) {
     if(pendingRef.current)return;
     pendingRef.current=true;setPending(label);setError('');setFeedback('');
@@ -387,6 +392,7 @@ export function Studio() {
     finally{pendingRef.current=false;setPending('');refresh.current();}
   }
   const create=(kind?:Project['kind'])=>{
+    setAdvancedProjectId('');
     if(pendingRef.current)return;
     if(kind)setNewProject(p=>({...p,kind}));
     setAdvancedNew(false);
@@ -430,8 +436,13 @@ export function Studio() {
       const {id}=await request<{id:string}>('/projects',{
         title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config
       });
-      history.replaceState(null,'',location.pathname+location.search);
-      setProjectTab('all');setProjectFilter(noFilter);setPage('Projects');setSelected('');
+      if(!advancedNew){
+        history.replaceState(null,'','#project='+id);
+        setAdvancedProjectId('');setSelected(id);setPage('Workspace');
+      }else{
+        history.replaceState(null,'',location.pathname+location.search);
+        setProjectTab('all');setProjectFilter(noFilter);setPage('Projects');setSelected('');
+      }
       setNewProject(newVideo);draftConfig[1](newVideoConfigDefault);
       localStorage.removeItem('wanderer.newVideo');localStorage.removeItem('wanderer.newVideo.config');
       setAutopilotPromptId(id);
@@ -447,7 +458,7 @@ export function Studio() {
         await request('/projects/'+id+'/creative/generate',{version,stage:'script'});
       } finally {
         history.replaceState(null,'','#project='+id);
-        setSelected(id);setPage('Workspace');setDialog(null);
+        setSelected(id);setPage('Workspace');setAdvancedProjectId(id);setDialog(null);
         setNewProject(newVideo);draftConfig[1](newVideoConfigDefault);localStorage.removeItem('wanderer.newVideo');localStorage.removeItem('wanderer.newVideo.config');
       }
     },undefined,'Creative job started. See progress and Jobs.');
@@ -501,10 +512,11 @@ export function Studio() {
           </Suspense>
         </section>
       </div>
+      <Storyboard draft={null}/>
       <p className="muted">AI decides the length, number of scenes, shots, timing, cameras and reusable 3D settings. It stops before video rendering; you start the render when your laptop is ready.</p>
       <div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!draft.trim()||!ai} onClick={startAutopilot}><Sparkles size={16}/> Create with Autopilot</button>
       <button type="button" disabled={!online||!!pending||!draft.trim()} onClick={saveNewPlan}>Save as draft</button>
-      <button type="button" onClick={()=>setAdvancedNew(true)}>Advanced controls</button></div>
+      <button type="button" onClick={()=>setAdvancedNew(true)}>Creative Studio (advanced)</button></div>
       {!ai&&<p role="status">Choose an AI provider in <button type="button" className="text-button" onClick={()=>{goto('Settings');setSetting('ai');}}>Settings</button> to start Autopilot. You can save the story as a draft now.</p>}
       {pending&&<Progress label={pending}/>}
     </section>
@@ -531,7 +543,7 @@ export function Studio() {
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
     {isPreview()&&<div className="preview-banner" role="status"><div><strong>Interactive preview</strong><span>Demo data only · external operations unavailable</span><small>{[getPreviewBuildInfo().branch,getPreviewBuildInfo().commit&&getPreviewBuildInfo().commit.slice(0,8),getPreviewBuildInfo().pullRequest&&`PR #${getPreviewBuildInfo().pullRequest}`].filter(Boolean).join(' · ')||'Preview build'}</small></div><button type="button" onClick={resetPreviewData}>Reset Demo Data</button></div>}
-    <JobToasts jobs={state.jobs} projects={state.projects} automatic={state.autopilot?.filter(r=>r.state==='running').map(r=>r.projectId)} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
+    <JobToasts jobs={state.jobs} projects={state.projects} automatic={state.autopilot?.filter(r=>r.state==='running').map(r=>r.projectId)} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{openAdvanced(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
       lines:['Retries only the saved operation. If the plan or route changed, nothing is sent.','The previous attempt may have used tokens. Check provider usage before retrying.'],confirm:'Retry saved request'}}
       onCancel={()=>setCreativeRetry(null)} onConfirm={()=>{const id=creativeRetry.id;setCreativeRetry(null);void action('Retrying creative request',()=>request('/jobs/'+id+'/creative-retry',{confirm:true}));}}/>}
@@ -599,7 +611,7 @@ export function Studio() {
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
             {!!synopsis.length&&<details className="project-tile-synopsis"><summary aria-label={'Synopsis of '+p.title}>Synopsis</summary>{synopsis.map(text=><p key={text}>{text}</p>)}</details>}
-            <CreateWithAi projectId={p.id} title={p.title} autoPrompt={autopilotPromptId===p.id} onAutoPromptDone={()=>setAutopilotPromptId('')} planVersion={state.creative[p.id]?.version} exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.sequenceStale} exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.result} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))} onReview={()=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewScene={(sceneId,change)=>{try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,change:change.trim()}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening scene plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewShot={(sceneId,shotId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve the acting, camera and continuity in this shot while preserving approved speech.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening shot plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewNarration={(sceneId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration in this scene while preserving its facts, clues and reveal.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('script'));}catch{/* The planner opens on its saved section. */}open(p);void action('Opening narration',()=>request('/projects/'+p.id,{step:0}));}}/>
+            <CreateWithAi projectId={p.id} title={p.title} autoPrompt={autopilotPromptId===p.id} onAutoPromptDone={()=>setAutopilotPromptId('')} planVersion={state.creative[p.id]?.version} exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.sequenceStale} exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.result} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))} onReview={()=>{openAdvanced(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewScene={(sceneId,change)=>{try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,change:change.trim()}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}openAdvanced(p);void action('Opening scene plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewShot={(sceneId,shotId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve the acting, camera and continuity in this shot while preserving approved speech.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}openAdvanced(p);void action('Opening shot plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewNarration={(sceneId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration in this scene while preserving its facts, clues and reveal.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('script'));}catch{/* The planner opens on its saved section. */}openAdvanced(p);void action('Opening narration',()=>request('/projects/'+p.id,{step:0}));}}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div></ProjectFilters>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
@@ -619,10 +631,48 @@ export function Studio() {
         {setting==='transfer'?<Suspense fallback={panelLoading}><ImportExport online={online}/></Suspense>:setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='production'?<ProductionSettings jobs={state.jobs} tab={productionSettingTab} setTab={setProductionSettingTab} onChange={()=>refresh.current()}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
-      {page==='Workspace'&&project&&<section className="work">
+      {page==='Workspace'&&project&&!isNew&&!legacyArchived&&!planUnreadable&&advancedProjectId!==project.id?<section className="work">
+        <div className="project-title"><button type="button" className="icon" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>
+          <div className="project-info"><h1>{project.title}</h1><small>Autopilot · {project.format}</small></div>
+          <button type="button" onClick={()=>setAdvancedProjectId(project.id)}>Creative Studio (advanced)</button></div>
+        <Storyboard draft={creativeDoc?.draft} onEdit={sceneId=>{
+          try{localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
+            localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
+          openAdvanced(project);void action('Opening scene plan',()=>request('/projects/'+project.id,{step:0}));
+        }}/>
+        <CreateWithAi projectId={project.id} title={project.title} hideStoryboard
+          autoPrompt={autopilotPromptId===project.id} onAutoPromptDone={()=>setAutopilotPromptId('')}
+          planVersion={creativeDoc?.version} run={state.autopilot?.find(r=>r.projectId===project.id)}
+          jobs={state.jobs.filter(j=>j.project_id===project.id||scenes.some(s=>s.id===j.scene_id))}
+          made={scenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==project.id).length>1}
+          online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[project.id]:(turns[project.id]??0)+1}))}
+          exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===project.id)?.exportId)?.sequenceStale}
+          exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===project.id)?.exportId)?.result}
+          onReview={()=>{openAdvanced(project);void action('Opening plan',()=>request('/projects/'+project.id,{step:0}));}}
+          onReviewScene={(sceneId,change)=>{
+            try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,change:change.trim()}));
+              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
+              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
+            openAdvanced(project);void action('Opening scene plan',()=>request('/projects/'+project.id,{step:0}));
+          }}
+          onReviewShot={(sceneId,shotId,change)=>{
+            try{localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve acting, camera and continuity.'}));
+              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
+              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{}
+            openAdvanced(project);void action('Opening shot plan',()=>request('/projects/'+project.id,{step:0}));
+          }}
+          onReviewNarration={(sceneId,change)=>{
+            try{localStorage.setItem('wanderer.autopilot.feedback.'+project.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration while preserving the story.'}));
+              localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));
+              localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('script'));}catch{}
+            openAdvanced(project);void action('Opening narration',()=>request('/projects/'+project.id,{step:0}));
+          }}/>
+        <button type="button" onClick={()=>goto('Projects')}>Go to Projects</button>
+      </section>:page==='Workspace'&&project&&<section className="work">
         <div className="project-title">
           <button className="icon" title="All projects" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>
           <div className="project-info">{isNew?<h1>New video</h1>:<button className="title-button" title="Rename project" onClick={()=>setDialog('rename')}><h1>{project.title}</h1></button>}<small>{project.format}</small></div>
+          {!isNew&&!legacyArchived&&<button type="button" onClick={()=>setAdvancedProjectId('')}>Autopilot view</button>}
           <span className={'saved'+(dirty?' unsaved':'')}>{!dirty&&!isNew&&<Check size={14}/>} {pending?'Saving…':isNew?'Unsaved video':dirty?'Unsaved notes':'Saved locally'}</span>
         </div>
         <nav className="stepper" aria-label="Production steps">{steps.map((name,i)=><button key={name} aria-current={i===project.step?'step':undefined} data-done={stepDone[i]||undefined}
@@ -643,6 +693,7 @@ export function Studio() {
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
         {project.step===0&&workspaceReady&&<div className={'creative-studio'+(isNew&&!advancedNew?' autopilot-layout':'')}>
           <div className="studio-col">
+          {!isNew&&creativeDoc?.draft&&<Storyboard draft={creativeDoc.draft}/>}
           {isNew&&!advancedNew?renderAutopilotStart():<><Suspense fallback={panelLoading}>{renderPlanner()}</Suspense>{isNew&&<button type="button" onClick={()=>setAdvancedNew(false)}>Back to simple Autopilot</button>}</>}
           </div>
         </div>}
