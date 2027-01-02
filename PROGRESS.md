@@ -1,3 +1,9 @@
+## 2027-01-02: Separate Create and Create Video
+
+- Added Create as the simplified Autopilot entry point, including saved storyboard review and links to Creative Studio.
+- Restored the full Creative Studio and production stepper under Create Video. Saved project links retain the selected workspace.
+- Navigation tests, TypeScript, and the static preview build passed. Live AI generation was not exercised.
+
 ## 2027-01-02: Simplified Autopilot storyboard
 
 - Made Autopilot the default view for saved video projects, with Creative Studio available through an explicit advanced-tools button.
