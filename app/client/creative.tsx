@@ -122,10 +122,10 @@ function ShotRepairDialog({title,label,close,children}:{title:string;label:strin
   </dialog>;
 }
 
-export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,onContinue,onApproved,work,newVideo,library=[],requirements=[],images=[],scopedTab,sceneIndex,onSceneChange}:{
-  newVideo?:{config:[CreativeConfig,Dispatch<SetStateAction<CreativeConfig>>];generate:(config:CreativeConfig)=>void;save:()=>void};
+export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,onContinue,onApproved,onAutopilot,work,newVideo,library=[],requirements=[],images=[],scopedTab,sceneIndex,onSceneChange}:{
+  newVideo?:{config:[CreativeConfig,Dispatch<SetStateAction<CreativeConfig>>];generate:(config:CreativeConfig)=>void;save:()=>void;autopilot:()=>void};
   project:Project;document:Creative|undefined;routes:Routes;limits:Provider[];active:Job|undefined;jobs?:readonly Job[];
-  online:boolean;dirtyNotes:boolean;refresh:()=>void;openAI:()=>void;titleField?:ReactNode;notes?:ReactNode;setFormat?:(format:Project['format'])=>void;onContinue?:()=>void;onApproved?:()=>void;work?:Work;library?:LibraryEntry[];requirements?:ImageGenRequirement[];images?:ImageGenResult[];
+  online:boolean;dirtyNotes:boolean;refresh:()=>void;openAI:()=>void;titleField?:ReactNode;notes?:ReactNode;setFormat?:(format:Project['format'])=>void;onContinue?:()=>void;onApproved?:()=>void;onAutopilot?:()=>void;work?:Work;library?:LibraryEntry[];requirements?:ImageGenRequirement[];images?:ImageGenResult[];
   // CR-004: embedded in Scene Production, the planner shows only one section (the scene and shot plan) for the scene it is given.
   scopedTab?:Tab;sceneIndex?:number;onSceneChange?:(index:number)=>void;
 }){
@@ -1373,6 +1373,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
         onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed,continue:true})}>Approve &amp; Continue to Scene Production</button>}
       {tab==='research'&&<>
+        {newVideo?<button type="button" className="primary" disabled={disabled||!online||!project.premise.trim()||!routes.default} title={!routes.default?'Choose an AI provider in Settings first':!project.premise.trim()?'Enter your story idea first':undefined} onClick={newVideo.autopilot}><Sparkles size={16}/> Create All with AI / Autopilot</button>
+          :onAutopilot&&<button type="button" className="primary" disabled={disabled||!online||dirtyNotes||configDirty||!routes.default} title={dirtyNotes||configDirty?'Save your changes first':!routes.default?'Choose an AI provider in Settings first':undefined} onClick={onAutopilot}><Sparkles size={16}/> Create All with AI / Autopilot</button>}
         {!locked&&(newVideo?<button type="button" className="plan-bar-save" disabled={disabled||!online} onClick={newVideo.save}><Check size={15}/> Save Brief</button>:<button type="submit" form="brief-form" className="plan-bar-save" disabled={disabled||stale||!configDirty}><Check size={15}/> Save Brief</button>)}
         {locked?<button type="button" className="primary generate-button" disabled={disabled||stale}
           title="This plan is approved, so it is locked. Unlocking withdraws the approval and locks the later steps until you approve again. The approved version is kept under Saved plan versions. No AI request is sent."
