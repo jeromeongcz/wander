@@ -1,3 +1,10 @@
+## 2027-01-02: Simplified new-video Autopilot entry
+
+- New videos now open on a compact story form with language, 3D character style, aspect ratio, optional title, Save as draft and Create with Autopilot. Length, scene and shot counts default to AI choice.
+- Creating with Autopilot saves the brief, opens its project card and immediately presents the provider, budget and stop-before-render confirmation. No AI request or video render starts before the user's confirmation. Video rendering remains user-started.
+- The detailed planner remains available through Advanced controls. Its footer also has Create All with AI / Autopilot. The quality, workflow mode, research mode and visual production mode switches are removed from the visible editor; the new flow uses cinematic, guided and automatic research defaults. Research sources are hidden for new videos, while older projects retain their source review.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. Autopilot repair tests: 30 passed, 1 could not connect to a loopback server because this sandbox denied 127.0.0.1 access. No live provider run or visual browser acceptance was performed here.
+
 ## 2027-01-02: Earlier export label after edits
 
 - The Autopilot project card now uses the existing native export staleness result. When the saved video no longer matches the current production version, it labels Watch earlier video and offers Render updated video after preflight. The prior file remains watchable for comparison.
