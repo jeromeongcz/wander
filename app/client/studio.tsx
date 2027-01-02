@@ -423,7 +423,7 @@ export function Studio() {
     void action('Saving story for Autopilot',async()=>{
       const chosen=draftConfig[0];
       const config:CreativeConfig={...chosen,...(!advancedNew?{autoLength:true,sceneCount:0,shotsPerScene:0}:{}),
-        quality:'Cinematic',mode:'Guided',details:{...chosen.details,research:'automatic'},
+        quality:'Cinematic',mode:'Guided',details:{...chosen.details,fields:chosen.details?.fields??{},research:'automatic'},
         generation:{...migrateVisualConfig(chosen).generation,productionMode:'guided'}};
       const {id}=await request<{id:string}>('/projects',{
         title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config
