@@ -11,7 +11,7 @@ import type {NavigatorScene} from '../scene-navigator.tsx';
 import type {Sheet,Preview,Scope} from './production-types.ts';
 import type {DrawnShot} from './shot-quality.ts';
 
-export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];planVersion?:string;refresh:()=>void;online:boolean;reviewOnly?:boolean;/** Shown on the whole-video preview, as the export will have it. */watermark?:Watermark;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(sceneIndex?:number)=>void;
+export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];planVersion?:string;refresh:()=>void;online:boolean;reviewOnly?:boolean;scopeKey?:string;/** Shown on the whole-video preview, as the export will have it. */watermark?:Watermark;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(sceneIndex?:number)=>void;
   planning?:{approvable?:boolean;scenes:NavigatorScene[]};references?:import('../production-references.tsx').ReferenceDesk;check?:import('./shot-check.tsx').CheckAsk};
 
 const tabs=['References','Motion & Animation','Audio','Captions'] as const;
@@ -21,10 +21,10 @@ export type StickTab=typeof tabs[number];
 export const stickTabs=tabs;
 
 /** State shared by Scene Production and Automatic composition. */
-export function useSequenceProduction({project,scenes,assets,jobs,planVersion,refresh,online,reviewOnly=false,watermark,statsSlot,onWorkChange,onPlanShots,planning}:SequenceProductionProps){
+export function useSequenceProduction({project,scenes,assets,jobs,planVersion,refresh,online,reviewOnly=false,scopeKey='.production',watermark,statsSlot,onWorkChange,onPlanShots,planning}:SequenceProductionProps){
   const base='/projects/'+project.id+'/sequences';
   const [sheet,setSheet]=useState<Sheet|null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[work,setWork]=useState('');
-  const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','',value=>typeof value==='string');
+  const [scene,setScene]=useRemembered<string>(project.id+scopeKey+'Scene','',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+scopeKey+'Shot','',value=>typeof value==='string');
   const [tab,setTab]=useRemembered<StickTab>(project.id+'.stickTab','References',oneOf(...tabs));
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   const [asking,setAsking]=useState<{title:string;lines:string[];confirm:string;run:()=>void}|null>(null);

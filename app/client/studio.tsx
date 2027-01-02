@@ -383,6 +383,11 @@ export function Studio() {
     history.replaceState(null,'','#project='+p.id);
     setSelected(p.id);setPage('Workspace');setDialog(null);setError('');setFeedback('');
   }
+  const canOpenCreate=(p:Project)=>{
+    const plan=state.creative[p.id];
+    return !!plan&&!plan.unreadable&&wantsSequences(plan.config.details?.fields);
+  };
+  function openProject(p:Project){if(canOpenCreate(p))openAutopilot(p);else open(p);}
   function openAutopilot(p:Project){history.replaceState(null,'','#autopilot='+p.id);setSelected(p.id);setPage('Create');setDialog(null);setError('');setFeedback('');}
   function createSimple(){if(pendingRef.current)return;history.replaceState(null,'',location.pathname+location.search+'#create');setSelected(unsavedId);setPage('Create');setDialog(null);setError('');setFeedback('');}
   async function action<T>(label:string,fn:()=>Promise<T>,after?:(value:T)=>void,success?:string) {
@@ -591,10 +596,15 @@ export function Studio() {
           const thumbnail=state.publish[p.id]?.thumbnail;
           const plan=state.creative[p.id],synopsis=synopsisOf(p.premise,plan?.draft??plan?.synopsis);
           return <article className="project-tile" key={p.id} hidden={!shownProjects.has(p)}>
-            <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
-            <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
+            <button type="button" className="project-tile-art project-cover-open" aria-label={"Open "+p.title+" in default workspace"} onClick={()=>openProject(p)}><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></button>
+            <button type="button" className="project-tile-body project-body-open" onClick={()=>openProject(p)}><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
-            </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
+            </button><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>openProject(p)}><ArrowRight size={18}/></button>
+            <div className="project-open-options" role="group" aria-label={'Open '+p.title+' in a workspace'}>
+              <button type="button" className={canOpenCreate(p)?'primary':''} disabled={!canOpenCreate(p)} onClick={()=>openAutopilot(p)}>Open in Create</button>
+              <button type="button" onClick={()=>open(p)}>Open in Create Video</button>
+              {!canOpenCreate(p)&&<small>This project is available in Create Video.</small>}
+            </div>
             {!!synopsis.length&&<details className="project-tile-synopsis"><summary aria-label={'Synopsis of '+p.title}>Synopsis</summary>{synopsis.map(text=><p key={text}>{text}</p>)}</details>}
             <CreateWithAi projectId={p.id} title={p.title} autoPrompt={autopilotPromptId===p.id} onAutoPromptDone={()=>setAutopilotPromptId('')} planVersion={state.creative[p.id]?.version} exportStale={!!state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.sequenceStale} exportReport={state.exports.find(e=>e.id===state.autopilot?.find(r=>r.projectId===p.id)?.exportId)?.result} run={state.autopilot?.find(r=>r.projectId===p.id)} jobs={state.jobs.filter(j=>j.project_id===p.id||projectScenes.some(s=>s.id===j.scene_id))} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))} onReview={()=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewScene={(sceneId,change)=>{try{if(change.trim())localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,change:change.trim()}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening scene plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewShot={(sceneId,shotId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,shotId,change:change.trim()||'Improve the acting, camera and continuity in this shot while preserving approved speech.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('scenes'));}catch{/* The planner opens with its default scene. */}open(p);void action('Opening shot plan',()=>request('/projects/'+p.id,{step:0}));}} onReviewNarration={(sceneId,change)=>{try{localStorage.setItem('wanderer.autopilot.feedback.'+p.id,JSON.stringify({sceneId,narration:true,change:change.trim()||'Improve the narration in this scene while preserving its facts, clues and reveal.'}));localStorage.setItem('wanderer.view.'+p.id+'.planSceneKey',JSON.stringify('plan:'+sceneId));localStorage.setItem('wanderer.view.'+p.id+'.planTab',JSON.stringify('script'));}catch{/* The planner opens on its saved section. */}open(p);void action('Opening narration',()=>request('/projects/'+p.id,{step:0}));}}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>

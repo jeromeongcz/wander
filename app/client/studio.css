@@ -3885,3 +3885,10 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
   .autopilot-choice .sample-cover{width:100%;height:auto}
   .autopilot-choice .sample-tile{min-height:44px}
 }
+
+.project-tile-art.project-cover-open{border:0;border-radius:0;justify-content:flex-start;text-align:left}
+.project-open-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 14px}
+.project-open-options button{flex:1 1 auto;font-size:13px}
+.project-open-options small{flex-basis:100%;color:var(--muted)}
+
+.project-tile-body.project-body-open{border:0;border-radius:0;background:transparent;text-align:left;justify-content:initial}

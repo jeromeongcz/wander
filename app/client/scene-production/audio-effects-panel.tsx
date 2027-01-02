@@ -21,7 +21,7 @@ const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character 
 const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'};
 
 /** Scene Editor's Audio tab: cues in compact groups, the cue timing folded away. */
-export function AudioEffectsPanel({production}:{production:Production}){
+export function AudioEffectsPanel({production,section="all"}:{production:Production;section?:"all"|"voices"|"sound"|"timing"}){
   const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,makePreview,onPlanShots,planning,scene}=production;
   if(!sheet)return null;
   const planStatus=(sceneId:string)=>{
@@ -77,7 +77,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
   const empty=audioGroups.filter(([kind])=>!displayAudio.some(cue=>cue.kind===kind)).map(([,name])=>name);
   return <>
-    <p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
+    {(section==="all"||section==="voices")&&<><p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
     <div className="audio-cue-actions">
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio&&!a.pending)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
@@ -85,16 +85,21 @@ export function AudioEffectsPanel({production}:{production:Production}){
     <VoiceGeneratorCard production={production}/>
     <ClonedNarrationCard production={production}/>
     {audioGroups.filter(([kind])=>kind==='dialogue').map(([kind,name])=>kindGroup(kind,name))}
-    <AudioMixingCard production={production}/>
+
     <VoiceProfilesCard production={production}/>
     <ExternalAudioPromptCard production={production}/>
     <RecordingSourceCard production={production}/>
     <SyncReportCard production={production}/>
+    </>}
+    {(section==="all"||section==="sound")&&<>
+    <AudioMixingCard production={production}/>
     <SoundLevelsCard production={production}/>
     <StickSoundsCard production={production}/>
-    {audioGroups.filter(([kind])=>kind!=='dialogue').map(([kind,name])=>kindGroup(kind,name))}
-    {!!empty.length&&<small className="muted">Nothing planned for: {empty.filter(name=>name!=='Sound Effects').join(', ')||'—'}. Music for the whole project is set in Video Production.</small>}
-    <details className="audio-timing"><summary><i className="audio-group-icon" aria-hidden="true"><Clock size={17}/></i><strong>Cue timing</strong><span>{duration}s</span></summary>
+    {audioGroups.filter(([kind])=>!['dialogue','narration'].includes(kind)).map(([kind,name])=>kindGroup(kind,name))}
+    </>}
+    {(section==="all"||section==="voices")&&kindGroup('narration','Narration')}
+    {section==="all"&&!!empty.length&&<small className="muted">Nothing planned for: {empty.filter(name=>name!=='Sound Effects').join(', ')||'—'}. Music for the whole project is set in Video Production.</small>}
+    {(section==="all"||section==="timing")&&<details className="audio-timing"><summary><i className="audio-group-icon" aria-hidden="true"><Clock size={17}/></i><strong>Cue timing</strong><span>{duration}s</span></summary>
       <div className="v2-audio-timeline" aria-label="Planned audio timeline">
         {preview&&<label className="v2-timeline-scrub">Audio playhead<input type="range" min={0} max={preview.seconds} step={.01} value={Math.min(timelinePosition,preview.seconds)} onChange={e=>seekPreview(Number(e.target.value))}/><span>{timelinePosition.toFixed(2)}s</span></label>}
         {audioGroups.map(([kind])=>{
@@ -107,7 +112,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
         })}
         <small>Saved cue timing and source trim. Select a clip to find its recording and mix controls.</small>
       </div>
-    </details>
+    </details>}
   </>;
 }
 

@@ -50,3 +50,9 @@
 .ap-identity header p { margin:.25rem 0; }
 
 .ap-reference-thumb{display:block;width:100%;max-width:180px;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#171725}
+
+.ap-audio>section,.ap-scene-overview,.ap-shot{min-width:0}
+.ap-audio h3,.ap-scene-overview h3{margin:.25rem 0 .6rem}
+.ap-audio .speech-timing-table{display:block;overflow-x:auto;max-width:100%}
+.ap-shot summary{cursor:pointer;font-weight:650}
+.ap-shot .inline{display:flex;flex-wrap:wrap;gap:.4rem}

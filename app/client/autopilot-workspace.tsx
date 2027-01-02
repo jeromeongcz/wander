@@ -10,6 +10,7 @@ import {ExportReview} from './export-review.tsx';
 import {SequencePlayer} from './scene-production/sequence-player.tsx';
 import {useSequenceProduction} from './scene-production/use-production.ts';
 import {AudioEffectsPanel} from './scene-production/audio-effects-panel.tsx';
+import {SpeechTimingWorkspace} from './speech-timing-workspace.tsx';
 import {CaptionsPanel} from './scene-production/captions-panel.tsx';
 import {StickPreview} from './stick-references.tsx';
 import {peopleOf,castHints} from '../shared/stick/hints.mjs';
@@ -143,18 +144,29 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
       {tab==='Story'&&<StoryEditor key={doc.version} project={project} doc={doc} enabled={canEdit} base={base} act={act}
         onSaved={async affected=>{if(affected.length)setImpact(affected);setPreview(null);await refresh();}}/>}
       {tab==='Script'&&<section className="panel form"><h2>Script</h2>{!scenes.length?<p>The script will appear as Wander writes it.</p>:scenes.map((s,i)=><details key={s.production?.id??i} className="ap-card" open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
-        <summary>{i+1}. {s.title} · {s.seconds}s</summary><p>{s.beat}</p><p>{s.narration}</p>{s.dialogue.map((d,j)=><p key={j}><strong>{d.speaker}</strong> {d.line}</p>)}
+        <summary>{i+1}. {s.title} · {s.seconds}s</summary><p>{s.beat}</p><h3>Narration</h3><p>{s.narration||'No narration planned.'}</p><h3>Dialogue</h3>{s.dialogue.map((d,j)=><p key={j}><strong>{d.speaker}</strong> {d.line}</p>)}
         {targets.filter(t=>t.sceneId===s.production?.id&&t.tab==='Script').map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.label.split(' · ').at(-1)}</button>)}
       </details>)}</section>}
       {tab==='Storyboard'&&<section className="panel form"><h2>Storyboard</h2>
         <AutopilotVisualIdentity draft={draft} designs={designs} style={style} enabled={canEdit} library={state.library} onReferences={s=>{setError('');setReferences(s);}}
           onEdit={setIdentity} onAdd={()=>{setObjectName('');setObjectDescription('');setError('');setAddingObject(true);}} onArt={()=>setArtEditing(true)} onStyle={()=>showTab('Story')}/>
         {!scenes.length?<p>Scenes, locations, props and shots will appear here as they are planned.</p>:scenes.map((s,i)=><details className="ap-card" key={s.production?.id??i} open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
-          <summary>{i+1}. {s.title} · {s.environment}</summary><p>{s.beat}</p>
-          {(s.production?.shots??[]).map((q,j)=><div className="ap-card" key={q.id}><strong>Shot {j+1} · {q.camera}</strong><p>{q.fields?.Poses} {q.fields?.Expressions}</p>
-            {targets.filter(t=>t.shotId===q.id).map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.field??'camera'}</button>)}</div>)}
+          <summary>{i+1}. {s.title} · {s.environment} · {s.seconds}s</summary>
+          <div className="ap-scene-overview"><h3>Scene overview</h3><p>{s.beat}</p>
+            <p>Location · {s.environment}</p><p>Characters · {s.characters.join(', ')||'None'}</p>
+            <button type="button" onClick={()=>showTab('Script')}>Review script and narration</button></div>
+          <h3>Shots</h3>
+          {(s.production?.shots??[]).map((q,j)=><details className="ap-card ap-shot" key={q.id}>
+            <summary>Shot {j+1} · {q.title} · {q.seconds}s</summary>
+            <p><strong>Camera</strong> · {q.camera}</p>
+            {['Framing','Camera angle','Subject placement','Lighting','Poses','Expressions','Continuity'].map(field=>q.fields?.[field]?<p key={field}><strong>{field}</strong> · {q.fields[field]}</p>:null)}
+            {!!q.objectIds.length&&<p>Objects · {q.objectIds.map(id=>draft?.props?.find(p=>p.id===id)?.name??id).join(', ')}</p>}
+            <div className="inline">{targets.filter(t=>t.shotId===q.id).map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.field??'camera'}</button>)}
+              <button type="button" disabled={!canEdit} onClick={()=>{const t=targets.find(t=>t.shotId===q.id&&t.choices)??targets.find(t=>t.shotId===q.id);if(t){chooseTarget(t);setChatShot(q.id);}}}><MessageCircle size={16}/> Director Chat</button></div>
+          </details>)}
         </details>)}</section>}
-      {tab==='Audio'&&<Suspense fallback={<Progress label="Loading audio"/>}><AudioWorkspace project={project} state={state} doc={doc} refresh={()=>void refresh()} enabled={canEdit}/></Suspense>}
+      {tab==='Audio'&&<Suspense fallback={<Progress label="Loading audio"/>}><AudioWorkspace project={project} state={state} doc={doc} refresh={()=>void refresh()} enabled={canEdit}
+        onStoryboard={i=>{setScene(scenes[i]?.production?.id??'');showTab('Storyboard');}}/></Suspense>}
       {tab==='Video'&&<section className="panel form"><h2>Video</h2>
         {preview&&previewVersion===doc.version?<SequencePlayer data={preview} format={project.format} seek={seek} title={previewScene?'Scene Preview':'All Scenes Preview'}
           onPosition={at=>{if(previewScene){setScene(previewScene);return;}let end=0;const s=scenes.find(s=>(end+=s.seconds)>at);if(s?.production)setScene(s.production.id);}}/>:<p>Generate a browser preview to inspect the animation.</p>}
@@ -255,14 +267,37 @@ function SceneThumb({projectId,format,shotId,version}:{projectId:string;format:s
   const tall=format==='9:16';return <canvas ref={canvas} width={tall?90:160} height={tall?160:90} aria-hidden="true"/>;
 }
 
-function AudioWorkspace({project,state,doc,refresh,enabled}:{project:Project;state:State;doc:Creative;refresh:()=>void;enabled:boolean}){
-  const p=useSequenceProduction({project,scenes:state.scenes.filter(s=>s.project_id===project.id),assets:state.assets,jobs:state.jobs,planVersion:String(doc.version),refresh,online:enabled});
-  return <section className="panel form"><h2>Audio</h2><p>Review narration, voices, sound effects, music and captions.</p>
+function AudioWorkspace({project,state,doc,refresh,enabled,onStoryboard}:{project:Project;state:State;doc:Creative;refresh:()=>void;enabled:boolean;onStoryboard:(i:number)=>void}){
+  const p=useSequenceProduction({project,scenes:state.scenes.filter(s=>s.project_id===project.id),assets:state.assets,jobs:state.jobs,planVersion:String(doc.version),refresh,online:enabled,scopeKey:'.autopilotAudio'});
+  const [notice,setNotice]=useState('');
+  const scenes=doc.draft?.scenes??[];
+  return <section className="panel form ap-audio"><h2>Audio</h2><p>Review narration, voices, timing, music and captions.</p>
     {p.error&&<p className="error" role="alert">{p.error}</p>}{p.work&&<Progress label={p.work}/>}
-    {!p.sheet?<p>Audio becomes available after scenes are planned.</p>:<>
-      <details className="ap-card"><summary>Voices, narration, music and effects</summary><AudioEffectsPanel production={p}/></details>
-      <details className="ap-card"><summary>Caption timing and style</summary><CaptionsPanel production={p}/></details>
-    </>}
+    {notice&&<p role="status">{notice}</p>}
+    {p.sheet&&<section className="ap-card ap-audio-scope"><h3>Audio scope</h3>
+      <label>Scene<select value={p.scene} onChange={e=>{p.setScene(e.target.value);p.setShot('');p.resetScopeFeedback();}}>
+        <option value="">All scenes</option>{scenes.filter(s=>s.production).map((s,i)=><option key={s.production!.id} value={s.production!.id}>{i+1}. {s.title}</option>)}
+      </select></label>
+      {p.scene&&<label>Shot<select value={p.shot} onChange={e=>{p.setShot(e.target.value);p.resetScopeFeedback();}}>
+        <option value="">All shots in scene</option>{p.sheet.shots.filter(q=>q.sceneId===p.scene).map((q,i)=><option key={q.id} value={q.id}>{i+1}. {q.title}</option>)}
+      </select></label>}
+    </section>}
+    <section className="ap-card"><h3>Narration and character voices</h3>
+      {p.sheet?<AudioEffectsPanel production={p} section="voices"/>:<p>Voice controls become available after scene planning.</p>}
+    </section>
+    <section className="ap-card"><h3>Speech and timing</h3><small>Scene and shot lengths are reviewed across the whole project.</small>
+      {scenes.length?<SpeechTimingWorkspace key={doc.version} projectId={project.id} scenes={scenes}
+        plannedFlags={doc.staging?doc.staging.scenes.map(s=>s.planned):scenes.map(s=>!!s.production?.id)}
+        version={doc.version} scriptApproved={!!doc.staging?.scriptApproved} disabled={!enabled}
+        onOpenPlanning={onStoryboard} onSaved={message=>{setNotice(message);refresh();}}/>:<p>Timing becomes available after the script is written.</p>}
+      {p.sheet&&<AudioEffectsPanel production={p} section="timing"/>}
+    </section>
+    <section className="ap-card"><h3>Music and sound effects</h3>
+      {p.sheet?<AudioEffectsPanel production={p} section="sound"/>:<p>Sound controls become available after scene planning.</p>}
+    </section>
+    <section className="ap-card"><h3>Captions</h3>
+      {p.sheet?<CaptionsPanel production={p}/>:<p>Caption timing becomes available after scene planning.</p>}
+    </section>
   </section>;
 }
 

@@ -30,7 +30,7 @@ export function sceneStatus(scene:Scene,planned:boolean,transferable:number):Tim
 }
 
 /** Speech & Timing: an overview of planned timing, with scene and shot inspectors. Every correction runs through the deterministic preview. */
-export function SpeechTimingWorkspace({projectId,scenes,plannedFlags,version,scriptApproved,disabled,onOpenPlanning,onKeep,onSaved,lastTiming,focus}:{lastTiming?:LastTiming;focus?:{scene:number;shot?:string;n:number}|null;projectId:string;scenes:Scene[];plannedFlags:boolean[];version:number;scriptApproved:boolean;disabled:boolean;onOpenPlanning:()=>void;onKeep?:()=>void;onSaved:(message:string)=>void}){
+export function SpeechTimingWorkspace({projectId,scenes,plannedFlags,version,scriptApproved,disabled,onOpenPlanning,onKeep,onSaved,lastTiming,focus}:{lastTiming?:LastTiming;focus?:{scene:number;shot?:string;n:number}|null;projectId:string;scenes:Scene[];plannedFlags:boolean[];version:number;scriptApproved:boolean;disabled:boolean;onOpenPlanning:(sceneIndex:number)=>void;onKeep?:()=>void;onSaved:(message:string)=>void}){
   const [filter,setFilter]=useState<'all'|'warnings'|'fits'|'unplanned'>('all');
   const [selected,setSelected]=useState(0);
   // Opened from a speech warning: select that scene, then bring its shot into view.
@@ -92,7 +92,7 @@ export function SpeechTimingWorkspace({projectId,scenes,plannedFlags,version,scr
           <td>{q.title}</td><td>{start}s–{at}s</td><td>{q.seconds}s</td><td>{t.speech}s</td>
           <td>{t.deficit>0?<span className="speech-status speech-status-warning">{t.deficit}s over</span>:overlaps?<span className="speech-status speech-status-warning">{overlaps} overlap{overlaps===1?'':'s'}</span>:<span className="speech-status speech-status-fits">Fits</span>}</td></tr>;});})()}</tbody>
       </table>
-      <button type="button" onClick={onOpenPlanning}>Open in Scene &amp; Shot Planning</button>
+      <button type="button" onClick={()=>onOpenPlanning(selected)}>Open in Scene &amp; Shot Planning</button>
     </div>}
     <div className="speech-timing-manual">
       <strong>Manual scene lengths</strong>

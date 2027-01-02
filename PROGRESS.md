@@ -1,3 +1,11 @@
+## 2027-01-02: Clearer Autopilot navigation and timing
+
+- Projects offers Open in Create and Open in Create Video. Compatible project cards open in Create by default; older projects remain available in Create Video.
+- Storyboard now separates scene overviews and expandable shots, with camera, action, continuity and shot-scoped Director Chat controls.
+- Audio has visible sections for narration and voices, speech timing, music and effects, and captions. Its scene and shot scope is independent of Create Video.
+- Made the speech planning instruction explicitly prohibit overlapping narration and dialogue.
+- TypeScript, the production build, 61 focused tests and mobile navigation and identity browser tests passed. Live AI generation and native rendering were not exercised.
+
 ## 2027-01-02: Storyboard visual identity and object references
 
 - Added a Visual identity section to Autopilot Storyboard with story objects, characters, locations and project art direction.
