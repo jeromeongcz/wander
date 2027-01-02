@@ -421,8 +421,12 @@ export function Studio() {
   const startAutopilot=()=>{
     if(!online||pendingRef.current||!draft.trim()||!ai)return;
     void action('Saving story for Autopilot',async()=>{
+      const chosen=draftConfig[0];
+      const config:CreativeConfig={...chosen,...(!advancedNew?{autoLength:true,sceneCount:0,shotsPerScene:0}:{}),
+        quality:'Cinematic',mode:'Guided',details:{...chosen.details,research:'automatic'},
+        generation:{...migrateVisualConfig(chosen).generation,productionMode:'guided'}};
       const {id}=await request<{id:string}>('/projects',{
-        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config:draftConfig[0]
+        title:newProject.title,format:newProject.format,kind:newProject.kind,premise:draft,config
       });
       history.replaceState(null,'',location.pathname+location.search);
       setProjectTab('all');setProjectFilter(noFilter);setPage('Projects');setSelected('');
