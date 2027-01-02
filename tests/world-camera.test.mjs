@@ -67,3 +67,19 @@ test('camera side carries to the next shot in the same house and resets on a mem
   assert.ok(p.get('two').cameraAxis);
   assert.equal(p.get('memory').cameraAxis,undefined);
 });
+
+test('side follow selects the current walk and holds between walks',()=>{
+  const s={...stage,worldCamera:{kind:'sideFollow'},actions:[{subject:'A'},{subject:'A'}]};
+  const routes={routes:{0:{start:0,duration:3,points:[[0,0],[3,0]]},1:{start:4,duration:1,points:[[3,0],[4,0]]}}};
+  const resolveAt=time=>worldCamera({world:{items:[]},spot:{x:0,z:0},Z:0,stage:s,
+    actors:[{id:'A',x:0,z:0}],routes,time,seconds:6,base});
+  assert.ok(resolveAt(4.5).camera.target[0]>3.5);
+  assert.ok(resolveAt(6).camera.target[0]>4);
+});
+
+test('side follow holds an automatic approach outside its active interval',()=>{
+  const r=worldCamera({world:{items:[]},spot:{x:0,z:0},Z:0,
+    stage:{...stage,worldCamera:{kind:'sideFollow'}},actors:[{id:'A',x:1,z:0}],
+    movement:{segments:{A:[{start:1,end:2,points:[[0,0],[1,0]]}]}},time:3,seconds:3,base});
+  assert.ok(r.active);
+});

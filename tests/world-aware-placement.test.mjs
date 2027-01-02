@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {DINING_X} from '../app/shared/worlds/room-layout.mjs';
 import {anchorsAt,placeWorldStages} from '../app/shared/worlds/anchors.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 
@@ -13,7 +14,7 @@ test('room slots have stable IDs and transform into the shot frame',()=>{
   const a=anchorsAt(world,spot);
   assert.equal(a[0].id,'house-1/kitchen/dining-table/1');
   assert.equal(a[0].provided,'plate');
-  assert.ok(Math.abs(a[0].x-(-1.44-.6768))<1e-8);
+  assert.ok(Math.abs(a[0].x-(DINING_X-.6768))<1e-8);
   assert.ok(Math.abs(a[0].z-(.17+.12))<1e-8);
   assert.ok(Math.abs(a[0].y-.844)<1e-8);
   const living=anchorsAt(world,{...spot,room:'living',key:'house-1-living'});

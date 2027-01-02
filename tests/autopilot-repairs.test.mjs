@@ -280,3 +280,11 @@ test('Autopilot keeps an incomplete first-viewer review open before script appro
   assert.match(run.detail,/first-viewer screenplay review did not finish/);
   assert.equal(seen.renders,0);
 });
+
+test('Continue can retain a saved script after an incomplete viewer review',async t=>{
+  const first=await project(t,{incompleteReview:true,words:'Hello'});
+  assert.equal(first.run.state,'stopped');
+  const next=await first.go();
+  assert.equal(next.run.state,'completed',next.run.detail);
+  assert.match(next.said,/First-viewer review was incomplete/);
+});

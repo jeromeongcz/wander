@@ -198,7 +198,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     }
     if(read(ctx.id).approved)return;
     const written=read(ctx.id).draft,viewer=written.stagedPlanning?.storyPlan;
-    if(viewer&&viewer.reader?.length!==written.scenes.length)throw new Stop('The first-viewer screenplay review did not finish. Check the provider limit and regenerate the script in Creative Studio before continuing.');
+    if(viewer&&viewer.reader?.length!==written.scenes.length){
+      if(!ctx.resumeIncompleteReview)throw new Stop('The first-viewer screenplay review did not finish. Press Continue to keep the saved script and proceed, or review its pacing in Creative Studio.');
+      note(ctx,'First-viewer review was incomplete. Continuing with the saved script; review its pacing in Creative Studio.');
+    }
     for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
     fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
     note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
@@ -624,8 +627,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const plan=agreed(id,body),{exportOnly=false}=body,stopBeforeExport=!exportOnly&&body.stopBeforeExport!==false,steps=exportOnly?exportSteps:autopilotSteps;
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
     if(!exportOnly)allowAgain();
-    const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
-    const ctx={id,exportOnly,signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
+    const controller=new AbortController(),old=get('SELECT log,state,step,detail FROM autopilot_runs WHERE project_id=?',id);
+    const ctx={id,exportOnly,resumeIncompleteReview:old?.state==='stopped'&&old?.step==='script'&&old?.detail?.includes('first-viewer screenplay review did not finish'),signal:controller.signal,step:steps[0],detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null,choose:!!body.stopAtReferences&&!!plan.references};
     run(`INSERT INTO autopilot_runs(project_id,state,step,detail,requests,budget,log,export_id,created,updated,export_only) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',export_only=excluded.export_only,step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now(),exportOnly?1:0);
     const task={controller,ctx,promise:null};active.set(id,task);publish();

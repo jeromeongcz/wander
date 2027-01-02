@@ -165,6 +165,20 @@ export function townCamera(town,cam,streetZ,{stage={},actors=[],seconds=5,time=0
   }
   // Held at the room's cutaway boundary after every move toward the people.
   ({position,target,fov}=held(town,{position,target,fov},streetZ));
+  // Refit after applying the cutaway limit. A portrait lens can otherwise
+  // crop the outer figures even though the unconstrained fit succeeded.
+  if(town.at.half&&stage.shot==='wide'&&!stage.view3d&&actors.length&&!vehicle&&!town.sink&&!town.enter){
+    const eye=new THREE.Vector3(...position),aim=new THREE.Vector3(...target),
+      forward=aim.clone().sub(eye).normalize(),
+      right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),
+      up=new THREE.Vector3().crossVectors(right,forward).normalize();
+    let tangent=Math.tan(fov*Math.PI/360);
+    for(const a of actors)for(const dx of [-.4,.4])for(const y of [0,1.85]){
+      const p=new THREE.Vector3(a.x+dx,y,a.z).sub(eye),depth=p.dot(forward);
+      if(depth>0)tangent=Math.max(tangent,1.05*Math.abs(p.dot(right))/(depth*aspect),1.05*Math.abs(p.dot(up))/depth);
+    }
+    fov=Math.max(fov,Math.min(110,2*Math.atan(tangent)*180/Math.PI));
+  }
   if(town.enter&&time<2.6){
     const {window,front}=town.at,end={position,target,fov};
     if(window){

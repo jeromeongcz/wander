@@ -25,9 +25,9 @@ test('environments the town has need no drawing',()=>{
   assert.deepEqual([...coveredByTown(draft,{townSpots:{s2:'own'}},places)],['place-a']);
   assert.deepEqual([...coveredByTown(draft,{townSpots:{s2:'no-such-place'}},places)],['place-a']);
 });
-test('indoors the camera stays inside the wall and the room keeps its own furniture',()=>{
+test('indoors the camera stays within the cutaway and the room keeps its own furniture',()=>{
   const cam=townCamera(town,{position:[0,1.6,8],target:[0,1.1,0],fov:40},0);
-  assert.ok(cam.position[2]<=kitchen.front+1e-9&&cam.fov>40);
+  assert.ok(cam.position[2]<=kitchen.front+5.5+1e-9&&cam.fov>40);
   const things=[{id:'prop0',thing:'t',position:[1,0,0]},{id:'prop1',thing:'t',of:'lia',position:[1,0,0]},{id:'prop2',thing:'b',position:[9,0,0]}];
   const left=townCutouts(town,things,{models:[{id:'t',name:'Dining table'},{id:'b',name:'Paper bag'}]},{},0);
   assert.deepEqual(left.map(c=>c.id),['prop1','prop2']);

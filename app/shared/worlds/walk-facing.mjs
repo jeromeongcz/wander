@@ -1,6 +1,7 @@
 /** Orient the drawn figure along its actual world path, including depth. */
 import {alongRoute,routedActors} from './navigation.mjs';
-import {localPoint} from './room-layout.mjs';
+import {townStand} from './stage-frame.mjs';
+import {WORLD_SCALE} from '../stick3d/layout.mjs';
 import {rootFraction} from '../stick/motion.mjs';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -43,7 +44,10 @@ export function walkingViews(town,layout,stage,nav,interactions,camera,time){
       :pathHeading(r.points,rootFraction((time-r.start)/(r.end-r.start||1)));
     if(heading)views[r.id]=facingFor(heading,camera);
   }
-  const positions=new Map(routedActors(layout.actors,stage,nav,time).map(a=>[a.id,a.worldPosition]));
+  const positions=new Map(routedActors(layout.actors??[],stage,nav??{routes:{}},time).map(a=>{
+    const [x,,z]=townStand(town,[a.x*WORLD_SCALE,0,layout.streetZ-a.depth],layout.streetZ,a.id);
+    return [a.id,a.worldPosition??[x,z]];
+  }));
   const postures=Object.entries(nav?.routes??{}).map(([i,r])=>({r,a:stage.actions[Number(i)]}))
     .sort((p,q)=>p.a.start-q.a.start);
   for(const {r,a} of postures){

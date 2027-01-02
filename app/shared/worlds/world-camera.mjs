@@ -173,12 +173,17 @@ export function worldCamera({world,spot,Z,stage,actors,routes={},movement={},tim
     return fail('the orbit would cross a wall or hide the subject.');
   }
   // Follow the active route from its side, checking the entire route first.
-  const path=Object.entries(routes.routes??{}).filter(([i,r])=>stage.actions[Number(i)]?.subject===who.id&&r.points?.length>1)
-    .sort((a,b)=>b[1].duration-a[1].duration)[0]?.[1]?.points;
-  const approach=(movement.segments?.[who.id]??[]).find(p=>time>=p.start&&time<=p.end)?.points;
-  if(!path&&!approach)return fail('side follow needs a walking route.');
-  // Navigation routes already use the shot frame; automatic approaches use world coordinates.
-  const frame=path??approach.map(p=>toFrame(spot,p,Z)),points=path??approach;
+  const candidates=[
+    ...Object.entries(routes.routes??{}).filter(([i,r])=>stage.actions[Number(i)]?.subject===who.id&&r.points?.length>1)
+      .map(([,r])=>({points:r.points,start:r.start,end:r.start+r.duration,native:true})),
+    ...(movement.segments?.[who.id]??[]).filter(r=>r.points?.length>1)
+      .map(r=>({points:r.points.map(p=>toFrame(spot,p,Z)),start:r.start,end:r.end,native:false}))
+  ].sort((a,b)=>a.start-b.start);
+  // Hold the last route's endpoint between walks, and use the first route
+  // before departure. Seeking must resolve the same route as playback.
+  const route=candidates.filter(r=>r.start<=time).at(-1)??candidates[0];
+  if(!route)return fail('side follow needs a walking route.');
+  const frame=route.points;
   const tangent=norm([frame.at(-1)[0]-frame[0][0],frame.at(-1)[1]-frame[0][1]]);
   const side=(-tangent[1]*direction[0]+tangent[0]*direction[1])<0?-1:1;
   for(const radius of [2.5,2,1.5])for(const behind of [.55,.85,1.15]){
@@ -190,9 +195,8 @@ export function worldCamera({world,spot,Z,stage,actors,routes={},movement={},tim
     };
     const safe=memo(['follow',frame,side,radius,behind],()=>clearPath(Array.from({length:25},(_,i)=>sample(i/24))));
     if(safe){
-      const route=Object.values(routes.routes??{}).find(r=>r.points===path)??(movement.segments?.[who.id]??[]).find(p=>p.points===points),
-        progress=route?clamp((time-(route.start??0))/Math.max(.001,(route.duration??((route.end??0)-(route.start??0))))):0,
-        k=path?rootFraction(progress):progress;
+      const progress=clamp((time-route.start)/Math.max(.001,route.end-route.start)),
+        k=route.native?rootFraction(progress):progress;
       const v=sample(k);return result(v.position,v.target,43);
     }
   }
