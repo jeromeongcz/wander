@@ -1018,24 +1018,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <option value={0}>AI decides</option>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n} shot{n===1?'':'s'}</option>)}</select>
             <small className="muted">Used when the AI writes the plan. More shots mean more pictures to make.</small></label>
           <label>Language<select value={config.language} onChange={e=>patch('language',e.target.value)}>{select(languages)}</select></label>
-          {!newVideo&&<label>Production quality target<select value={config.quality} onChange={e=>patch('quality',e.target.value)}>{select(['Draft','Cinematic','Premium'])}</select>
-            <small>Guides the creative plan.</small></label>}
           <label>Aspect ratio<select aria-label="Aspect ratio" value={project.format} disabled={!online||!!busy||!setFormat} onChange={e=>setFormat?.(e.target.value as Project['format'])}>{select(formats)}</select></label>
         </fieldset>
         <fieldset className="brief-card" disabled={disabled||locked||stale}>
           <legend><Settings2 size={15}/> Workflow</legend>
-          {!newVideo&&<label>Mode<select value={config.mode} onChange={e=>patch('mode',e.target.value)}>{select(['Automatic','Guided','Manual'])}</select></label>}
           <details className="soft-details"><summary>Artwork continuity</summary><div className="chip-toggles">
             {(['characterConsistency','environmentConsistency','frameContinuity'] as const).map(key=><label className={'chip-toggle'+(migrateVisualConfig(config).generation[key]?' on':'')} key={key}><input type="checkbox" checked={migrateVisualConfig(config).generation[key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,[key]:e.target.checked})}/>{({characterConsistency:'Character consistency',environmentConsistency:'Environment consistency',frameContinuity:'Frame continuity'})[key]}</label>)}
           </div>
-            {!newVideo&&<label>Visual production mode<select value={migrateVisualConfig(config).generation.productionMode??'fast'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,productionMode:e.target.value as 'guided'|'fast'})}><option value="guided">Guided — require visual acceptance</option><option value="fast">Fast — allow unreviewed drafts</option></select></label>}<small>Characters and places stay consistent across the story.</small>
           </details><div className="chip-toggles">
             <label className={'chip-toggle'+(config.dialogue?' on':'')}><input type="checkbox" checked={config.dialogue} onChange={e=>patch('dialogue',e.target.checked)}/> Dialogue</label>
             <label className={'chip-toggle'+(config.captions?' on':'')}><input type="checkbox" checked={config.captions} onChange={e=>patch('captions',e.target.checked)}/> Captions</label>
           </div>
-          {!newVideo&&<label>Research mode<select value={config.details?.research??'automatic'} onChange={e=>patchDetails({research:e.target.value as BriefDetails['research']})}>
-            <option value="automatic">AI suggests sources (you confirm)</option><option value="manual">Manual sources</option><option value="disabled">Disabled</option></select>
-            {fact&&<small className="muted">Factual plans always need reviewed sources before approval.</small>}</label>}
         </fieldset>
           </div>
         </div>
