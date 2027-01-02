@@ -1,3 +1,10 @@
+## 2027-01-02: Storyboard visual identity and object references
+
+- Added a Visual identity section to Autopilot Storyboard with story objects, characters, locations and project art direction.
+- Added scoped object creation, visual specification editing and approved image selection from the asset library. Linked images appear on the reference cards.
+- New objects are saved as specifications. Drawing generation and shot placement remain separate production tasks.
+- TypeScript, the production build, focused server tests and a mobile Chromium test passed, including image selection and persistence. Live AI generation and native rendering were not exercised.
+
 ## 2027-01-02: Show Autopilot steps before creating a project
 
 - The initial Create screen now shows Story, Script, Storyboard, Audio, Video and Export above the story form. Story is active and the remaining steps are pending.

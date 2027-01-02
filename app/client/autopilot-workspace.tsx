@@ -3,6 +3,7 @@ import {Check,Film,MessageCircle,Pause,Play,RefreshCw,Send,Sparkles,Users,X} fro
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
 import {AutopilotSteps} from './autopilot-steps.tsx';
+import {AutopilotVisualIdentity,ReferencePicker,type ReferenceSelection,type IdentitySelection} from './autopilot-visual-identity.tsx';
 import {autopilotSteps,autopilotStepStatuses,type AutopilotStep} from '../shared/autopilot.ts';
 import {ProductionReview,type ReviewFinding} from './production-review.tsx';
 import {ExportReview} from './export-review.tsx';
@@ -27,7 +28,7 @@ import {genres,languages} from '../shared/creative.ts';
 import {renderingStyles,type RenderingStyle} from '../shared/rendering-styles.ts';
 import './autopilot-workspace.css';
 
-type Target={id:string;tab:Tab;label:string;value:string;kind?:string;characterId?:string;sceneId?:string;shotId?:string;field?:string;choices?:string[];choiceLabels?:Record<string,string>};
+type Target={id:string;tab:Tab;label:string;value:string;kind?:string;characterId?:string;environmentId?:string;propId?:string;artDirection?:boolean;sceneId?:string;shotId?:string;field?:string;choices?:string[];choiceLabels?:Record<string,string>};
 type Impact={id:string;title:string};
 type Proposal={version:number;target:Target;affected:Impact[];value:string;summary?:string};
 type Plan={problem:string;budget:number;likely:number};
@@ -39,6 +40,8 @@ function savedWorkflow(doc:Creative,run?:AutoRun):Workflow{
 export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,refresh,onAdvanced}:Props){
   const [tab,setTab]=useState<Tab>('Story'),[scene,setScene]=useState(''),[targetId,setTargetId]=useState('');
   const [targets,setTargets]=useState<Target[]>([]),[chat,setChat]=useState(false),[editing,setEditing]=useState(false),[chatShot,setChatShot]=useState('');
+  const [references,setReferences]=useState<ReferenceSelection|null>(null);
+  const [artEditing,setArtEditing]=useState(false),[identity,setIdentity]=useState<IdentitySelection|null>(null),[addingObject,setAddingObject]=useState(false),[objectName,setObjectName]=useState(''),[objectDescription,setObjectDescription]=useState('');
   const [character,setCharacter]=useState(''),[autoSelect,setAutoSelect]=useState(true),[revision,setRevision]=useState(0);
   const [updatePlan,setUpdatePlan]=useState<Plan|null>(null);
   const [proposal,setProposal]=useState<Proposal|null>(null),[replacement,setReplacement]=useState(''),[instruction,setInstruction]=useState('');
@@ -144,11 +147,8 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
         {targets.filter(t=>t.sceneId===s.production?.id&&t.tab==='Script').map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.label.split(' · ').at(-1)}</button>)}
       </details>)}</section>}
       {tab==='Storyboard'&&<section className="panel form"><h2>Storyboard</h2>
-        <details className="ap-card"><summary><Users size={16}/> Characters ({draft?.characters.length??0})</summary>
-          <div className="ap-cast">{draft?.characters.map(c=><article key={c.identity?.id??c.name} className="ap-card">
-            {c.identity&&<StickPreview kind="character" id={c.identity.id} label={c.name} style={style} designs={designs} format="1:1" width={160}/>}
-            <strong>{c.name}</strong><p>{c.identity?.fields?.Clothing}</p><button disabled={!canEdit||!c.identity} onClick={()=>setCharacter(c.identity?.id??'')}>Edit character</button>
-          </article>)}</div></details>
+        <AutopilotVisualIdentity draft={draft} designs={designs} style={style} enabled={canEdit} library={state.library} onReferences={s=>{setError('');setReferences(s);}}
+          onEdit={setIdentity} onAdd={()=>{setObjectName('');setObjectDescription('');setError('');setAddingObject(true);}} onArt={()=>setArtEditing(true)} onStyle={()=>showTab('Story')}/>
         {!scenes.length?<p>Scenes, locations, props and shots will appear here as they are planned.</p>:scenes.map((s,i)=><details className="ap-card" key={s.production?.id??i} open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
           <summary>{i+1}. {s.title} · {s.environment}</summary><p>{s.beat}</p>
           {(s.production?.shots??[]).map((q,j)=><div className="ap-card" key={q.id}><strong>Shot {j+1} · {q.camera}</strong><p>{q.fields?.Poses} {q.fields?.Expressions}</p>
@@ -196,7 +196,32 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
       <p>Estimated AI requests · {updatePlan.likely} likely, up to {updatePlan.budget}. Rendering remains a separate step.</p>
       <div className="inline"><button className="primary" disabled={!!busy} onClick={()=>{setUpdatePlan(null);void act('Updating affected scenes',()=>start());}}>Confirm update</button>
         <button onClick={()=>setUpdatePlan(null)}>Cancel</button></div></section></div>}
-    {character&&<CharacterEditor key={character} id={character} targets={targets} version={doc.version} base={base} act={act}
+    {references&&<ReferencePicker key={references.kind+references.id} selection={references} library={state.library}
+      initial={(references.kind==='character'?draft?.characters.find(c=>c.identity?.id===references.id)?.identity:
+        references.kind==='environment'?draft?.environments.find(e=>e.identity?.id===references.id)?.identity:
+        references.kind==='prop'?draft?.props?.find(p=>p.id===references.id):draft?.artDirection)?.referenceIds??[]}
+      busy={!!busy} error={error} onClose={()=>{setReferences(null);setError('');}} onSave={ids=>void act('Saving reference images',async()=>{
+        await request(base+'/director/references',{version:doc.version,kind:references.kind,identityId:references.id,referenceIds:ids});
+        setReferences(null);setPreview(null);setRevision(n=>n+1);await refresh();
+      })}/>}
+    {artEditing&&<IdentityEditor key="art-direction" title="Project art direction" fields={targets.filter(t=>t.artDirection)}
+      version={doc.version} base={base} act={act} onClose={()=>setArtEditing(false)}
+      onSaved={async affected=>{setArtEditing(false);setImpact(affected);setPreview(null);await refresh();}}/>}
+    {identity&&<IdentityEditor key={identity.id} title={identity.name} fields={targets.filter(t=>identity.kind==='character'?t.characterId===identity.id:identity.kind==='environment'?t.environmentId===identity.id:t.propId===identity.id)}
+      version={doc.version} base={base} act={act} onClose={()=>setIdentity(null)}
+      onSaved={async affected=>{setIdentity(null);setImpact(affected);setPreview(null);await refresh();}}/>}
+    {addingObject&&<div className="ap-sheet-back"><section className="ap-sheet" role="dialog" aria-modal="true" aria-label="Add story object">
+      <header><h2>Add story object</h2><button aria-label="Close" onClick={()=>setAddingObject(false)}><X size={18}/></button></header>
+      <label>Object name<input maxLength={70} value={objectName} onChange={e=>setObjectName(e.target.value)} placeholder="For example, an old cup"/></label>
+      <label>Appearance and role<textarea maxLength={1800} value={objectDescription} onChange={e=>setObjectDescription(e.target.value)} placeholder="Describe its shape, materials, colors and role in the story."/></label>
+      <small>This saves a visual specification. A drawing and shot placement still need production planning.</small>
+      {error&&<p role="alert">{error}</p>}
+      <button className="primary" disabled={!!busy||!objectName.trim()||!objectDescription.trim()} onClick={()=>void act('Saving story object',async()=>{
+        await request(base+'/director/prop',{version:doc.version,name:objectName,description:objectDescription});
+        setAddingObject(false);setPreview(null);setRevision(n=>n+1);await refresh();
+      })}>Save object</button>
+    </section></div>}
+    {character&&<IdentityEditor key={character} title={draft?.characters.find(c=>c.identity?.id===character)?.name??'Character'} fields={targets.filter(t=>t.characterId===character)} version={doc.version} base={base} act={act}
       onClose={()=>setCharacter('')} onSaved={async affected=>{setCharacter('');setImpact(affected);setPreview(null);await refresh();}}/>}
     {chat&&<div className={'ap-sheet-back '+(editing&&activeTarget?.characterId?'ap-character-sheet':'')} onMouseDown={e=>{if(e.target===e.currentTarget)setChat(false);}}>
       <section className="ap-sheet" role="dialog" aria-modal="true" aria-label={editing?'Edit selection':'Director Chat'}>
@@ -272,21 +297,20 @@ function StoryEditor({project,doc,enabled,base,act,onSaved}:{project:Project;doc
       :<button disabled={!enabled||!story.title.trim()||!story.premise.trim()} onClick={check}>Review story changes</button>}
   </section>;
 }
-function CharacterEditor({id,targets,version,base,act,onClose,onSaved}:{id:string;targets:Target[];version:number;base:string;act:Action;onClose:()=>void;onSaved:(a:Impact[])=>Promise<void>}){
-  const fields=targets.filter(t=>t.characterId===id);
+function IdentityEditor({title,fields,version,base,act,onClose,onSaved}:{title:string;fields:Target[];version:number;base:string;act:Action;onClose:()=>void;onSaved:(a:Impact[])=>Promise<void>}){
   const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(fields.map(t=>[t.id,t.value])));
   const [review,setReview]=useState<Impact[]|null>(null);
   const changes=fields.filter(t=>values[t.id]!==t.value).map(t=>({targetId:t.id,value:values[t.id]??''}));
-  const check=()=>void act('Reviewing character changes',async()=>{
+  const check=()=>void act('Reviewing visual identity',async()=>{
     const r=await request<Proposal>(base+'/director/edit',{version,changes});setReview(r.affected);
   });
-  const save=()=>void act('Saving character',async()=>{
+  const save=()=>void act('Saving visual identity',async()=>{
     await request(base+'/director/edit',{version,changes,apply:true});await onSaved(review??[]);
   });
   useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[onClose]);
   return <div className="ap-sheet-back ap-character-sheet" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
-    <section className="ap-sheet" role="dialog" aria-modal="true" aria-label="Character appearance">
-      <header><h2>{fields[0]?.label.split(' · ')[0]??'Character'} appearance</h2><button aria-label="Close" onClick={onClose}><X size={18}/></button></header>
+    <section className="ap-sheet" role="dialog" aria-modal="true" aria-label="Visual identity editor">
+      <header><h2>{title} visual identity</h2><button aria-label="Close" onClick={onClose}><X size={18}/></button></header>
       {fields.map(t=><label key={t.id}>{t.field}<textarea value={values[t.id]??''} maxLength={4000} disabled={!!review} onChange={e=>setValues(v=>({...v,[t.id]:e.target.value}))}/></label>)}
       {review?<><p>Affected scenes · {review.map(s=>s.title).join(', ')||'No scenes'}</p>
         <div className="inline"><button className="primary" onClick={save}>Apply</button><button onClick={()=>setReview(null)}>Revise</button><button onClick={onClose}>Cancel</button></div></>

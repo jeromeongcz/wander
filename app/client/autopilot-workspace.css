@@ -45,3 +45,8 @@
 .ap-review-filters button[aria-pressed=true] { border-color:var(--accent,#647cf4); font-weight:700; }
 .ap-review-finding { border-top:1px solid var(--border,#74798755); padding:.6rem 0; }
 .ap-review-finding button { margin:.25rem 0; }
+.ap-identity > header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.6rem; }
+.ap-identity h3 { display:flex; align-items:center; gap:.4rem; margin:.2rem 0; }
+.ap-identity header p { margin:.25rem 0; }
+
+.ap-reference-thumb{display:block;width:100%;max-width:180px;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#171725}

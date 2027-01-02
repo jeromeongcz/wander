@@ -377,10 +377,11 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!c.draft)throw error(409,'Create a script first.');
     const available=directorTargets(c.draft);
     const changes=Array.isArray(body.changes)?body.changes:[{targetId:body.targetId,value:body.value}];
-    if(!changes.length||changes.length>12||new Set(changes.map(x=>x.targetId)).size!==changes.length)throw error(400,'Choose valid fields to change.');
+    if(!changes.length||changes.length>20||new Set(changes.map(x=>x.targetId)).size!==changes.length)throw error(400,'Choose valid fields to change.');
     const targets=changes.map(x=>available.find(t=>t.id===x.targetId));
     if(targets.some(t=>!t))throw error(404,'This field is no longer available.');
-    if(changes.length>1&&(!targets[0].characterId||targets.some(t=>t.characterId!==targets[0].characterId)))throw error(400,'Edit one character at a time.');
+    const identityKey=['characterId','environmentId','propId','artDirection'].find(key=>targets[0][key]);
+    if(changes.length>1&&(!identityKey||targets.some(t=>t[identityKey]!==targets[0][identityKey])))throw error(400,'Edit one visual identity at a time.');
     let draft=c.draft;
     for(const [i,change] of changes.entries())draft=applyDirectorValue(draft,targets[i],change.value);
     const target=targets[0],affected=directorImpact(c.draft,target);
@@ -389,6 +390,41 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(body.apply!==true)return {version:c.version,target,affected};
     if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for the creative job to finish.');
     return saveDraft(id,{version:c.version,draft},undefined,true);
+  }
+  /** Link approved library images to one visual specification. */
+  function directorReferences(id,body){
+    const c=read(id);projectBy(id);requireVersion(body,c);
+    if(!c.draft)throw error(409,'Create the story first.');
+    if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for the creative job to finish.');
+    const {kind,identityId,referenceIds}=body;
+    if(!['character','environment','prop','art'].includes(kind)||!Array.isArray(referenceIds)||referenceIds.length>16||
+      referenceIds.some(x=>typeof x!=='string')||new Set(referenceIds).size!==referenceIds.length)
+      throw error(400,'Choose up to 16 distinct approved images.');
+    for(const ref of referenceIds)if(!get("SELECT l.id FROM library_entries l JOIN assets a ON a.id=l.asset_id WHERE l.id=? AND l.approved IS NOT NULL AND a.mime LIKE 'image/%'",ref))
+      throw error(400,'Choose an approved image from the library.');
+    const draft=structuredClone(c.draft);
+    const item=kind==='character'?draft.characters.find(x=>x.identity?.id===identityId):
+      kind==='environment'?draft.environments.find(x=>x.identity?.id===identityId):
+      kind==='prop'?draft.props?.find(x=>x.id===identityId):draft.artDirection;
+    const spec=kind==='character'||kind==='environment'?item?.identity:item;
+    if(!spec)throw error(404,'This visual identity is no longer available.');
+    if(spec.locked)throw error(409,'Unlock this visual identity in Creative Studio before editing.');
+    spec.referenceIds=referenceIds;spec.approved=false;
+    return saveDraft(id,{version:c.version,draft},undefined,true);
+  }
+  /** Add a story object specification without dispatching AI or replacing existing drawings. */
+  function directorProp(id,body){
+    const c=read(id);projectBy(id);requireVersion(body,c);
+    if(!c.draft)throw error(409,'Create the story first.');
+    if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for the creative job to finish.');
+    const name=typeof body.name==='string'?body.name.trim():'',description=typeof body.description==='string'?body.description.trim():'';
+    if(!name||name.length>70||!description||description.length>1800||name.includes('\0')||description.includes('\0'))
+      throw error(400,'Enter an object name and description.');
+    const props=c.draft.props??[];
+    if(props.length>=24)throw error(400,'This story already has 24 objects.');
+    if(props.some(p=>p.name.toLowerCase()===name.toLowerCase()))throw error(409,'An object with this name already exists.');
+    const prop={id:randomUUID(),name,description,fields:{'Materials':'','Colors':'','Relative scale':''},referenceIds:[],referenceUses:[],approved:false,locked:false,revision:1};
+    return saveDraft(id,{version:c.version,draft:{...c.draft,props:[...props,prop]}},undefined,true);
   }
   function directorOutput(id,body){
     const c=read(id);projectBy(id);requireVersion(body,c);
@@ -438,7 +474,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const {retry,generate}=createGeneration({store,savedDesigns,designing,read,publish,notice,routes,projectBy,requireVersion,photos,validation,assertFree,seriesContext,persist,active,catalog,adapters,conflict,
     drawReference});
   const {runReview,askOnce,suggestEffects,effectProposal}=createAiQuestions({store,projectBy,assertFree,active,publish,notice,catalog,adapters,routeOf,read,routes,conflict});
-  return {directorEdit,directorOutput,directorStory,resolveDirectorStyle,directorBrief:projectBy,designSteps,outdoors,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {directorEdit,directorReferences,directorProp,directorOutput,directorStory,resolveDirectorStyle,directorBrief:projectBy,designSteps,outdoors,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,plan,catalog,verifyOpenRouterKey,signIn,finishSignIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {identityReference} from './helpers/identity-reference.mjs';
+import {stickProject} from './helpers/stick-project.mjs';
+
+test('story objects can be added and their visual fields edited without replacing other work',{timeout:60000},async t=>{
+  const f=await stickProject(t),base='/projects/'+f.id+'/director';
+  const before=await f.doc();
+  await f.ok(base+'/prop',{version:before.version,name:'Old cup',description:'A chipped blue ceramic cup.'});
+  let doc=await f.doc(),prop=doc.draft.props.find(p=>p.name==='Old cup');
+  assert.ok(prop);assert.deepEqual(doc.draft.scenes.map(s=>s.production.id),before.draft.scenes.map(s=>s.production.id));
+  assert.equal((await f.call(base+'/prop',{version:doc.version,name:'old cup',description:'Duplicate'})).status,409);
+  assert.equal((await f.call(base+'/prop',{version:before.version,name:'Other',description:'Old version'})).status,409);
+  const targets=(await f.ok(base+'/targets')).targets;
+  const materials=targets.find(t=>t.propId===prop.id&&t.field==='Materials');
+  const colors=targets.find(t=>t.propId===prop.id&&t.field==='Colors');
+  assert.ok(materials&&colors);
+  await f.ok(base+'/edit',{version:doc.version,changes:[{targetId:materials.id,value:'Ceramic'},{targetId:colors.id,value:'Faded blue'}],apply:true});
+  doc=await f.doc();prop=doc.draft.props.find(p=>p.id===prop.id);
+  assert.equal(prop.fields.Materials,'Ceramic');assert.equal(prop.fields.Colors,'Faded blue');
+  assert.equal(prop.approved,false);
+  const art=targets.find(t=>t.artDirection&&t.field==='Color palette');
+  assert.ok(art);
+  await f.ok(base+'/edit',{version:doc.version,targetId:art.id,value:'Muted blue',apply:true});
+  doc=await f.doc();assert.equal(doc.draft.artDirection.fields['Color palette'],'Muted blue');
+  const image=await identityReference(f);
+  const link={version:doc.version,kind:'prop',identityId:prop.id,referenceIds:[image.id]};
+  assert.equal((await f.call(base+'/references',link)).status,400,'Unapproved images cannot be linked');
+  await image.approve();
+  await f.ok(base+'/references',link);
+  doc=await f.doc();assert.deepEqual(doc.draft.props.find(p=>p.id===prop.id).referenceIds,[image.id]);
+  assert.equal((await f.call(base+'/references',link)).status,409,'Stale changes are rejected');
+});

@@ -1,5 +1,5 @@
 // Scoped, reviewable edits for the simplified production workspace.
-import {cameraMoves} from '../../shared/creative-v2.ts';
+import {artFields,cameraMoves,identityFields} from '../../shared/creative-v2.ts';
 
 export const checkpoints=['script','storyboard','audio','video'];
 export const checkpointAfter={script:'script',shots:'storyboard',captions:'audio',approve:'video'};
@@ -20,14 +20,16 @@ export function directorTargets(draft){
   const targets=[];
   const add=(id,tab,label,value,extra={})=>{if(typeof value==='string')targets.push({id,tab,label,value,...extra});};
   for(const field of ['title','logline','storyArc'])add('story/'+field,'Script','Story · '+field,draft[field]??'',{storyField:field});
+  for(const field of artFields)
+    add('art-direction/'+field,'Storyboard','Project art direction · '+field,draft.artDirection?.fields?.[field]??'',{artDirection:true,field});
   for(const c of draft.characters??[]){
     if(!c.identity?.id)continue;
     for(const field of appearance)add('character/'+c.identity.id+'/'+field,'Storyboard',c.name+' · '+field,c.identity.fields?.[field]??'',{characterId:c.identity.id,field});
   }
   for(const e of draft.environments??[])if(e.identity?.id)
-    for(const field of ['Location description','Architecture','Lighting','Color palette'])
+    for(const field of identityFields.environment)
       add('environment/'+e.identity.id+'/'+field,'Storyboard',e.name+' · '+field,e.identity.fields?.[field]??'',{environmentId:e.identity.id,field});
-  for(const p of draft.props??[])for(const field of ['Materials','Colors','Relative scale'])
+  for(const p of draft.props??[])for(const field of identityFields.object)
     add('prop/'+p.id+'/'+field,'Storyboard',p.name+' · '+field,p.fields?.[field]??'',{propId:p.id,field});
   for(const [i,s] of (draft.scenes??[]).entries()){
     const id=s.production?.id;if(!id)continue;
@@ -47,7 +49,7 @@ export function directorImpact(draft,target){
     return (draft.scenes??[]).flatMap((s,i)=>s.characters?.includes(c?.name)||(s.production?.shots??[]).some(q=>q.characterIds?.includes(target.characterId)||q.stage?.actors?.some(a=>a.id===target.characterId))
       ?[{id:s.production.id,title:s.title||'Scene '+(i+1)}]:[]);
   }
-  if(target.storyField||target.propId)return (draft.scenes??[]).map(s=>({id:s.production.id,title:s.title}));
+  if(target.storyField||target.propId||target.artDirection)return (draft.scenes??[]).map(s=>({id:s.production.id,title:s.title}));
   if(target.environmentId){
     const e=draft.environments.find(e=>e.identity?.id===target.environmentId);
     return (draft.scenes??[]).filter(s=>s.environment===e?.name).map(s=>({id:s.production.id,title:s.title}));
@@ -60,7 +62,11 @@ export function applyDirectorValue(draft,target,value){
     throw Object.assign(new Error('Enter a valid replacement for the selected field.'),{status:400});
   const next=structuredClone(draft);
   if(target.storyField)next[target.storyField]=value.trim();
-  else if(target.environmentId||target.propId){
+  else if(target.artDirection){
+    const spec=next.artDirection??{fields:{},referenceIds:[],approved:false,locked:false,revision:1};
+    if(spec.locked)throw Object.assign(new Error('Unlock project art direction in Creative Studio before editing.'),{status:409});
+    next.artDirection={...spec,fields:{...spec.fields,[target.field]:value.trim()},approved:false};
+  }else if(target.environmentId||target.propId){
     const item=target.environmentId?next.environments.find(e=>e.identity?.id===target.environmentId):next.props.find(p=>p.id===target.propId);
     const spec=item.identity??item;
     if(spec.locked)throw Object.assign(new Error('Unlock this reference in Creative Studio before editing.'),{status:409});

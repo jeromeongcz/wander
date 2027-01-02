@@ -39,7 +39,7 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
   const videoCharacters=idRoute('projects','/sequences/video-characters').exec(p);
   if(method==='GET'&&videoCharacters)return reply(res,200,sequences.videoCharacters.read(videoCharacters[1]));
   if(method==='POST'&&videoCharacters)return reply(res,200,sequences.videoCharacters.save(videoCharacters[1],await jsonBody(req,48_000)));
-  const director=idRoute('projects','/director/(targets|propose|edit|style|output|story)').exec(p);
+  const director=idRoute('projects','/director/(targets|propose|edit|style|output|story|prop|references)').exec(p);
   if(director){
     const id=director[1],op=director[2],c=creative.read(id),project=creative.directorBrief(id);
     const output=c.config.autopilot?.output??{resolution:'1080p',captions:c.config.captions?'embedded':'off'};
@@ -78,6 +78,8 @@ export async function sequenceRoutes({req,res,url,p,method},{sequences,publish,r
         const saved=creative.resolveDirectorStyle(id,{version:c.version,style:result.style});
         return reply(res,200,{version:saved.version,style:result.style});
       }
+      if(op==='references')return reply(res,200,creative.directorReferences(id,body));
+      if(op==='prop')return reply(res,200,creative.directorProp(id,body));
       if(op==='output')return reply(res,200,creative.directorOutput(id,body));
       if(op==='story')return reply(res,200,creative.directorStory(id,body));
       if(op==='edit'){
