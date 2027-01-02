@@ -5,6 +5,7 @@ import {worldCamera,cameraClear,cameraAxis,axisAt} from '../app/shared/worlds/wo
 import {worldDoors} from '../app/shared/worlds/doors.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {addMovementContinuity} from '../app/shared/worlds/movement-stages.mjs';
+import * as motion from '../app/shared/stick/motion.mjs';
 const Z=2.4,base={position:[0,2,8],target:[0,1,0],fov:40};
 const actors=[{id:'A',x:.3,z:Z-1.2},{id:'B',x:1,z:Z-.3}];
 const stage={environment:'room',effect:'none',camera:'static',shot:'wide',focus:'A',
@@ -82,4 +83,22 @@ test('side follow holds an automatic approach outside its active interval',()=>{
     stage:{...stage,worldCamera:{kind:'sideFollow'}},actors:[{id:'A',x:1,z:0}],
     movement:{segments:{A:[{start:1,end:2,points:[[0,0],[1,0]]}]}},time:3,seconds:3,base});
   assert.ok(r.active);
+});
+
+test('orbit checks the timed positions of every walk and stays clear when seeking',()=>{
+  const obstacleWorld={items:[{id:'tree',type:'tree',x:2,z:1}]},spot={x:0,z:0,key:'test'};
+  const s={...stage,focus:'A',actors:[stage.actors[0]],worldCamera:{kind:'orbit'},
+    actions:[{subject:'A',kind:'walk'},{subject:'A',kind:'walk'}]};
+  const routes={routes:{0:{start:0,duration:1,points:[[0,0],[1,0]]},
+    1:{start:2,duration:3,points:[[1,0],[5,0]]}}};
+  const {rootFraction}=motion;
+  const resolve=time=>{
+    const x=time<1?rootFraction(time):time<2?1:1+4*rootFraction((time-2)/3);
+    return worldCamera({world:obstacleWorld,spot,Z:0,stage:s,actors:[{id:'A',x,z:0}],
+      routes,time,seconds:5,base});
+  };
+  const forward=Array.from({length:101},(_,i)=>resolve(i/20));
+  for(const r of forward)if(r.active)assert.equal(cameraClear(obstacleWorld,spot,0,r.camera.position,r.camera.target),true);
+  for(let i=100;i>=0;i--)assert.deepEqual(resolve(i/20),forward[i]);
+  assert.ok(forward.every(r=>r.active)||forward.every(r=>r.warnings.length));
 });

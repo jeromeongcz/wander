@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir,mkdtemp,readdir,rename,rm,stat,writeFile } from 'node:fs/promises';
+import { mkdir,mkdtemp,readdir,rename,rm,stat,writeFile,link,cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { statfsSync } from 'node:fs';
 import { CreativeError } from '../creative/providers.mjs';
@@ -161,6 +161,21 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       });
       publish();queueMicrotask(kick);return;
     }
+    if(manifest.sequenceVersion){
+      let current=false;
+      try{
+        current=!!sequences?.sameMaster(row.project_id,manifest.options.sceneId,masterFrom(manifest));
+        if(current&&!manifest.options.sceneId&&sequences.approvalStatus(row.project_id,manifest.options.fps).compose)requireCheck(row.project_id);
+      }catch{current=false;}
+      if(!current){
+        const detail='Audio, teaser, narrator or video check changed before this render started. Review the project and start a new export.';
+        tx(()=>{
+          run("UPDATE export_jobs SET state='failed',stage='Outdated export settings',detail=?,updated=? WHERE id=?",detail,Date.now(),job);
+          note(job,'Outdated export settings',detail);
+        });
+        publish();queueMicrotask(kick);return;
+      }
+    }
     // Another media job, here or in another workspace, may hold the shared heavy-job lock. The export stays queued and looks again by itself.
     if(lock&&!lock.acquire('export',row.id)){
       waiting??=setTimeout(()=>{waiting=null;kick();},2000).unref();
@@ -183,7 +198,17 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       }
       try{
         lease=await mkdtemp(join(working,job+'-'));
-        const r=await renderer(manifest,{dir:lease,media,signal:controller.signal,progress});
+        // Music uploads can replace and remove the original while a render is
+        // running. Keep the accepted track alive for this render's lifetime.
+        const assetPaths={};
+        const music=manifest.masterSound?.music?.asset;
+        if(music){
+          const saved=join(lease,'master-music');
+          try{await link(join(media,music.id),saved);}
+          catch(e){if(e.code!=='EXDEV')throw e;await cp(join(media,music.id),saved);}
+          assetPaths[music.id]=saved;
+        }
+        const r=await renderer(manifest,{dir:lease,media,assetPaths,signal:controller.signal,progress});
         controller.signal.throwIfAborted();
         progress('Writing verified export');
         await rename(r.destination,final);
@@ -242,12 +267,13 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   }
   // The sound over the video and the teaser of each finished export. Its saved plan never changes, so it is read once.
   const masters=new Map();
+  function masterFrom({scenes,masterSound,narrator=null}){
+    const teaser=scenes.find(s=>s.teaser);
+    // An export from before the teaser's shot was saved only says that it has one.
+    return {sceneIds:[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))],sound:masterSound,teaser:teaser?teaser.shotId??true:null,narrator};
+  }
   function masterOf(id){
-    if(!masters.has(id)){
-      const {scenes,masterSound,narrator=null}=parse(get('SELECT manifest FROM export_plans WHERE job_id=?',id).manifest),teaser=scenes.find(s=>s.teaser);
-      // An export from before the teaser's shot was saved only says that it has one.
-      masters.set(id,{sceneIds:[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))],sound:masterSound,teaser:teaser?teaser.shotId??true:null,narrator});
-    }
+    if(!masters.has(id))masters.set(id,masterFrom(parse(get('SELECT manifest FROM export_plans WHERE job_id=?',id).manifest)));
     return masters.get(id);
   }
   function stats(){

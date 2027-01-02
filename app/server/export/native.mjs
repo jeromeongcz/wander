@@ -131,7 +131,7 @@ export function subtitleFile(timeline){
   return cues.map((c,i)=>`${i+1}\n${timeStamp(c.start)} --> ${timeStamp(c.end)}\n${c.text}\n`).join('\n');
 }
 
-export async function renderNative(snapshot,{dir,media,signal,progress}){
+export async function renderNative(snapshot,{dir,media,assetPaths={},signal,progress}){
   const before=performance.now();
   const [w,h]=dimensions(snapshot.format,snapshot.options.resolution);
   const fps=snapshot.options.fps;
@@ -142,7 +142,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   const stage=async(a,name)=>{
     if(!a||!ext[a.mime])throw fail('Unsupported media in the selected project.');
     references++;
-    const original=join(media,a.id),meta=await stat(original,{bigint:true});
+    const original=assetPaths[a.id]??join(media,a.id),meta=await stat(original,{bigint:true});
     const key=meta.ino>0?`${meta.dev}:${meta.ino}:${a.mime}`:a.id;
     if(files.has(key))return files.get(key);
     const file=`media/${name}.${ext[a.mime]}`;
