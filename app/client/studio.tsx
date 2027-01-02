@@ -3,7 +3,7 @@ import {copyText} from './copy-text.ts';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ListChecks, ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
+import { ListChecks, ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
   Compass, Cpu, Image, Languages, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
@@ -45,15 +45,14 @@ const ImportExport=lazy(()=>import('./import-export.tsx').then(module=>({default
 const SequenceProduction=lazy(()=>import('./sequence-production.tsx').then(module=>({default:module.SequenceProduction})));
 const ProjectCover=lazy(()=>import('./project-cover.tsx'));
 const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module.SeriesStudio})));
-const AudioProduction=lazy(()=>import('./audio-production.tsx').then(module=>({default:module.AudioProduction})));
 const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
 const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:module.StoryDiscovery})));
 const Worlds = lazy(()=>import('./worlds.tsx').then(m=>({default:m.Worlds})));
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Audio Production',AudioLines],['Socials',MessagesSquare],['Settings',Gear]] as const;
-const navShort:Record<string,string>={'Story Discovery':'Discover','Audio Production':'Audio'};
+const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Socials',MessagesSquare],['Settings',Gear]] as const;
+const navShort:Record<string,string>={'Story Discovery':'Discover'};
 // Series is out of the navigation for now; its page is kept.
 type Page=typeof nav[number][0]|'Workspace'|'Series';
 type DialogType='jobs'|'notices'|'rename'|null;
@@ -593,8 +592,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
         <button type="button" role="tab" aria-selected={assetTab==='worlds'} onClick={()=>setAssetTab('worlds')}>Worlds</button>
-      </div>{assetTab==='worlds'?<Suspense fallback={panelLoading}><Worlds/></Suspense>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs} projects={state.projects}/></Suspense>}
+      </div>{assetTab==='worlds'?<Suspense fallback={panelLoading}><Worlds/></Suspense>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
       {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/></Suspense>}
