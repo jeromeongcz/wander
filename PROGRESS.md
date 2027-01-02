@@ -1,3 +1,9 @@
+## 2027-01-02: Compact visual choices in Autopilot
+
+- Added the existing two character style previews and reusable 3D world picker to the new-video Autopilot form. Style and world selections are saved in the same creative config as the detailed planner; the character style dropdown was replaced by thumbnails.
+- Autopilot-specific CSS caps preview tiles at 180px wide and keeps the two choice sections responsive. Existing planner previews are unchanged.
+- TypeScript `npx tsc --noEmit` passed in the local mirror. No live visual or provider acceptance was run from this environment.
+
 ## 2027-01-02: Standalone Audio Production hidden
 
 - Removed Audio Production from the sidebar and page routing for now. An older saved navigation choice returns to Home; the Assets voice library no longer links to the hidden page.
