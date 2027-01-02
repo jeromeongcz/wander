@@ -148,7 +148,7 @@ export function AutopilotWorkspace({project,doc,state,run,autoStart,onStarted,re
         {targets.filter(t=>t.sceneId===s.production?.id&&t.tab==='Script').map(t=><button key={t.id} disabled={!canEdit} onClick={()=>chooseTarget(t,true)}>Edit {t.label.split(' · ').at(-1)}</button>)}
       </details>)}</section>}
       {tab==='Storyboard'&&<section className="panel form"><h2>Storyboard</h2>
-        <AutopilotVisualIdentity draft={draft} designs={designs} style={style} enabled={canEdit} library={state.library} onReferences={s=>{setError('');setReferences(s);}}
+        <AutopilotVisualIdentity draft={draft} designs={designs} style={style} enabled={canEdit} library={state.library} projectId={project.id} onChanged={()=>void refresh()} onReferences={s=>{setError('');setReferences(s);}}
           onEdit={setIdentity} onAdd={()=>{setObjectName('');setObjectDescription('');setError('');setAddingObject(true);}} onArt={()=>setArtEditing(true)} onStyle={()=>showTab('Story')}/>
         {!scenes.length?<p>Scenes, locations, props and shots will appear here as they are planned.</p>:scenes.map((s,i)=><details className="ap-card" key={s.production?.id??i} open={selectedId===s.production?.id} onToggle={e=>{if(e.currentTarget.open&&s.production)setScene(s.production.id);}}>
           <summary>{i+1}. {s.title} · {s.environment} · {s.seconds}s</summary>

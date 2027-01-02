@@ -22,6 +22,12 @@ const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_his
  discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
  voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'},stick_library:{data:'json'},story_worlds:{data:'json'},sequence_stick_stages:{stage:'json'}};
 function validateStructured(table,row){
+ if(table==='sculta_models')for(const column of ['settings','files','checks']){
+  let value;try{value=JSON.parse(row[column]);}catch{}
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new TransferError(422,'Package contains damaged Sculta content. Nothing was imported.');
+  if(column==='files'&&(['glb','quad','front','back','right','iso'].some(k=>typeof value[k]?.id!=='string'||!/^[a-f0-9-]{36}$/i.test(value[k].id))))
+    throw new TransferError(422,'Package contains damaged Sculta references. Nothing was imported.');
+ }
  if(!Object.hasOwn(JSON_COLUMNS,table))return;
  for(const [column,kind]of Object.entries(JSON_COLUMNS[table])){const raw=row[column];if(raw===null||raw===undefined||raw==='')continue;
   let value,valid=typeof raw==='string';if(valid)try{value=JSON.parse(raw);}catch{valid=false;}
@@ -55,6 +61,7 @@ export function validateRecords(store,data,manifest){
   const current=snapshotRecords(store);
   if(Number.isInteger(data?.schemaVersion)&&data.schemaVersion>current.schemaVersion)throw new TransferError(422,NEWER);
   if(!data||!Number.isInteger(data.schemaVersion)||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
+  const scultaGlbs=new Set((data.tables.sculta_models?.rows??[]).flatMap(m=>{try{return [JSON.parse(m.files).glb?.id];}catch{return [];}}));
   let count=0;
   if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>!contentPath(p))))throw new TransferError(422,'Package records are incompatible.');
   for(const [table,spec]of Object.entries(data.tables)){
@@ -71,7 +78,8 @@ export function validateRecords(store,data,manifest){
     const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(spec.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
       validateStructured(table,row);
       validateFileNames(table,row);
-      if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
+      const scultaGlb=table==='assets'&&row.mime==='model/gltf-binary'&&scultaGlbs.has(row.id);
+      if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!scultaGlb&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
       const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
   }
   for(const [key,value]of Object.entries(data.browser))if(!browserOwner(key)||typeof value!=='string')throw new TransferError(422,'Invalid captured browser state.');

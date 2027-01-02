@@ -69,6 +69,7 @@ import { createTeaserPick } from './creative/teaser.mjs';
 import { createPostWords } from './creative/post-words.mjs';
 import { createAutoMusic } from './audio/auto-music.mjs';
 import { createAutopilot } from './autopilot.mjs';
+import { createScultaObjects } from './sculta/objects.mjs';
 import { createPageChecker } from './page-checker.mjs';
 import { next, uuid, idRoute, Fault, required, member, expect, jsonBody, reply, acceptsGzip } from './http.mjs';
 import { transferRoutes } from './routes/transfers.mjs';
@@ -144,6 +145,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const stickLibrary=createStickLibrary({store,creative});
   const worlds=createWorlds({store});
   const artwork=createArtwork({store,media,publish});
+  const sculta=createScultaObjects({store,media,creative,publish});
   const motion=createMotion({store,publish});
   const sound=createSound({store,media,publish});
   const timeline=createTimeline({store,publish});
@@ -189,7 +191,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences,creditsOf:id=>audioDiscovery.creditsOf(id,sequences.soundsUsed(id))});
   const autoMusic=createAutoMusic({store,media,music,creative,publish}),audioDiscovery=createAudioDiscovery({store,library:audioLibrary,autoMusic,creative,publish});
-  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage});
+  const autopilot=createAutopilot({store,creative,sculta,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage});
   // What played when in a finished export, to say later at which scene viewers left.
   const exportShots=(project,job)=>{
     try{
@@ -436,7 +438,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(await storyRoutes(call,{discovery,replies,storyDna,outside,stickLibrary,library,worlds})!==next)return;
     if(await audioRoutes(call,{voiceProfiles,recognizer,voiceEngines,engineManager,addr,voiceStudioIntake,intakeJobs,publish,resourceManager,narrations,voiceClones,audioLibrary,audioDiscovery,
       validation,mixer,enhancer,rangeResponse,voiceUse,audioSources,sequences,music})!==next)return;
-    if(await mediaRoutes(call,{mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media})!==next)return;
+    if(await mediaRoutes(call,{sculta,mediaCandidates,publish,rangeResponse,get,all,facebook,music,audioSources,tx,store,run,dir,publishKits,media})!==next)return;
     if (method==='GET'&&p==='/api/state') return await replyState(req,res,new URL(req.url,'http://127.0.0.1').searchParams.get('project'));
     if (method==='GET'&&p==='/api/events') {
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','connection':'keep-alive'});
@@ -482,8 +484,19 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
+    const scultaRoute=idRoute('projects','/sculta-objects(/([0-9a-f-]{36})/(generate|approve))?').exec(p);
+    if(scultaRoute){
+      const [,projectId,,objectId,operation]=scultaRoute;
+      if(method==='GET'&&!operation)return reply(res,200,sculta.list(projectId));
+      if(method==='POST'&&operation){
+        if(autopilot.running(projectId))throw new Fault(409,'Pause Autopilot before editing object references.');
+        const body=await jsonBody(req,2000);
+        if(operation==='generate')return reply(res,202,sculta.start(projectId,objectId,body));
+        if(operation==='approve')return reply(res,200,sculta.approve(projectId,objectId,body.modelId));
+      }
+    }
     if(await sequenceRoutes(call,{sequences,publish,receive,autopilot,autoMusic,teaserPick,creative,shotLook,artworkReview})!==next)return;
-    if(await projectRoutes(call,{all,run,tx,sequences,creative,publish,get,gates,publishKits,postWords,rangeResponse,receive,requirements,referenceUpload,imagegen,audioDiscovery,contentTransfers,
+    if(await projectRoutes(call,{sculta,all,run,tx,sequences,creative,publish,get,gates,publishKits,postWords,rangeResponse,receive,requirements,referenceUpload,imagegen,audioDiscovery,contentTransfers,
       transfers,replies,storyDna,artwork,sound,exporter,facebook,uploads,getJob,assetResponse})!==next)return;
     if (p.startsWith('/api/') || method!=='GET') throw new Fault(404,'Not found.');
     const dist=join(mainDir,'dist');
@@ -599,7 +612,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await autopilot.close();await facebook.close();
+      await autopilot.close();await sculta.close();await facebook.close();
       await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),audioDiscovery.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();

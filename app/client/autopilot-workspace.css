@@ -56,3 +56,9 @@
 .ap-audio .speech-timing-table{display:block;overflow-x:auto;max-width:100%}
 .ap-shot summary{cursor:pointer;font-weight:650}
 .ap-shot .inline{display:flex;flex-wrap:wrap;gap:.4rem}
+
+.sculta-dialog .sculta-preview{width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:var(--surface)}
+.sculta-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.sculta-views{display:flex;flex-wrap:wrap;gap:4px}
+.sculta-views button[aria-pressed=true]{border-color:var(--accent);font-weight:700}
+.sculta-viewer{width:100%;height:300px;touch-action:none;background:#24283b;border-radius:8px}

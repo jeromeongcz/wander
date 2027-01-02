@@ -1,5 +1,7 @@
 import {useState} from 'react';
 import {Box,MapPin,Palette,Users} from 'lucide-react';
+import {ScultaObjectButton} from './sculta-object.tsx';
+import {isPreview} from './preview/demo-api.ts';
 import {StickPreview} from './stick-references.tsx';
 import type {Draft} from '../shared/creative.ts';
 import type {LibraryEntry} from '../shared/model.ts';
@@ -7,8 +9,8 @@ import type {LibraryEntry} from '../shared/model.ts';
 export type IdentitySelection={kind:'character'|'environment'|'prop';id:string;name:string};
 export type ReferenceSelection=IdentitySelection|{kind:'art';id:string;name:string};
 
-export function AutopilotVisualIdentity({draft,designs,style,enabled,library,onEdit,onAdd,onArt,onStyle,onReferences}:{draft?:Draft|null;designs:NonNullable<Draft['stickDesigns']>;style:string;enabled:boolean;
-  library:LibraryEntry[];onReferences:(s:ReferenceSelection)=>void;onEdit:(s:IdentitySelection)=>void;onAdd:()=>void;onArt:()=>void;onStyle:()=>void}){
+export function AutopilotVisualIdentity({draft,designs,style,enabled,library,projectId,onChanged,onEdit,onAdd,onArt,onStyle,onReferences}:{draft?:Draft|null;designs:NonNullable<Draft['stickDesigns']>;style:string;enabled:boolean;
+  library:LibraryEntry[];projectId:string;onChanged:()=>void;onReferences:(s:ReferenceSelection)=>void;onEdit:(s:IdentitySelection)=>void;onAdd:()=>void;onArt:()=>void;onStyle:()=>void}){
   const characters=(draft?.characters??[]).flatMap(c=>c.identity?[{kind:'character' as const,id:c.identity.id,name:c.name,description:c.description,referenceIds:c.identity.referenceIds}]:[]);
   const locations=(draft?.environments??[]).flatMap(e=>e.identity?[{kind:'environment' as const,id:e.identity.id,name:e.name,description:e.description,referenceIds:e.identity.referenceIds}]:[]);
   const objects=(draft?.props??[]).map(p=>({kind:'prop' as const,id:p.id,name:p.name,description:p.description,referenceIds:p.referenceIds}));
@@ -36,6 +38,8 @@ export function AutopilotVisualIdentity({draft,designs,style,enabled,library,onE
           <small>{sceneCount} linked {sceneCount===1?'scene':'scenes'}</small>
           <button type="button" disabled={!enabled} onClick={()=>onEdit(item)}>Edit visual identity</button>
           <button type="button" disabled={!enabled} onClick={()=>onReferences(item)}>Reference images ({pictures.length})</button>
+          {item.kind==='prop'&&enabled&&(isPreview()?<small>Sculta generation requires local WanderHub.</small>:
+            <ScultaObjectButton projectId={projectId} id={item.id} name={item.name} onChanged={onChanged}/>)}
         </article>;
       })}</div>
     </details>)}

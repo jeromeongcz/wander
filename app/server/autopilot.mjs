@@ -53,7 +53,7 @@ export function shareSeconds(needs,had,total){
   return out;
 }
 
-export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
+export function createAutopilot({store,creative,sculta,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
   const {all,get,run}=store,active=new Map();
   // Work on this computer belongs to one run at a time, first come first served. A run keeps it until it asks the AI again or ends, so the first video is not held up by every step of the second.
   let turn=null;const line=[];
@@ -225,6 +225,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function shots(ctx){
     if(read(ctx.id).approved)return;
+    // Build reusable references before planning shots. Unsupported objects retain the existing workflow.
+    if(sculta&&!ctx.choose&&read(ctx.id).staging.scenes.every(s=>!s.planned)){
+      say(ctx,'Preparing story object references');
+      await sculta.automatic(ctx.id,message=>note(ctx,message),ctx.signal);
+    }
     // Somebody who wants to choose does so once Video Production is open, so no place is drawn ahead of them.
     if(!ctx.choose&&read(ctx.id).staging.scenes.every(s=>!s.planned))await references(ctx,true);
     let out={detail:''};

@@ -1,3 +1,10 @@
+## 2027-01-02: Sculta story object references
+
+- Added local Sculta generation for phones, cups, chairs, tables, shoe boxes and books. Storyboard → Visual identity → Story object references → Sculta model opens the editor.
+- Autopilot creates and links supported objects before shot planning when no reference is already linked. Unsupported objects retain the existing workflow.
+- Models include a downloadable GLB, five reference views, geometry checks and revision history. Approved reference images use the existing storyboard conditioning workflow. GLB meshes are available for inspection and download and are not rendered directly in exported shots.
+- Registered model records and files for project backups. TypeScript, the production build, focused Sculta and transfer tests, and a mobile Chromium generation and approval test passed. Live provider conditioning and a full video export were not verified.
+
 ## 2027-01-02: Clearer Autopilot navigation and timing
 
 - Projects offers Open in Create and Open in Create Video. Compatible project cards open in Create by default; older projects remain available in Create Video.
